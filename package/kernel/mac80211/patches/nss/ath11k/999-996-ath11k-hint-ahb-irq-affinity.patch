@@ -38,10 +38,11 @@ Signed-off-by: mix1988 <44569027+mix1988@users.noreply.github.com>
  #include "ahb.h"
  #include "debug.h"
  #include "hif.h"
-@@ -45,6 +47,39 @@
+@@ -44,6 +46,39 @@
+ };
  
  MODULE_DEVICE_TABLE(of, ath11k_ahb_of_match);
- 
++
 +/*
 + * Split the host side ath11k interrupts so they do not all land on the CPU
 + * that qca-nss-drv.init pins the NSS queues to.  On the 2-core IPQ5018 that
@@ -74,22 +75,19 @@ Signed-off-by: mix1988 <44569027+mix1988@users.noreply.github.com>
 +		ath11k_dbg(ab, ATH11K_DBG_AHB,
 +			   "failed to hint irq %d to cpu %u: %d\n", irq, cpu, ret);
 +}
-+
+ 
  #define ATH11K_IRQ_CE0_OFFSET 4
  
- static const char *irq_name[ATH11K_IRQ_NUM_MAX] = {
-@@ -621,7 +656,9 @@
- 			if (ret) {
- 				ath11k_err(ab, "failed request_irq for %d\n",
- 					   irq);
-+				continue;
+@@ -640,6 +675,7 @@
+ 				goto err_request_irq;
  			}
-+			ath11k_ahb_irq_affinity_hint(ab, irq, true, i);
+ 			ab->irq_num[irq_idx] = irq;
++		ath11k_ahb_irq_affinity_hint(ab, irq, true, i);
  		}
- 	}
  
-@@ -656,6 +693,7 @@
- 			return ret;
+ 		irq_grp->num_irq = num_irq;
+@@ -684,6 +720,7 @@
+ 		}
  
  		ab->irq_num[irq_idx] = irq;
 +		ath11k_ahb_irq_affinity_hint(ab, irq, false, i);
