@@ -31,19 +31,16 @@ ipq50xx_setup_interfaces()
 	xiaomi,cr880x|\
 	redmi,ax3000-m79|\
 	redmi,ax3000-m81)
-		# A 版 CR8808(外置 QCA8337)现由 DSA(qca8k + qca-8021q tagger)驱动:
-		#   port5 --MDI--  内置 GE PHY -- GMAC0 -> eth0
-		#   port6 --SGMII-- uniphy      -- GMAC1 -> eth1
-		# 用户口按本板真实标签: port1=lan3 port2=lan2 port3=lan1 port4=wan。
-		# 双通路固化(与 swconfig 等价): LAN 走 eth1, WAN 独占 eth0。
-		# 实测单通路(全在 eth1) P8 只有 ~806 Mbps; 双通路 945 Mbps, 故必须固化,
-		# 否则每次刷机/重启后 wan 都回落到 eth1, 需要手工:
-		#   ip link set dev wan type dsa conduit eth0
-		ucidef_set_interfaces_lan_wan "lan1 lan2 lan3" "wan"
-		ucidef_set_network_device_conduit "lan1" "eth1"
-		ucidef_set_network_device_conduit "lan2" "eth1"
-		ucidef_set_network_device_conduit "lan3" "eth1"
-		ucidef_set_network_device_conduit "wan"  "eth0"
+		# A 版 CR8808(外置 QCA8337)由 qca-ssdk/swconfig(device_id 1)驱动:
+		# 两条无 tag 的 CPU 链路各占一个 GMAC,NSS 固件看到普通以太网帧,
+		# ECM 才能建加速表项。端口号按本板真实标签(port1=lan1 .. 4=wan)。
+		#   vlan 1: 1 2 3 + 5 -> eth0 -> br-lan
+		#   vlan 2: 4     + 6 -> eth1 -> wan
+		# 不用 DSA 的原因与实测差异见 HANDOFF §246（少流上行慢 6.8%，穷举后无可修点）。
+		ucidef_add_switch "switch1" \
+			"6u@eth1" "5u@eth0" \
+			"1:lan:1" "2:lan:2" "3:lan:3" \
+			"4:wan"
 		;;
 	cmcc,rax3000q|\
 	cmcc,rax3000qy)

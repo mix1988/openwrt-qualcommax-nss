@@ -84,8 +84,15 @@ apply_nss_config() {
 
   config_load pbuf
   config_get_bool auto_scale opt auto_scale 0
-  config_get n2h_queue_limit_core0 opt n2h_queue_limit_core0 256
-  config_get n2h_queue_limit_core1 opt n2h_queue_limit_core1 256
+  # N2H RX queue depth. OpenWrt/vendor default is 256 (the vendor's
+  # nss_wifi_olcfg!=0 branch). Under ~1 Gbit/s of offloaded forwarding with
+  # hundreds of conntrack entries that overflows: measured 1017
+  # n2h_rx_queue[0] drops plus 327 OCM pbuf allocation failures, seen as TCP
+  # retransmits and a throughput swinging between 2% and 56% system time.
+  # 1024 held the same load with zero new drops. The queue lives in the NSS
+  # firmware's q6_region, so this costs no Linux memory.
+  config_get n2h_queue_limit_core0 opt n2h_queue_limit_core0 1024
+  config_get n2h_queue_limit_core1 opt n2h_queue_limit_core1 1024
 
   sysctl -w dev.nss.clock.auto_scale="$auto_scale" > /dev/null 2>&1
 

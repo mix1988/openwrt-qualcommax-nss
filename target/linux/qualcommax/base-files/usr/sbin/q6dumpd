@@ -11,6 +11,8 @@
 #   ④ 上限 MAX_DUMPS，防塞满 flash
 #   ⑤ 状态与数据都在 /overlay（ubifs），重启不丢
 #   ⑥ 落盘后 sync，确保真正写入 flash
+#   ⑦ 去重用 size+mtime 轻量指纹，不读 data（避免每轮读 48MB）
+#   ⑧ 轮询间隔默认 30 秒（环境变量 Q6DUMPD_INTERVAL 可覆盖）
 #
 # 安全性：devcoredump 的 read 不销毁设备（只有 write 或 5min 超时才释放）
 #         本脚本只读不写 → 不会意外触发内核恢复
@@ -55,24 +57,40 @@ else
 fi
 
 while :; do
-    # 崩溃序号（dmesg，零成本），用于识别"新的一次崩溃"
+    # 崩溃序号仅用于日志标注。注意：dmesg 环形缓冲会 rollover，该值可能回退，
+    # 因此【不能】用它做去重 key（否则新 dump 会被旧 seen 记录挡掉 => 漏抓）。
     CRASHNO=$(dmesg 2>/dev/null | grep -o 'handling crash #[0-9]*' | tail -1 | grep -o '[0-9]*$')
     [ -z "${CRASHNO:-}" ] && CRASHNO=0
 
     for cd in /sys/class/devcoredump/devcd*; do
         [ -e "$cd/data" ] || continue
         NAME=$(basename "$cd")
-        KEY="${NAME}-c${CRASHNO}"
-        [ -f "$STATE/seen/$KEY" ] && continue
+
+        # 轻量指纹 = size + mtime。用它去重，避免每轮都读整个 dump（可达 48MB）。
+        SZ=$(stat -c%s "$cd/data" 2>/dev/null || echo 0)
+        MT=$(stat -c%Y "$cd/data" 2>/dev/null || echo 0)
+        LKEY="${NAME}-${SZ}-${MT}"
+
+        # 该指纹已处理过 => 跳过（不读 data）
+        [ -f "$STATE/seen/$LKEY" ] && continue
         mkdir -p "$STATE/seen"
+
+        # size 为 0 => dump 尚未生成完，本轮不处理也不标记（下轮再看）
+        if [ "$SZ" -eq 0 ]; then
+            log "$NAME  data 为空 (size=0)，等待生成"
+            continue
+        fi
+
+        KEY="${NAME}-c${CRASHNO}"
 
         # 读一次算 hash（不落盘、不写、不销毁）
         H=$(cat "$cd/data" 2>/dev/null | md5sum 2>/dev/null | cut -d' ' -f1)
         if [ -z "${H:-}" ]; then
-            log "$NAME  读取失败（hash 空），3 秒后重试"
+            # 读失败：size+mtime 未变，重读大概率仍失败 => 标记该指纹，避免每轮读 48MB
+            log "$NAME  读取失败（hash 空, size=$SZ），跳过该指纹"
+            touch "$STATE/seen/$LKEY"
             continue
         fi
-        SZ=$(stat -c%s "$cd/data" 2>/dev/null || echo 0)
 
         LH=$(last_hash)
         CNT=$(saved_count)
@@ -140,8 +158,8 @@ if [ "$DO_SAVE" = "1" ] && [ "$CNT" -ge "$MAX_DUMPS" ]; then
             log "$NAME  $KIND  hdr=$SZ  hash=$H  $NOTE"
         fi
 
-        touch "$STATE/seen/$KEY"
+        touch "$STATE/seen/$LKEY"
     done
 
-    sleep 3
+    sleep "${Q6DUMPD_INTERVAL:-30}"
 done

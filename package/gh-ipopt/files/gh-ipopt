@@ -32,6 +32,190 @@ cfg_list() {
 
 log() { logger -t "$TAG" "$*" 2>/dev/null; }
 
+
+# ---------- 事件检测：conntrack 里的失败证据（★ 2026-12-21 新增）----------
+# 设计动机：本网络对 github.com:443 的阻断是【间歇性】的（实测同一 IP 在
+# 3 分钟内从 0/6 恢复到 3/3），定时轮询要么滞后要么费 CPU。
+# 而"连接失败"这件事本身会在 conntrack 留下痕迹：
+#   失败 → 大量 SYN_SENT + [UNREPLIED]
+#   成功 → 立刻 ESTABLISHED / [ASSURED]
+# 读一次 /proc/net/nf_conntrack 实测 0 ms（271 条目），比任何 curl 探测都便宜。
+# ⇒ 没流量 = 没 SYN_SENT = 什么都不做。这是"省负载"的关键。
+#
+# 用法：syn_sent_to_pinned  → 打印"到我们已钉 IP 的 SYN_SENT 条目数"
+syn_sent_to_pinned() {
+	local iplist n
+	iplist=""
+	for item in $(cfg pinned ""); do
+		iplist="$iplist ${item##*/}"
+	done
+	[ -z "$iplist" ] && { echo 0; return 0; }
+	# 单次 awk 扫描，避免每个 IP 一次 grep
+	awk -v ips="$iplist" '
+		BEGIN {
+			n = split(ips, a, " ")
+			for (i = 1; i <= n; i++) if (a[i] != "") want[a[i]] = 1
+			cnt = 0
+		}
+		/SYN_SENT/ {
+			for (i = 1; i <= NF; i++) {
+				if ($i ~ /^dst=/) {
+					ip = substr($i, 5)
+					if (ip in want) { cnt++; break }
+				}
+			}
+		}
+		END { print cnt + 0 }
+	' /proc/net/nf_conntrack 2>/dev/null || echo 0
+}
+
+# ---------- 廉价验证：只测单个 IP 能否建 TCP 连接（★ 2026-12-21 新增）----------
+# 不做完整 TLS，只发一个 HTTPS 请求看是否拿到任何 HTTP 码。
+# 比"扫全池"便宜两个数量级。
+# 用法：quick_check_one <host> <ip>  → 0=可用 / 1=不可用
+quick_check_one() {
+	local host="$1" ip="$2" tries rc i ok
+	tries=$(cfg verify_tries 2)
+	case "$tries" in ''|*[!0-9]*) tries=2 ;; esac
+	ok=0; i=0
+	while [ "$i" -lt "$tries" ]; do
+		rc=$(probe_one "$host" "$ip" "https://$host/" 2>/dev/null)
+		rc=${rc%% *}
+		case "$rc" in
+			200|301|302|403|404) ok=$((ok+1)) ;;
+		esac
+		[ "$ok" -ge 1 ] && return 0
+		i=$((i+1))
+	done
+	return 1
+}
+
+# ---------- 列出"有 SYN_SENT 的已钉 IP"（★ 2026-12-21 复核新增）----------
+# 为什么需要：cron-tick 若对【全部】已钉 IP 逐个验证，在 4 域名 × 2 IP 的配置下
+# 最坏要 8 × 2 次 × 6 秒超时 = 96 秒，比全池扫描还慢，完全违背"事件驱动省负载"。
+# 正确做法：只验证【真的出现过失败证据】的那几个 IP（通常 1 个）。
+# 输出：一行一个 IP；无证据则无输出。
+syn_sent_ips() {
+	local iplist
+	iplist=""
+	for item in $(cfg pinned ""); do
+		iplist="$iplist ${item##*/}"
+	done
+	[ -z "$iplist" ] && return 0
+	awk -v ips="$iplist" '
+		BEGIN {
+			n = split(ips, a, " ")
+			for (i = 1; i <= n; i++) if (a[i] != "") want[a[i]] = 1
+		}
+		/SYN_SENT/ {
+			for (i = 1; i <= NF; i++) {
+				if ($i ~ /^dst=/) {
+					ip = substr($i, 5)
+					if (ip in want) { print ip; delete want[ip]; break }
+				}
+			}
+		}
+	' /proc/net/nf_conntrack 2>/dev/null
+}
+
+# ---------- 部分域名阻断检测（★ 2026-12-21 复核新增）----------
+# 为什么需要：实测本网络会出现「只有 github.com 被阻断，api/codeload/objects
+# 全部正常」的情况（23:34 实测：github 0/3，api 3/3，codeload 3/3）。
+# 这种时候如果触发全池扫描，会把 9 个 IP × 4 次 × 6 秒 = 最长 216 秒全部跑一遍，
+# 结果必然仍然全失败 —— 纯粹空转，还违背"省负载"的设计目标。
+# 判据：如果【已钉的其他域名】还有能用的，就说明不是我们的 IP 死了，
+#       而是特定域名被定向阻断 ⇒ 不重扫，保留现配置等阻断过去。
+# 返回 0 = 还有别的域名可用（判定为定向阻断）；1 = 其他域名也不可用（可能是 IP 死了）
+other_domains_ok() {
+	local item host ip others checked ok
+	others=$(cfg pinned "")
+	[ -z "$others" ] && return 1
+	checked=0
+	ok=0
+	for item in $others; do
+		host=${item#/}
+		host=${host%%/*}
+		ip=${item##*/}
+		[ -n "$host" ] && [ -n "$ip" ] || continue
+		# 只看【不是】当前要重扫的那个域名 —— 用环境变量绕开参数传递复杂度
+		[ -n "${SKIP_DOMAIN:-}" ] && [ "$host" = "$SKIP_DOMAIN" ] && continue
+		checked=$((checked+1))
+		quick_check_one "$host" "$ip" && ok=$((ok+1))
+		[ "$ok" -ge 1 ] && return 0
+	done
+	[ "$checked" -eq 0 ] && return 1
+	return 1
+}
+
+# ---------- 网络整体可用性（★ 2026-12-21 复核新增）----------
+# 为什么需要：本网络对 GitHub 的阻断是【分时段】的（实测 3 分钟内从全断恢复到全通）。
+# 阻断期间所有 GitHub 探测都会失败，如果不加区分就去"修复"，会：
+#   ① 把原本有效的 pin 删掉 ② 回退到被污染的上级 DNS ③ 比不动更糟。
+# 所以：只有在"非 GitHub 的目标也通"时，才认为"GitHub 探测失败"是真失败。
+# 这个检查只出现在罕见路径（准备改配置之前），平时不消耗。
+# 返回 0 = 网络整体可用；1 = 网络本身有问题
+net_ok() {
+	local u rc
+	u=$(cfg sanity_url "https://www.baidu.com/")
+	[ -z "$u" ] && return 0
+	rc=$(curl -sS -o /dev/null -w '%{http_code}' --connect-timeout 3 --max-time 5 \
+	     -H 'User-Agent: Mozilla/5.0' "$u" 2>/dev/null)
+	[ -n "$rc" ] && [ "$rc" != "000" ]
+}
+
+# ---------- 健康检查（★ 2026-12-21 新增）----------
+# 只验证【当前已钉住的 IP】是否还有效，不扫候选池 —— 开销极小，可高频调用。
+# 用法：health_check_pinned  → 返回 0=全健康 / 1=有失效；失效域名放 HEALTH_BAD
+HEALTH_BAD=""
+health_check_pinned() {
+	HEALTH_BAD=""
+	local pinned h ip rc
+	pinned=$(cfg pinned "")
+	if [ -z "$pinned" ]; then
+		return 0
+	fi
+	for item in $pinned; do
+		h=${item#/}
+		h=${h%%/*}
+		ip=${item##*/}
+		[ -n "$h" ] && [ -n "$ip" ] || continue
+		rc=$(probe_one "$h" "$ip" "https://$h/" 2>/dev/null)
+		rc=${rc%% *}
+		case "$rc" in
+			200|301|302|403|404) ;;
+			*) HEALTH_BAD="$HEALTH_BAD $h" ;;
+		esac
+	done
+	[ -n "$HEALTH_BAD" ] && return 1
+	return 0
+}
+
+# ---------- 生效性验证（★ 2026-12-21 新增）----------
+# apply 之后用【真实解析路径】再验一遍：dnsmasq 是否真的按我们钉的走。
+verify_effective() {
+	local h want got all have_resolve
+	have_resolve=0
+	command -v nslookup >/dev/null 2>&1 && have_resolve=1
+	[ "$have_resolve" = "0" ] && return 0
+
+	# ★ 2026-12-21 修复：原实现用 `awk ... exit` 只取【第一条】A 记录，
+	#   然后要求它 == 我们钉的那个 IP。但支持多 IP 之后 dnsmasq 会返回多条，
+	#   若钉的 IP 不是第一条就永远不相等 ⇒ 验证必然失败 ⇒ 触发回滚 ⇒
+	#   多 IP 功能反而被回滚掉，还会造成 write/rollback 反复抖动。
+	#   改为：把该域名当前解析出的【全部】A 记录取出来，要求我们钉的 IP
+	#   至少出现在其中（即"包含"而非"等于第一条"）。
+	for item in $1; do
+		h=${item#/}
+		h=${h%%/*}
+		want=${item##*/}
+		all=$(nslookup "$h" 127.0.0.1 2>/dev/null | \
+		      awk '/^Name:/{f=1;next} f&&/^Address/{print $2}')
+		[ -z "$all" ] && return 1
+		echo "$all" | grep -qxF "$want" || return 1
+	done
+	return 0
+}
+
 # ---------- ① 内置候选池 ----------
 # ★ 2026-12-17 实测（办公室纯 IPv4）后整理，并剔除已确认封锁的 IP
 #   判定方法：curl --resolve <host>:443:<ip> + 8s 超时
@@ -51,11 +235,7 @@ log() { logger -t "$TAG" "$*" 2>/dev/null; }
 #   ❌ 140.82.113.3    RST        ← 已剔除
 #   ❌ 140.82.114.3    RST        ← 已剔除
 #   ❌ 20.201.28.151   timeout    ← 已剔除
-# ★ 2026-12-20 实测重排：原池 9 个里 7 个已 TCP/TLS 不通。
-#   可用（TLS 200）：57.155.223.240(0.69s) > 140.82.114.4(2.4s) > 140.82.113.4(2.5s) > 20.247.166.64(8s)
-#   已知死：140.82.121.3 / 140.82.121.4 / 20.205.243.166 / 20.27.177.113 / 20.200.245.247（HTTP 通但 TLS RST）
-#   死 IP 保留在尾部，靠 DoH 与重试兜底，不再优先。
-POOL_GH="57.155.223.240 140.82.114.4 140.82.113.4 20.247.166.64 140.82.121.4 140.82.121.3 20.205.243.166 20.27.177.113 20.200.245.247 20.26.156.215"
+POOL_GH="20.205.243.166 20.247.166.64 20.27.177.113 20.200.245.247 20.26.156.215 140.82.114.4 140.82.113.4 140.82.121.4 140.82.121.3"
 
 # api.github.com（5 个候选，实测全通）
 POOL_API="20.205.243.168 20.27.177.116 140.82.112.6 140.82.113.6 140.82.114.6"
@@ -179,19 +359,27 @@ probe_ipv6() {
 build_pool() {
 	local host="$1" base="$2"
 	{
-		doh_lookup "$host"              # ③ DoH 发现 —— 前置：它是权威的当前记录
 		echo "$base" | tr ' ' '\n'      # ① 默认池
 		extra_for "$host"               # ② 自定义 IP
+		doh_lookup "$host"              # ③ DoH 发现
 	} | grep -E '^[0-9]{1,3}(\.[0-9]{1,3}){3}$' | awk '!seen[$0]++'
 }
 
 # ---------- 探测 ----------
 probe_one() {
 	local host="$1" ip="$2" url="$3"
-	local out code tc
+	local out code tc rsv
+	# ★ 2026-12-21 复核修复（BUG F）：IPv6 地址塞进 --resolve 时要加方括号，
+	#   否则 curl 会把地址里的冒号当成 host:port 的分隔符。
+	#   probe_ipv6 一直是写成 "[$ip]" 的，probe_one 原先没有，health/quick_check
+	#   对 IPv6 pin 会因此误判为不可用。
+	case "$ip" in
+		*:*) rsv="[$ip]" ;;
+		*)   rsv="$ip" ;;
+	esac
 	out=$(curl -sS -o /dev/null -w '%{http_code} %{time_connect}' \
 	      --max-time "$(cfg timeout 6)" \
-	      --resolve "$host:443:$ip" \
+	      --resolve "$host:443:$rsv" \
 	      -H 'User-Agent: Mozilla/5.0' "$url" 2>/dev/null)
 	code=$(echo "$out" | awk '{print $1}'); code=${code:-000}
 	tc=$(echo "$out" | awk '{print $2}'); tc=${tc:-0}
@@ -201,8 +389,8 @@ probe_one() {
 # stdout: best_ip   stderr: 明细
 probe_domain() {
 	local host="$1" pool="$2" url="$3" label="$4"
-	local best_ip="" best_ms=999999
-	local cand=""          # "延迟 IP" 逐行累积，最后取最快的 N 个
+	local best_ip="" best_ms=999999 cand_ok
+	cand_ok=""
 
 	# 用户强制指定则直接返回
 	local forced
@@ -215,43 +403,90 @@ probe_domain() {
 	fi
 
 	printf '  --- %s (%s) ---\n' "$label" "$host" >&2
+	# ★ 2026-12-21 修复：原逻辑要求"连续两次返回码完全一致"才算稳定。
+	#   实测本网络对 github.com 的单次成功率只有约 25%（同一 IP 前后 3 次测试
+	#   会得到 0/3 和 3/3 两种结果），要求连续两次一致几乎必然失败，
+	#   导致经常判出"无稳定可用 IP"，进而触发 apply 里的致命回退。
+	#   改为：最多试 $tries 次，任意 $want 次成功即算可用，取最快那次的时间。
+	local tries want i ok_n best_t ry rc rm last_c
+	tries=$(cfg probe_tries 4)
+	case "$tries" in ''|*[!0-9]*) tries=4 ;; esac
+	want=$(cfg probe_hits 2)
+	case "$want" in ''|*[!0-9]*) want=2 ;; esac
+	[ "$want" -lt 1 ] && want=1
+	[ "$want" -gt "$tries" ] && want=$tries
+
 	for ip in $(build_pool "$host" "$pool"); do
-		# 重试：单次失败不再直接淘汰（GFW 抖动很常见，原逻辑一次失败就丢）
-		try=1; ok1=0
-		while [ "$try" -le 3 ]; do
-			r1=$(probe_one "$host" "$ip" "$url")
-			c1=${r1%% *}; m1=${r1##* }
-			case "$c1" in
-				200|301|302|403|404) ok1=1; break ;;
+		ok_n=0; best_t=999999; i=0; last_c=""
+		while [ "$i" -lt "$tries" ]; do
+			ry=$(probe_one "$host" "$ip" "$url")
+			rc=${ry%% *}; rm=${ry##* }
+			last_c=$rc
+			case "$rc" in
+				200|301|302|403|404)
+					ok_n=$((ok_n+1))
+					[ "$rm" -gt 0 ] && [ "$rm" -lt "$best_t" ] && best_t=$rm
+					;;
 			esac
-			[ "$try" -lt 3 ] && sleep 1
-			try=$((try + 1))
+			[ "$ok_n" -ge "$want" ] && break
+			i=$((i+1))
 		done
-		if [ "$ok1" = "1" ]; then
-			# 稳定性只用来「加分」，不再作为淘汰条件
-			r2=$(probe_one "$host" "$ip" "$url")
-			c2=${r2%% *}
-			if [ "$c2" = "$c1" ]; then
-				printf '    %-18s %-5s %6s ms  ✅ 稳定(第%d次)\n' "$ip" "$c1" "$m1" "$try" >&2
-			else
-				printf '    %-18s %-5s %6s ms  ⚠️ 抖动(%s)，仍纳入候选\n' "$ip" "$c1" "$m1" "$c2" >&2
-				m1=$((m1 + 500))   # 抖动罚分，排在稳定 IP 之后
+		if [ "$ok_n" -ge "$want" ]; then
+			printf '    %-18s %-5s %6s ms  ✅ %d/%d\n' "$ip" "$last_c" "$best_t" "$ok_n" "$tries" >&2
+			cand_ok="$cand_ok$ip:$best_t
+"
+			# ★ 2026-12-21 复核修复（BUG A）：
+			#   原写法 `[ "$best_t" -gt 0 ] && [ "$best_t" -lt "$best_ms" ]` 有致命边界：
+			#   best_t 初值 999999，若探测成功但 time_connect 被算成 0ms（curl 对
+			#   极快/复用连接会报 0），best_t 就停在 999999，而 999999 < 999999 为假
+			#   ⇒ best_ip 不被赋值 ⇒ 明明全池可用却判"无稳定可用 IP"。
+			#   正确逻辑：先保证"有可用 IP 就记下"，再用时间只决定"哪个最快"。
+			if [ -z "$best_ip" ]; then
+				best_ip=$ip
+				[ "$best_t" -gt 0 ] && best_ms=$best_t
+			elif [ "$best_t" -gt 0 ] && [ "$best_t" -lt "$best_ms" ]; then
+				best_ms=$best_t
+				best_ip=$ip
 			fi
-			[ "$m1" -gt 0 ] && { cand="${cand}${m1} ${ip}
-"; }
+		elif [ "$ok_n" -gt 0 ]; then
+			printf '    %-18s %-5s %6s ms  ⚠️ %d/%d（未达 %d 次，不用）\n' "$ip" "$last_c" "$best_t" "$ok_n" "$tries" "$want" >&2
 		else
-			printf '    %-18s %-5s %6s ms  ❌（重试%d次）\n' "$ip" "$c1" "$m1" "$try" >&2
+			printf '    %-18s %-5s         ❌ %d/%d\n' "$ip" "${last_c:-000}" "$ok_n" "$tries" >&2
 		fi
 	done
-	# 取最快的 N 个（默认 3）：单 IP 被墙时客户端能自动回退
-	local keep="${PIN_KEEP:-3}"
-	best_ip=$(printf '%s' "$cand" | sort -n | awk '{print $2}' | head -n "$keep" | tr '\n' ' ' | sed 's/ $//')
-	if [ -n "$best_ip" ]; then
-		printf '    ⇒ 选用 %s 个（最快优先）: %s\n' "$(echo $best_ip | wc -w)" "$best_ip" >&2
-	else
-		printf '    ⇒ 无可用 IP\n' >&2
+	if [ -z "$best_ip" ]; then
+		printf '    ⇒ 无稳定可用 IP\n' >&2
+		return
 	fi
-	echo "$best_ip"
+
+	# ★ 2026-12-21 新增：不只返回最优的一个，而是返回 top-N（跨网段优先）。
+	#   理由：单 IP 一旦失效就全断（实测 GitHub 的 IP 会小时级轮换，
+	#   且本网络还有间歇性阻断）。多钉几个让客户端能故障转移，
+	#   成本为零（dnsmasq 的 address 条目可重复，返回多条 A 记录）。
+	local want_n picked ip16 cand c16 same n_picked best16
+	want_n=$(cfg pin_count 2)
+	case "$want_n" in ''|*[!0-9]*) want_n=2 ;; esac
+	[ "$want_n" -lt 1 ] && want_n=1
+
+	picked="$best_ip"
+	best16=$(echo "$best_ip" | awk -F. '{print $1"."$2}')
+	[ "$want_n" -gt 1 ] && {
+		# 第二遍：按 ms 排序，优先挑与已选 IP 不同 /16 的
+		for cand in $(printf '%s\n' "$cand_ok" | sort -t: -k2 -n | cut -d: -f1); do
+			[ "$cand" = "$best_ip" ] && continue
+			c16=$(echo "$cand" | awk -F. '{print $1"."$2}')
+			same=0
+			for ip16 in $picked; do
+				[ "$(echo "$ip16" | awk -F. '{print $1"."$2}')" = "$c16" ] && same=1
+			done
+			[ "$same" = "1" ] && continue
+			picked="$picked $cand"
+			n_picked=$(echo "$picked" | wc -w)
+			[ "$n_picked" -ge "$want_n" ] && break
+		done
+	}
+	printf '    ⇒ 采用: %s\n' "$(echo $picked)" >&2
+	echo "$picked"
 }
 
 cmd_probe() {
@@ -340,25 +575,65 @@ cmd_apply() {
 	obj=$(probe_domain "objects.githubusercontent.com" "$POOL_OBJ" "https://objects.githubusercontent.com/"  "Release 存储")
 	v6=$(probe_ipv6)
 
-	# 非破坏：探测失败的域名沿用上一次写过的 pin，避免一次抖动把可用配置清空
-	old_pin_for() {
-		uci -q get "$CFG.pinned" 2>/dev/null | tr ' ' '\n' | sed -n "s|^/$1/||p" | head -1
-	}
-	[ -z "$gh" ]  && { gh=$(old_pin_for github.com);                    [ -n "$gh" ]  && echo "  ↺ github.com 本次探测失败，沿用上次: $gh" >&2; }
-	[ -z "$api" ] && { api=$(old_pin_for api.github.com);               [ -n "$api" ] && echo "  ↺ api.github.com 本次探测失败，沿用上次: $api" >&2; }
-	[ -z "$cdl" ] && { cdl=$(old_pin_for codeload.github.com);          [ -n "$cdl" ] && echo "  ↺ codeload 本次探测失败，沿用上次: $cdl" >&2; }
-	[ -z "$obj" ] && { obj=$(old_pin_for objects.githubusercontent.com); [ -n "$obj" ] && echo "  ↺ objects 本次探测失败，沿用上次: $obj" >&2; }
+	# ★ 2026-12-21 修复：先记下旧 pin。
+	#   原逻辑无条件 remove_ours，一旦本轮探测失败就把原本可用的记录删掉，
+	#   域名回退到上级 DNS —— 而上级 DNS 对 github.com 返回的是污染 IP
+	#   （实测 PC 侧解析出 57.155.223.240，设备侧 DoH 返回 140.82.113.4 均不可用），
+	#   结果是"每次 cron 探测失败 = 彻底打不开"，这就是时断时续的真因。
+	old_pinned=$(cfg pinned "")
+	if [ -z "$gh$api$cdl$obj" ]; then
+		if [ -n "$old_pinned" ] && health_check_pinned; then
+			echo
+			echo "  ⚠️  本轮探测无结果，但【旧记录仍可用】⇒ 保持不变（不删）"
+			echo "     旧记录：$old_pinned"
+			log "apply: 探测失败但旧 pin 健康，保持不变"
+			return 0
+		fi
+		# ★ 2026-12-21 复核修复（BUG E）：
+		#   本网络对 GitHub 的阻断是【分时段】的——实测同一批 IP 在 1 分钟内
+		#   从 0/6 恢复到 3/3。阻断期间所有探测都失败，如果这时去"修复"，
+		#   会把原本有效的 pin 删掉并回退到被污染的上级 DNS（比不动更糟）。
+		#   所以先看"非 GitHub 的目标通不通"：不通 ⇒ 是整网问题 ⇒ 不动。
+		if ! net_ok; then
+			echo
+			echo "  ⚠️  探测无结果，且【非 GitHub 的目标也不通】"
+			echo "     ⇒ 判定为网络整体中断（本网络对 GitHub 有分时段阻断）"
+			echo "     ⇒ 本次【不修改】dnsmasq，保留现有记录"
+			[ -n "$old_pinned" ] && echo "     现有记录：$old_pinned"
+			log "apply: 整网不可用，保留现有 pin 不动"
+			return 2
+		fi
+		echo
+		echo "  ❌ 探测无结果（网络整体正常），且旧记录也失效"
+		echo "  ⚠️  回退到上级 DNS —— 注意：本网络对 github.com 的上级解析可能被污染"
+		echo "     备选：https://fastly.jsdelivr.net/gh/<owner>/<repo>@<ref>/<path>"
+		log "apply: 探测失败且旧 pin 失效，回退上级 DNS"
+	fi
 
 	remove_ours
 	pinned=""
+	# ★ 2026-12-21 改造：一个域名可写多个 IP（dnsmasq 会返回多条 A 记录）
+	#   作用：单个 IP 失效时客户端能故障转移，不必等我们探测发现。
+	#   成本为零（只是多几条 uci 条目）。
 	add_pin() {
-		local host="$1" ips="$2" ip
+		local host="$1" ips="$2" ip cnt
 		[ -z "$ips" ] && return 0
+		cnt=0
 		for ip in $ips; do
+			# ★ 2026-12-21 修复：原校验只认 IPv4 的点分格式，
+			#   会把 raw.githubusercontent.com 的 IPv6 地址（含冒号）当成非法值
+			#   直接 continue 掉，导致 raw 的 IPv6 固定静默失效。
+			#   dnsmasq 的 address=/host/ip 两条都支持，所以这里两个都放行。
+			case "$ip" in
+				[0-9]*.[0-9]*.[0-9]*.[0-9]*) ;;          # IPv4
+				[0-9a-fA-F]*:*[0-9a-fA-F]*) ;;           # IPv6
+				*) continue ;;
+			esac
 			uci -q add_list "dhcp.@dnsmasq[0].address=/$host/$ip"
 			pinned="$pinned /$host/$ip"
-			printf '  ✅ %-34s → %s\n' "$host" "$ip"
+			cnt=$((cnt+1))
 		done
+		[ "$cnt" -gt 0 ] && printf '  ✅ %-34s → %s\n' "$host" "$ips"
 	}
 	echo
 	echo "写入 dnsmasq："
@@ -383,6 +658,28 @@ cmd_apply() {
 	uci -q commit dhcp 2>/dev/null
 	uci -q commit gh-ipopt 2>/dev/null
 	/etc/init.d/dnsmasq reload 2>/dev/null
+	sleep 1
+
+	# ★ 2026-12-21 新增：apply 后验证生效性，失败则回滚到旧 pin
+	if ! verify_effective "$pinned"; then
+		echo
+		echo "  ⚠️  写入后验证未通过（dnsmasq 解析与我们钉的不一致）"
+		if [ -n "$old_pinned" ]; then
+			echo "  ⇒ 回滚到旧记录：$old_pinned"
+			remove_ours
+			for item in $old_pinned; do
+				uci -q add_list "dhcp.@dnsmasq[0].address=$item"
+			done
+			uci -q set "$CFG.pinned=$old_pinned"
+			uci -q commit dhcp 2>/dev/null
+			uci -q commit gh-ipopt 2>/dev/null
+			/etc/init.d/dnsmasq reload 2>/dev/null
+			log "apply: 验证失败，已回滚到旧 pin"
+			return 1
+		fi
+		echo "  ⇒ 无旧记录可回滚，保持当前写入"
+	fi
+
 	log "apply: $pinned"
 	echo
 	echo "  ✅ 已写入并 reload dnsmasq"
@@ -461,16 +758,130 @@ cmd_status() {
 
 cmd_cron_tick() {
 	[ "$(cfg enabled 1)" = "1" ] || return 0
-	local iv now last
-	iv=$(cfg interval 12)
-	case "$iv" in ''|*[!0-9]*) iv=12 ;; esac
-	[ "$iv" -gt 0 ] 2>/dev/null || return 0
-	now=$(date +%s); last=0
-	[ -f "$STAMP" ] && last=$(cat "$STAMP" 2>/dev/null)
-	case "$last" in ''|*[!0-9]*) last=0 ;; esac
-	[ $(( now - last )) -lt $(( iv * 3600 )) ] 2>/dev/null && return 0
-	echo "$now" > "$STAMP"
-	log "cron-tick: 到点，重新探测"
+	local fails thr iv now last bad host ip need_rescan
+
+	# ═══════════════════════════════════════════════════════════════════════
+	# ★ 2026-12-21 改造：事件驱动，不再定时轮询
+	#
+	# 为什么改：
+	#   本网络对 github.com:443 的阻断是【间歇性】的（实测同一 IP 3 分钟内
+	#   从 0/6 恢复到 3/3），而 IP 池是【小时级】轮换的。
+	#   定时轮询只有两个选择：间隔短 ⇒ 费 CPU；间隔长 ⇒ 滞后。
+	#   实测读一次 /proc/net/nf_conntrack 只 0 ms，而 curl 探测要几百 ms~几十秒。
+	#   而"连接失败"这件事本身在 conntrack 里留有痕迹（SYN_SENT + UNREPLIED），
+	#   所以：没流量 ⇒ 没 SYN_SENT ⇒ 什么都不做。这才是真正省负载的方式。
+	#
+	# 逻辑：
+	#   ① 数一下"到我们已钉 IP 的 SYN_SENT"有几条（0 ms）
+	#   ② 不到阈值 ⇒ 直接退出（绝大多数情况走这条路）
+	#   ③ 到阈值 ⇒ 对每个已钉 IP 做【单点廉价验证】（~200ms/个）
+	#   ④ 只有确认某个 IP 死了 ⇒ 才触发全池重扫（几十秒，罕见）
+	#   ⑤ 另外保留一个很长的兜底间隔（默认 24 小时），防止
+	#      "长期没人用 ⇒ 一直不刷新 ⇒ 池子整体过期"
+	# ═══════════════════════════════════════════════════════════════════════
+	fails=$(syn_sent_to_pinned)
+	thr=$(cfg fail_threshold 4)
+	case "$thr" in ''|*[!0-9]*) thr=4 ;; esac
+
+	if [ "$fails" -lt "$thr" ] 2>/dev/null; then
+		# 无失败证据 ⇒ 只在超过兜底间隔时才全池刷新
+		# 向后兼容：老配置只有 interval，没有 fallback_hours
+		iv=$(uci -q get "$CFG.fallback_hours" 2>/dev/null)
+		if [ -z "$iv" ]; then
+			iv=$(uci -q get "$CFG.interval" 2>/dev/null)
+		fi
+		[ -z "$iv" ] && iv=24
+		case "$iv" in ''|*[!0-9]*) iv=24 ;; esac
+		now=$(date +%s); last=0
+		[ -f "$STAMP" ] && last=$(cat "$STAMP" 2>/dev/null)
+		case "$last" in ''|*[!0-9]*) last=0 ;; esac
+		# ★ 2026-12-21 复核修复：$STAMP 在 /tmp，重启/清 tmp 后就没了。
+		#   原逻辑 last 落回 0，而 now-0 必然 >= 24h，于是【每次开机第一次
+		#   cron-tick 都会触发全池扫描】（实测耗时 1 秒多到几十秒，违背事件驱动
+		#   的省负载初衷）。改为：
+		#     ① STAMP 丢了就读 uci 里持久化的 last_run
+		#     ② 两者都没有（全新安装）⇒ 只写 STAMP 并跳过，
+		#        因为安装时的 postinst→restart→start_service 已经做过一次 apply
+		if [ "$last" = "0" ]; then
+			last=$(uci -q get "$CFG.last_run" 2>/dev/null)
+			case "$last" in ''|*[!0-9]*) last=0 ;; esac
+		fi
+		if [ "$last" = "0" ]; then
+			echo "$now" > "$STAMP"
+			log "cron-tick: 无历史时间戳（首次），本次跳过以免开机即全池扫描"
+			return 0
+		fi
+		if [ "$iv" -gt 0 ] 2>/dev/null && [ $(( now - last )) -ge $(( iv * 3600 )) ] 2>/dev/null; then
+			echo "$now" > "$STAMP"
+			log "cron-tick: 兜底到期（${iv}h），全池刷新"
+			cmd_apply >/dev/null 2>&1
+		else
+			log "cron-tick: 无失败证据(SYN_SENT=${fails}<${thr})，跳过"
+		fi
+		return 0
+	fi
+
+	# ★ 2026-12-21 复核修复（BUG D）：
+	#   原写法遍历【全部】已钉 IP 逐个验证。4 域名 × 2 IP = 8 个，
+	#   每个 quick_check_one 最多试 2 次、每次 6 秒超时 ⇒ 最坏 96 秒，
+	#   比全池扫描还慢，与"事件驱动省负载"完全相反。
+	#   正确做法：只验证【conntrack 里真的出现过 SYN_SENT】的那几个 IP。
+	#   实测一次失败通常只涉及 1 个 IP ⇒ 验证成本约 200ms。
+	log "cron-tick: 检出失败证据 SYN_SENT=${fails}>=${thr}，只验证有证据的 IP"
+	need_rescan=0
+	bad=""
+	checked=0
+	for ip in $(syn_sent_ips); do
+		host=""
+		for item in $(cfg pinned ""); do
+			case "$item" in
+				*/"$ip") host=${item#/}; host=${host%%/*} ;;
+			esac
+		done
+		[ -n "$host" ] || continue
+		checked=$((checked+1))
+		if ! quick_check_one "$host" "$ip"; then
+			bad="$bad $host($ip)"
+			need_rescan=1
+		fi
+	done
+
+	if [ "$checked" = "0" ]; then
+		log "cron-tick: SYN_SENT 对应的 IP 不在 pin 内，忽略"
+		return 0
+	fi
+
+	if [ "$need_rescan" = "0" ]; then
+		# 证据是真的，但单点验证都能通 ⇒ 客户端侧偶发失败，不动配置
+		log "cron-tick: 单点验证（$checked 个）全部可用，判定瞬时抖动，不重扫"
+		return 0
+	fi
+
+	# ★ 复核修复（BUG E）：确认失效后、动配置之前，先判断是不是整网断了
+	if ! net_ok; then
+		log "cron-tick: 确认失效[$bad]，但整网不可用 ⇒ 保留现配置不动"
+		return 0
+	fi
+
+	# ★ 2026-12-21 复核修复（BUG I）：
+	#   再判断一次"是不是只有部分域名被阻断"。
+	#   实测本网络会单独阻断 github.com 而 api/codeload/objects 正常
+	#   （23:34：github 0/3，api 3/3，codeload 3/3）。这种情况下全池扫描
+	#   最长要 216 秒且必然全失败，纯空转。
+	#   判据：失效域名 ≠ 唯一域名，且其他域名还能用 ⇒ 定向阻断 ⇒ 不重扫。
+	SKIP_DOMAIN=""
+	for item in $bad; do
+		SKIP_DOMAIN=${item%%(*}
+		SKIP_DOMAIN=${SKIP_DOMAIN# }
+		break
+	done
+	if other_domains_ok; then
+		log "cron-tick: 失效[$bad]，但其他域名仍可用 ⇒ 判定定向阻断，不重扫"
+		return 0
+	fi
+
+	echo "$(date +%s)" > "$STAMP"
+	log "cron-tick: 确认失效[$bad] 且无其他可用域名，全池重扫"
 	cmd_apply >/dev/null 2>&1
 }
 
@@ -478,8 +889,19 @@ case "${1:-status}" in
 	probe)     cmd_probe ;;
 	apply)     cmd_apply ;;
 	revert)    cmd_revert ;;
+	health)
+		# ★ 2026-12-21 新增：只检查当前已钉住的 IP 是否仍有效（不扫候选池，极快）
+		if health_check_pinned; then
+			echo "✅ 当前 pin 全部健康"
+			cfg pinned "" | tr ' ' '\n' | grep -v '^$' | sed 's/^/   /'
+			exit 0
+		else
+			echo "❌ 失效域名：${HEALTH_BAD:- （无 pin）}"
+			exit 1
+		fi
+		;;
 	status)    cmd_status ;;
 	pool)      cmd_pool ;;
 	cron-tick) cmd_cron_tick ;;
-	*) echo "用法: $0 {probe|apply|revert|status|pool|cron-tick}" ;;
+	*) echo "用法: $0 {probe|apply|revert|status|pool|health|cron-tick}" ;;
 esac

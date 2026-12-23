@@ -6,3 +6,9 @@ config general opt
   # option memory_profile '512mb'
   # option memory_profile '256mb'
   option scaling_governor 'performance'
+  # N2H RX queue depth, per core (see qca-nss-pbuf.init). Raise if a
+  # saturated wired uplink logs n2h_rx_queue[*]_drops in
+  # /sys/kernel/debug/qca-nss-drv/stats/n2h. The driver only accepts
+  # increases at runtime; a reboot is needed to go back down.
+  option n2h_queue_limit_core0 '1024'
+  option n2h_queue_limit_core1 '1024'

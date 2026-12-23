@@ -5,7 +5,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=gh-ipopt
-PKG_VERSION:=1.0.2
+PKG_VERSION:=1.0.8
 PKG_RELEASE:=1
 
 PKG_LICENSE:=MIT
@@ -56,7 +56,15 @@ endef
 
 define Package/gh-ipopt/postinst
 #!/bin/sh
-[ -n "$${IPKG_INSTROOT}" ] || /etc/init.d/gh-ipopt enable 2>/dev/null
+# ★ 2026-12-21 修复：只 enable 不会执行 start_service，而 write_cron() 在
+#   start_service 里 —— 所以 apk 热替换后 crontab 是空的，cron-tick 永不触发
+#   （实测：热替换后 /etc/crontabs/root 为 0 字节，5 小时没有任何定时动作）。
+#   加 restart：既保持开机自启，又真正跑一遍 start_service 把 cron 写进去。
+[ -n "$${IPKG_INSTROOT}" ] || {
+	/etc/init.d/gh-ipopt enable 2>/dev/null
+	/etc/init.d/gh-ipopt restart 2>/dev/null
+	/etc/init.d/gh-ipopt enable 2>/dev/null
+}
 exit 0
 endef
 

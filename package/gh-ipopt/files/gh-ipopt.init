@@ -5,6 +5,16 @@
 #   关闭时（enabled=0）会把自己写进 dhcp.@dnsmasq[0].address 的条目全部删除，
 #   dnsmasq 回到「完全跟随上级 DNS」的默认状态，不残留任何配置。
 
+# ★ 2026-12-21 关键修复：本脚本原来只定义了 start_service/stop_service，
+#   那是【procd 服务】的钩子名。而本脚本没有 USE_PROCD=1，rc.common 会用
+#   自己的空实现 start() { return 0; }（见 /etc/rc.common 第 11-13 行），
+#   于是 /etc/init.d/gh-ipopt start 和开机的 S97gh-ipopt 都是 no-op，
+#   start_service 里的 write_cron() 从未执行过 ⇒ /etc/crontabs/root 一直是空的
+#   ⇒ cron-tick 从不运行 ⇒ IP 失效后最长要等重启才可能恢复。
+#   实测证据：`/etc/init.d/gh-ipopt start` 退出码 0、无日志、crontab 仍 0 字节；
+#   而手工调用 write_cron 立刻写入 67 字节。
+#   对照：同系统的 qca-nss-pbuf / sysctl / led 都自定义了 start()，所以它们正常。
+#   ⇒ 改为传统风格：直接定义 start()/stop()/reload()。
 START=97
 STOP=07
 
@@ -18,15 +28,23 @@ cfg() {
 }
 
 write_cron() {
+	# ★ 2026-12-21 加固：确保目录存在（有些情况下 /etc/crontabs 会被清掉）
+	mkdir -p /etc/crontabs 2>/dev/null
+	touch /etc/crontabs/root 2>/dev/null
 	sed -i "/$CRON_TAG/d" /etc/crontabs/root 2>/dev/null
 	if [ "$(cfg enabled 1)" = "1" ]; then
-		# 每小时 23 分检查一次，由 cron-tick 判断是否到点
+		# 每小时 23 分触发一次；是否真的动作由 cron-tick 内部的
+		# 「conntrack SYN_SENT 事件检测」决定，无失败证据时开销接近 0。
 		echo "23 * * * * $PROG cron-tick >/dev/null 2>&1 # $CRON_TAG" >> /etc/crontabs/root
+		logger -t $TAG "cron: 已安装每小时检测（事件驱动，无证据时零开销）"
+	else
+		logger -t $TAG "cron: enabled=0，不安装定时任务"
 	fi
+	/etc/init.d/cron enable 2>/dev/null
 	/etc/init.d/cron restart 2>/dev/null
 }
 
-start_service() {
+start() {
 	if [ "$(cfg enabled 1)" = "1" ]; then
 		# 已有 pinned 就直接重新写入（不必每次开机都探测）
 		pinned=$(cfg pinned "")
@@ -52,14 +70,22 @@ start_service() {
 
 service_triggers() { procd_add_reload_trigger gh-ipopt; }
 
-reload_service() {
+reload() {
+	# ★ 2026-12-21 修复：原来这里调用 start_service，但本脚本已改成传统风格
+	#   （start/stop/reload），start_service 已不存在 ⇒ reload 会静默失败。
 	logger -t $TAG "reload"
-	start_service
+	start
 }
 
-stop_service() {
+stop() {
+	# ★ 2026-12-21 修复：原来这里会执行 "$PROG revert"，
+	#   把 dnsmasq 里的 address 条目全部删掉。但 stop 的语义只是"停服务"，
+	#   不应该顺手清掉已经生效的 DNS 固定 —— 否则每次 apk 升级
+	#   （postinst 里跑 restart = stop + start）都会先把 pin 清空，
+	#   如果随后的 start 因 enabled=0 而跳过，就变成"升级后彻底失效"。
+	#   实测就是这么坏的：升级后 pin 空、crontab 空、github 解析回落到污染 IP。
+	#   现在 stop 只移除 crontab 条目，不动 DNS。
 	sed -i "/$CRON_TAG/d" /etc/crontabs/root 2>/dev/null
 	/etc/init.d/cron restart 2>/dev/null
-	$PROG revert >/dev/null 2>&1
 	:
 }
