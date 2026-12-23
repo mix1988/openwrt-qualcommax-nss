@@ -1153,11 +1153,6 @@
 			"description": "Maximum lifetime for PTK in seconds",
 			"type": "number"
 		},
-		"wpa_deny_ptk0_rekey": {
-			"description": "PTK rekey: 0 = always, 1 = only when driver supports it, 2 = never (disconnect instead)",
-			"type": "number",
-			"default": 1
-		},
 		"wpa_strict_rekey": {
 			"description": "Rekey GTK when any STA that possesses the current GTK is leaving the BSS",
 			"type": "boolean"

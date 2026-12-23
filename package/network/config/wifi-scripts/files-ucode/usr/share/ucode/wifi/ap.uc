@@ -179,11 +179,9 @@ function iface_auth_type(config) {
 		break;
 	}
 
-	set_default(config, 'wpa_deny_ptk0_rekey', 1);
-
 	append_vars(config, [
 		'sae_require_mfp', 'sae_password_file', 'sae_pwe', 'sae_track_password', 'time_advertisement', 'time_zone',
-		'wpa_group_rekey', 'wpa_ptk_rekey', 'wpa_deny_ptk0_rekey', 'wpa_gmk_rekey', 'wpa_strict_rekey',
+		'wpa_group_rekey', 'wpa_ptk_rekey', 'wpa_gmk_rekey', 'wpa_strict_rekey',
 		'macaddr_acl', 'wpa_psk_radius', 'wpa_psk', 'wpa_passphrase', 'wpa_psk_file',
 		'eapol_version', 'dynamic_vlan', 'radius_request_cui', 'eap_reauth_period',
 		'radius_das_client', 'radius_das_port', 'own_ip_addr', 'dynamic_own_ip_addr',

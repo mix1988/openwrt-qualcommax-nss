@@ -194,8 +194,6 @@ function setup_sta(data, config) {
 		'ca_cert', 'ca_cert2', 'client_cert', 'client_cert2', 'subject_match',
 		'private_key', 'private_key_passwd', 'private_key2', 'private_key2_passwd',
 		 ]);
-	set_default(config, 'wpa_deny_ptk0_rekey', 1);
-
 	network_append_vars(config, [
 		'rsn_overriding', 'scan_ssid', 'noscan', 'disabled', 'multi_ap_profile', 'multi_ap_backhaul_sta',
 		'ocv', 'beacon_prot', 'key_mgmt', 'sae_pwe', 'psk', 'sae_password', 'pairwise', 'group', 'bssid',
@@ -203,7 +201,7 @@ function setup_sta(data, config) {
 		'disable_ht', 'disable_ht40', 'disable_vht', 'vht', 'max_oper_chwidth',
 		'ht40', 'beacon_int', 'ieee80211w', 'rates', 'mesh_basic_rates', 'mcast_rate',
 		'altsubject_match', 'domain_match', 'domain_suffix_match',
-		'bssid_blacklist', 'bssid_whitelist', 'erp', 'wpa_deny_ptk0_rekey',
+		'bssid_blacklist', 'bssid_whitelist', 'erp',
 	]);
 }
 
