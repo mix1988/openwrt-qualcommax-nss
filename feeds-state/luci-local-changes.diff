@@ -1,0 +1,141 @@
+diff --git a/applications/luci-app-firewall/htdocs/luci-static/resources/view/firewall/zones.js b/applications/luci-app-firewall/htdocs/luci-static/resources/view/firewall/zones.js
+index 129d290..ca58ea6 100644
+--- a/applications/luci-app-firewall/htdocs/luci-static/resources/view/firewall/zones.js
++++ b/applications/luci-app-firewall/htdocs/luci-static/resources/view/firewall/zones.js
+@@ -56,6 +56,12 @@ return view.extend({
+ 
+ 		o = s.option(form.Flag, 'drop_invalid', _('Drop invalid packets'));
+ 
++		o = s.option(form.Flag, 'fullcone', _('Fullcone NAT'),
++			_('Global gate for SONiC-style fullcone NAT. When enabled, each zone can individually activate fullcone in its settings.'));
++		o.default = '0';
++		o.rmempty = true;
++		o.optional = true;
++
+ 		let p = [
+ 			s.option(form.ListValue, 'input', _('Input')),
+ 			s.option(form.ListValue, 'output', _('Output')),
+@@ -176,6 +182,12 @@ return view.extend({
+ 			return null;
+ 		};
+ 
++		o = s.taboption('general', form.Flag, 'fullcone', _('Fullcone NAT'),
++			_('Enable fullcone NAT for this zone. Requires the global Fullcone NAT gate to be enabled in General Settings. ' +
++			  'Use "Fullcone protocols" in Advanced Settings to restrict scope.'));
++		o.editable = true;
++		o.depends('masq', '1');
++
+ 		o = s.taboption('general', form.Flag, 'mtu_fix', _('MSS clamping'));
+ 		o.modalonly = true;
+ 
+@@ -276,6 +288,24 @@ return view.extend({
+ 			o.datatype = 'list(neg(or(uciname,hostname,ipmask4)))';
+ 		}
+ 		o.placeholder = '0.0.0.0/0';
++
++		o = s.taboption('advanced', form.MultiValue, 'fullcone_proto',
++			_('Fullcone protocols'),
++			_('Restrict fullcone NAT to specific L4 protocols. ' +
++			  'When empty, all protocols use fullcone. ' +
++			  'Recommended: select only UDP for gaming/P2P use cases.'));
++		o.value('tcp', _('TCP'));
++		o.value('udp', _('UDP'));
++		o.value('udplite', _('UDP-Lite'));
++		o.value('sctp', _('SCTP'));
++		o.value('dccp', _('DCCP'));
++		o.depends('fullcone', '1');
++		o.modalonly = true;
++		o.optional = true;
++		o.placeholder = _('All protocols');
++		o.display_size = 5;
++		o.delimiter = ' ';
++
+ 		o.modalonly = true;
+ 
+ 		o = s.taboption('conntrack', form.Flag, 'masq_allow_invalid', _('Allow "invalid" traffic'), _('Do not install extra rules to reject forwarded traffic with conntrack state <em>invalid</em>. This may be required for complex asymmetric route setups.'));
+diff --git a/applications/luci-app-firewall/po/zh_Hans/firewall.po b/applications/luci-app-firewall/po/zh_Hans/firewall.po
+index a7dca46..cb4d8b4 100644
+--- a/applications/luci-app-firewall/po/zh_Hans/firewall.po
++++ b/applications/luci-app-firewall/po/zh_Hans/firewall.po
+@@ -1551,3 +1551,21 @@ msgstr "最多 65536 个条目。"
+ #: applications/luci-app-firewall/htdocs/luci-static/resources/tools/firewall.js:338
+ msgid "valid firewall mark"
+ msgstr "有效的防火墙标记"
++
++msgid "Fullcone NAT"
++msgstr "全锥形 NAT"
++
++msgid "Global gate for SONiC-style fullcone NAT. When enabled, each zone can individually activate fullcone in its settings."
++msgstr "SONiC 全锥形 NAT 全局总开关。开启后，每个区域可在各自设置中单独启用全锥形 NAT。"
++
++msgid "Enable fullcone NAT for this zone. Requires the global Fullcone NAT gate to be enabled in General Settings. Use \"Fullcone protocols\" in Advanced Settings to restrict scope."
++msgstr "为此区域启用全锥形 NAT。需要在常规设置中开启全局全锥形 NAT 总开关。可在高级设置中通过「全锥形协议」限制范围。"
++
++msgid "Fullcone protocols"
++msgstr "全锥形协议"
++
++msgid "Restrict fullcone NAT to specific L4 protocols. When empty, all protocols use fullcone. Recommended: select only UDP for gaming/P2P use cases."
++msgstr "将全锥形 NAT 限制为特定的四层协议。留空则所有协议均使用全锥形 NAT。建议：游戏和 P2P 场景下仅选择 UDP。"
++
++msgid "All protocols"
++msgstr "所有协议"
+diff --git a/modules/luci-mod-status/htdocs/luci-static/resources/view/status/include/10_system.js b/modules/luci-mod-status/htdocs/luci-static/resources/view/status/include/10_system.js
+index 3a2d2f1..23b41c1 100644
+--- a/modules/luci-mod-status/htdocs/luci-static/resources/view/status/include/10_system.js
++++ b/modules/luci-mod-status/htdocs/luci-static/resources/view/status/include/10_system.js
+@@ -25,6 +25,20 @@ var callSystemInfo = rpc.declare({
+ 	method: 'info'
+ });
+ 
++/*
++ * Local addition -- one extra rpcd object supplies both extra rows:
++ *
++ *   温度              CPU: 52.0°C, WiFi: 61.0°C 52.0°C
++ *   CPU 使用率（%）    CPU: 3% HWE: 0% ECM: tcp 105 udp 38 other 0 total 143
++ *
++ * The strings are formatted server side (same idea as ImmortalWrt's
++ * getTempInfo / getCPUUsage), so this file stays a thin presenter.
++ */
++var callCr8808Status = rpc.declare({
++	object: 'cr8808',
++	method: 'status'
++});
++
+ return baseclass.extend({
+ 	title: _('System'),
+ 
+@@ -34,7 +48,8 @@ return baseclass.extend({
+ 			L.resolveDefault(callSystemInfo(), {}),
+ 			L.resolveDefault(callLuciVersion(), { revision: _('unknown version'), branch: 'LuCI' }),
+ 			L.resolveDefault(callGetUnixtime(), 0),
+-			uci.load('system')
++			uci.load('system'),
++			L.resolveDefault(callCr8808Status(), {})
+ 		]);
+ 	},
+ 
+@@ -42,7 +57,8 @@ return baseclass.extend({
+ 		var boardinfo   = data[0],
+ 		    systeminfo  = data[1],
+ 		    luciversion = data[2],
+-		    unixtime    = data[3];
++		    unixtime    = data[3],
++		    cr8808      = data[5] || {};
+ 
+ 		luciversion = luciversion.branch + ' ' + luciversion.revision;
+ 
+@@ -78,6 +94,14 @@ return baseclass.extend({
+ 			) : null
+ 		];
+ 
++		/* CPU usage row goes last, right after Load Average */
++		if (cr8808.cpuusage)
++			fields.push(_('CPU usage (%)'), cr8808.cpuusage);
++
++		/* temperature row goes between Architecture and Target Platform */
++		if (cr8808.tempinfo)
++			fields.splice(6, 0, '温度', cr8808.tempinfo);
++
+ 		var table = E('table', { 'class': 'table' });
+ 
+ 		for (var i = 0; i < fields.length; i += 2) {
