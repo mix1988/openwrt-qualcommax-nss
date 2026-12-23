@@ -889,16 +889,9 @@
  				if (ret)
  					ath11k_warn(ar->ab, "failed to cfg dyn vlan for peer %pM: %d\n",
  						    sta->addr, ret);
+--- a/drivers/net/wireless/ath/ath11k/mac.c
++++ b/drivers/net/wireless/ath/ath11k/mac.c
 @@ -10523,7 +10523,7 @@
- 		   new_state == IEEE80211_STA_ASSOC) {
- 
- 		spin_lock_bh(&ar->ab->base_lock);
--		peer = ath11k_peer_find(ar->ab, arvif->vdev_id, sta->addr);
-+		peer = ath11k_peer_find(ar, arvif->vdev_id, sta->addr);
- 		if (peer)
- 			peer->is_authorized = false;
- 		spin_unlock_bh(&ar->ab->base_lock);
-@@ -10531,7 +10531,7 @@
  		   new_state == IEEE80211_STA_ASSOC) {
  		spin_lock_bh(&ar->ab->base_lock);
  
