@@ -50,7 +50,7 @@
 	};
 
 	chosen {
-		bootargs-append = " ubi.mtd=rootfs root=/dev/ubiblock0_1 coherent_pool=2M earlycon keep_bootcon clk_ignore_unused pd_ignore_unused";
+		bootargs-append = " ubi.mtd=rootfs root=/dev/ubiblock0_1 coherent_pool=2M earlycon keep_bootcon clk_ignore_unused pd_ignore_unused slab_max_order=1";
 		stdout-path = "serial0:115200n8";
 	};
 

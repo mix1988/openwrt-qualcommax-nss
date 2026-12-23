@@ -129,7 +129,7 @@ package/kernel/mac80211/patches/nss/
 | 组件 | 版本 | 说明 |
 |---|---|---|
 | **内核** | **6.18.68** | + 7 条 cherry-pick 自 6.18.69 stable |
-| **backports / mac80211** | **6.18.26** | 含 286 个补丁（`nss/` 子目录 121 个） |
+| **backports / mac80211** | **6.18.67** | 含 278 个补丁（`nss/` 子目录 119 个） |
 | **NSS 驱动** | 12.5 | qca-nss-drv（62 个补丁）/ qca-nss-dp / qca-nss-ecm |
 | **ath11k 固件** | WLAN.HK.2.7.0.1-01744 | `ath11k-firmware-ipq5018-qcn6122` |
 | **交换方案** | SSDK / swconfig | **非 DSA** |
@@ -226,7 +226,7 @@ n2h_high_water_core0 = 16336（小米原厂 stock 值，见 qca-nss-pbuf.init �
 
 ### 6.1 各平台实际配置（源码级验证）
 
-**验证方法**：在 backports 6.18.26 源码上按真实顺序应用全部 112 个 ath11k 补丁，
+**验证方法**：在 backports 6.18.67 源码上按真实顺序应用全部 ath11k 补丁，
 读取 `drivers/net/wireless/ath/ath11k/core.c` 中 `ath11k_hw_params[]` 的最终值。
 
 | 平台 | `coldboot_cal_mm` | `coldboot_cal_ftm` | `cbcal_restart_fw` |
@@ -490,10 +490,10 @@ grep -nE 'error:' /tmp/build-<机型>.log      # 真实错误（不要只看 tai
 
 | 项 | 说明 |
 |---|---|
-| **backports 6.18.26 → 6.18.67** | 已完成评估（427 个文件差异；286 个补丁顺序叠加 dry-run 通过率 90%；23 个补丁需修补），待实施 |
-| **musl CVE-2026-107891** | `regcomp()` 整数溢出，需重编工具链；可利用面窄 |
+| **backports 6.18.26 → 6.18.67** | ✅ 已完成：278/278 dry-run、mac80211 编译通过、代码审计通过；**待刷机验证** |
+| **musl CVE-2026-107891** | ✅ 已加补丁（`toolchain/musl/patches/007-regex-avoid-int-overflow-in-regcomp.patch`，取自上游 7813e9119e）；待编译验证 |
 | **coldboot 注释与代码不一致** | 见 [§6.4](#64-️-已知项注释与代码不一致待核实) |
-| **cr881x / cmcc_rax3000q** | `slab_max_order=1` 目前仅加入 cr880x 的 DTS |
+| **cr881x / cmcc_rax3000q** | ✅ `slab_max_order=1` 已同步到两台机型的 DTS bootargs（三机型一致） |
 | **红米 AX6 实机验证** | `Device/redmi_ax6` 已定义，未实机测试 |
 
 ### 10.2 已知限制
