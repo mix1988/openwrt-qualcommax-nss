@@ -11,7 +11,18 @@
  	struct sk_buff *skb;
 --- a/net/mac80211/tx.c
 +++ b/net/mac80211/tx.c
-@@ -4566,7 +4566,7 @@ static void ieee80211_mlo_multicast_tx(s
+@@ -44,6 +44,10 @@
+ 				struct net_device *dev, struct sta_info *sta,
+ 				struct ieee80211_key *key, struct sk_buff *skb,
+ 				u32 info_flags, u32 ctrl_flags, u64 *cookie);
++static void ieee80211_8023_xmit_ap(struct ieee80211_sub_if_data *sdata,
++				   struct net_device *dev, struct sta_info *sta,
++				   struct ieee80211_key *key, struct sk_buff *skb,
++				   u32 info_flags, u32 ctrl_flags, u64 *cookie);
+ /* misc utils */
+ 
+ static __le16 ieee80211_duration(struct ieee80211_tx_data *tx,
+@@ -4740,7 +4744,7 @@
  }
  
  #ifdef CPTCFG_MAC80211_NSS_SUPPORT
@@ -20,8 +31,8 @@
  			      struct net_device *dev)
  {
  	struct ieee80211_sub_if_data *sdata = IEEE80211_DEV_TO_SUB_IF(dev);
-@@ -4812,7 +4812,7 @@ out_free:
- 	kfree_skb(skb);
+@@ -5091,7 +5095,7 @@
+ 	rcu_read_unlock();
  }
  
 -void ieee80211_8023_xmit_ap(struct ieee80211_sub_if_data *sdata,
