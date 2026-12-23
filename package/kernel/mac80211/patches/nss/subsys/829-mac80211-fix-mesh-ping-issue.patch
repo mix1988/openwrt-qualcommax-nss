@@ -10,7 +10,7 @@ Signed-off-by: Aaradhana Sahu <quic_aarasahu@quicinc.com>
 
 --- a/net/mac80211/rx.c
 +++ b/net/mac80211/rx.c
-@@ -4686,16 +4686,14 @@ void ieee80211_check_fast_rx(struct sta_
+@@ -4697,16 +4697,14 @@
  
  		break;
  	case NL80211_IFTYPE_MESH_POINT:
@@ -30,7 +30,7 @@ Signed-off-by: Aaradhana Sahu <quic_aarasahu@quicinc.com>
  	default:
  		goto clear;
  	}
-@@ -4917,10 +4915,7 @@ static bool ieee80211_invoke_fast_rx(str
+@@ -4928,10 +4926,7 @@
  		u8 sa[ETH_ALEN];
  	} addrs __aligned(2);
  	struct ieee80211_sta_rx_stats *stats;
@@ -38,10 +38,10 @@ Signed-off-by: Aaradhana Sahu <quic_aarasahu@quicinc.com>
 -	struct mesh_path *mppath;
  	u8 da_offs = fast_rx->da_offs, sa_offs = fast_rx->sa_offs;
 -	struct ieee80211_sub_if_data *sdata = rx->sdata;
+ 	u32 encoded_rate;
  
  	/* for parallel-rx, we need to have DUP_VALIDATED, otherwise we write
- 	 * to a common data structure; drivers can implement that per queue
-@@ -4970,37 +4965,6 @@ static bool ieee80211_invoke_fast_rx(str
+@@ -4982,37 +4977,6 @@
  		snap_offs += IEEE80211_CCMP_HDR_LEN;
  	}
  
@@ -79,10 +79,12 @@ Signed-off-by: Aaradhana Sahu <quic_aarasahu@quicinc.com>
  	if (!ieee80211_vif_is_mesh(&rx->sdata->vif) &&
  	    !(status->rx_flags & IEEE80211_RX_AMSDU)) {
  		if (!pskb_may_pull(skb, snap_offs + sizeof(*payload)))
-@@ -5038,30 +5002,6 @@ static bool ieee80211_invoke_fast_rx(str
- 		return true;
- 	}
+@@ -5053,30 +5017,6 @@
+ 			goto drop;
  
+ 		return true;
+-	}
+-
 -	/* Update MPP table for the received packet */
 -	if (ieee80211_vif_is_mesh(&sdata->vif)) {
 -		char *proxied_addr, *mpp_addr;
@@ -105,8 +107,6 @@ Signed-off-by: Aaradhana Sahu <quic_aarasahu@quicinc.com>
 -			spin_unlock_bh(&mppath->state_lock);
 -		}
 -		rcu_read_unlock();
--	}
--
+ 	}
+ 
  	/* do the header conversion - first grab the addresses */
- 	ether_addr_copy(addrs.da, skb->data + da_offs);
- 	ether_addr_copy(addrs.sa, skb->data + sa_offs);

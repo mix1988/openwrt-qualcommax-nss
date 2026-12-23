@@ -775,7 +775,7 @@ Signed-off-by: Gautham Kumar Senthilkumaran <quic_gauthamk@quicinc.com>
  
  static void mesh_path_free_rcu(struct mesh_table *tbl, struct mesh_path *mpath);
  
-@@ -104,6 +105,63 @@ static void mesh_table_free(struct mesh_
+@@ -104,6 +105,63 @@
  				    mesh_path_rht_free, tbl);
  }
  
@@ -839,7 +839,7 @@ Signed-off-by: Gautham Kumar Senthilkumaran <quic_gauthamk@quicinc.com>
  /**
   * mesh_path_assign_nexthop - update mesh path next hop
   *
-@@ -241,16 +299,23 @@ static void mesh_path_move_to_queue(stru
+@@ -241,17 +299,28 @@
  
  
  static struct mesh_path *mpath_lookup(struct mesh_table *tbl, const u8 *dst,
@@ -853,18 +853,25 @@ Signed-off-by: Gautham Kumar Senthilkumaran <quic_gauthamk@quicinc.com>
  
  	mpath = rhashtable_lookup(&tbl->rhead, dst, mesh_rht_params);
  
- 	if (mpath && mpath_expired(mpath)) {
+ 	if (mpath) {
  		spin_lock_bh(&mpath->state_lock);
-+		next_hop = rcu_dereference(mpath->next_hop);
-+		update = !!(mpath->flags & MESH_PATH_ACTIVE);
- 		mpath->flags &= ~MESH_PATH_ACTIVE;
- 		spin_unlock_bh(&mpath->state_lock);
-+		if (update && is_mpath)
-+			mesh_nss_offld_path_update(mpath, true, next_hop ? next_hop->addr : NULL);
+-		if (mpath_expired(mpath))
++		if (mpath_expired(mpath)) {
++			next_hop = rcu_dereference(mpath->next_hop);
++			update = !!(mpath->flags & MESH_PATH_ACTIVE);
+ 			mpath->flags &= ~MESH_PATH_ACTIVE;
+-		spin_unlock_bh(&mpath->state_lock);
++			spin_unlock_bh(&mpath->state_lock);
++			if (update && is_mpath)
++				mesh_nss_offld_path_update(mpath, true,
++							   next_hop ? next_hop->addr : NULL);
++		} else {
++			spin_unlock_bh(&mpath->state_lock);
++		}
  	}
  	return mpath;
  }
-@@ -267,13 +332,13 @@ static struct mesh_path *mpath_lookup(st
+@@ -268,13 +337,13 @@
  struct mesh_path *
  mesh_path_lookup(struct ieee80211_sub_if_data *sdata, const u8 *dst)
  {
@@ -880,7 +887,7 @@ Signed-off-by: Gautham Kumar Senthilkumaran <quic_gauthamk@quicinc.com>
  }
  
  static struct mesh_path *
-@@ -337,6 +402,7 @@ mpp_path_lookup_by_idx(struct ieee80211_
+@@ -338,6 +407,7 @@
  int mesh_path_add_gate(struct mesh_path *mpath)
  {
  	struct mesh_table *tbl;
@@ -888,7 +895,7 @@ Signed-off-by: Gautham Kumar Senthilkumaran <quic_gauthamk@quicinc.com>
  	int err;
  
  	rcu_read_lock();
-@@ -349,6 +415,7 @@ int mesh_path_add_gate(struct mesh_path
+@@ -350,6 +420,7 @@
  		goto err_rcu;
  	}
  	mpath->is_gate = true;
@@ -896,16 +903,16 @@ Signed-off-by: Gautham Kumar Senthilkumaran <quic_gauthamk@quicinc.com>
  	mpath->sdata->u.mesh.num_gates++;
  
  	spin_lock(&tbl->gates_lock);
-@@ -357,6 +424,8 @@ int mesh_path_add_gate(struct mesh_path
+@@ -357,6 +428,8 @@
+ 	spin_unlock(&tbl->gates_lock);
  
  	spin_unlock_bh(&mpath->state_lock);
- 
-+	mesh_nss_offld_path_update(mpath, true, next_hop ? next_hop->addr : NULL);
 +
++	mesh_nss_offld_path_update(mpath, true, next_hop ? next_hop->addr : NULL);
+ 
  	mpath_dbg(mpath->sdata,
  		  "Mesh path: Recorded new gate: %pM. %d known gates\n",
- 		  mpath->dst, mpath->sdata->u.mesh.num_gates);
-@@ -373,16 +442,21 @@ err_rcu:
+@@ -374,15 +447,20 @@
   */
  static void mesh_gate_del(struct mesh_table *tbl, struct mesh_path *mpath)
  {
@@ -921,13 +928,12 @@ Signed-off-by: Gautham Kumar Senthilkumaran <quic_gauthamk@quicinc.com>
  	hlist_del_rcu(&mpath->gate_list);
  	mpath->sdata->u.mesh.num_gates--;
  	spin_unlock_bh(&tbl->gates_lock);
- 
-+	mesh_nss_offld_path_update(mpath, true, next_hop ? next_hop->addr : NULL);
 +
++	mesh_nss_offld_path_update(mpath, true, next_hop ? next_hop->addr : NULL);
+ 
  	mpath_dbg(mpath->sdata,
  		  "Mesh path: Deleted gate: %pM. %d known gates\n",
- 		  mpath->dst, mpath->sdata->u.mesh.num_gates);
-@@ -668,17 +742,8 @@ void mesh_fast_tx_flush_addr(struct ieee
+@@ -675,17 +753,8 @@
  	spin_unlock_bh(&cache->walk_lock);
  }
  
@@ -936,7 +942,7 @@ Signed-off-by: Gautham Kumar Senthilkumaran <quic_gauthamk@quicinc.com>
 - * @sdata: local subif
 - * @dst: destination address of the path (ETH_ALEN length)
 - *
-- * Returns: 0 on success
+- * Returns: the new or the existing path on success, an ERR_PTR() on failure
 - *
 - * State: the initial state of the new path is set to 0
 - */
@@ -947,7 +953,7 @@ Signed-off-by: Gautham Kumar Senthilkumaran <quic_gauthamk@quicinc.com>
  {
  	struct mesh_table *tbl;
  	struct mesh_path *mpath, *new_mpath;
-@@ -719,8 +784,36 @@ struct mesh_path *mesh_path_add(struct i
+@@ -729,8 +798,36 @@
  	return new_mpath;
  }
  
@@ -986,7 +992,7 @@ Signed-off-by: Gautham Kumar Senthilkumaran <quic_gauthamk@quicinc.com>
  {
  	struct mesh_table *tbl;
  	struct mesh_path *new_mpath;
-@@ -758,6 +851,25 @@ int mpp_path_add(struct ieee80211_sub_if
+@@ -775,6 +872,25 @@
  	return ret;
  }
  
@@ -1012,14 +1018,15 @@ Signed-off-by: Gautham Kumar Senthilkumaran <quic_gauthamk@quicinc.com>
  
  /**
   * mesh_plink_broken - deactivates paths and sends perr when a link breaks
-@@ -808,8 +920,29 @@ static void mesh_path_free_rcu(struct me
+@@ -826,8 +942,29 @@
  	kfree_rcu(mpath, rcu);
  }
  
 -static void __mesh_path_del(struct mesh_table *tbl, struct mesh_path *mpath)
+-{
 +static void __mesh_path_del(struct mesh_table *tbl, struct mesh_path *mpath,
 +			   bool is_mpath_tbl)
- {
++{
 +	struct ieee80211_mesh_path_offld path = {0};
 +	struct sta_info *next_hop;
 +	struct ieee80211_sub_if_data *sdata = mpath->sdata;
@@ -1042,8 +1049,8 @@ Signed-off-by: Gautham Kumar Senthilkumaran <quic_gauthamk@quicinc.com>
 +
  	hlist_del_rcu(&mpath->walk_list);
  	rhashtable_remove_fast(&tbl->rhead, &mpath->rhash, mesh_rht_params);
- 	if (tbl == &mpath->sdata->u.mesh.mpp_paths)
-@@ -817,6 +950,11 @@ static void __mesh_path_del(struct mesh_
+ 	spin_lock_bh(&mpath->state_lock);
+@@ -838,6 +975,11 @@
  	else
  		mesh_fast_tx_flush_mpath(mpath);
  	mesh_path_free_rcu(tbl, mpath);
@@ -1055,7 +1062,7 @@ Signed-off-by: Gautham Kumar Senthilkumaran <quic_gauthamk@quicinc.com>
  }
  
  /**
-@@ -840,7 +978,7 @@ void mesh_path_flush_by_nexthop(struct s
+@@ -861,7 +1003,7 @@
  	spin_lock_bh(&tbl->walk_lock);
  	hlist_for_each_entry_safe(mpath, n, &tbl->walk_head, walk_list) {
  		if (rcu_access_pointer(mpath->next_hop) == sta)
@@ -1064,7 +1071,7 @@ Signed-off-by: Gautham Kumar Senthilkumaran <quic_gauthamk@quicinc.com>
  	}
  	spin_unlock_bh(&tbl->walk_lock);
  }
-@@ -855,19 +993,19 @@ static void mpp_flush_by_proxy(struct ie
+@@ -876,19 +1018,19 @@
  	spin_lock_bh(&tbl->walk_lock);
  	hlist_for_each_entry_safe(mpath, n, &tbl->walk_head, walk_list) {
  		if (ether_addr_equal(mpath->mpp, proxy))
@@ -1087,7 +1094,7 @@ Signed-off-by: Gautham Kumar Senthilkumaran <quic_gauthamk@quicinc.com>
  	}
  	spin_unlock_bh(&tbl->walk_lock);
  }
-@@ -881,8 +1019,8 @@ static void table_flush_by_iface(struct
+@@ -902,8 +1044,8 @@
   */
  void mesh_path_flush_by_iface(struct ieee80211_sub_if_data *sdata)
  {
@@ -1098,7 +1105,7 @@ Signed-off-by: Gautham Kumar Senthilkumaran <quic_gauthamk@quicinc.com>
  }
  
  /**
-@@ -896,7 +1034,7 @@ void mesh_path_flush_by_iface(struct iee
+@@ -917,7 +1059,7 @@
   */
  static int table_path_del(struct mesh_table *tbl,
  			  struct ieee80211_sub_if_data *sdata,
@@ -1107,7 +1114,7 @@ Signed-off-by: Gautham Kumar Senthilkumaran <quic_gauthamk@quicinc.com>
  {
  	struct mesh_path *mpath;
  
-@@ -907,7 +1045,7 @@ static int table_path_del(struct mesh_ta
+@@ -928,7 +1070,7 @@
  		return -ENXIO;
  	}
  
@@ -1116,7 +1123,7 @@ Signed-off-by: Gautham Kumar Senthilkumaran <quic_gauthamk@quicinc.com>
  	spin_unlock_bh(&tbl->walk_lock);
  	return 0;
  }
-@@ -928,7 +1066,7 @@ int mesh_path_del(struct ieee80211_sub_i
+@@ -949,7 +1091,7 @@
  	/* flush relevant mpp entries first */
  	mpp_flush_by_proxy(sdata, addr);
  
@@ -1125,7 +1132,7 @@ Signed-off-by: Gautham Kumar Senthilkumaran <quic_gauthamk@quicinc.com>
  	sdata->u.mesh.mesh_paths_generation++;
  	return err;
  }
-@@ -1046,7 +1184,10 @@ void mesh_path_flush_pending(struct mesh
+@@ -1067,7 +1209,10 @@
   */
  void mesh_path_fix_nexthop(struct mesh_path *mpath, struct sta_info *next_hop)
  {
@@ -1136,7 +1143,7 @@ Signed-off-by: Gautham Kumar Senthilkumaran <quic_gauthamk@quicinc.com>
  	mesh_path_assign_nexthop(mpath, next_hop);
  	mpath->sn = 0xffff;
  	mpath->metric = 0;
-@@ -1060,6 +1201,8 @@ void mesh_path_fix_nexthop(struct mesh_p
+@@ -1081,6 +1226,8 @@
  	/* init it at a low value - 0 start is tricky */
  	ewma_mesh_fail_avg_add(&next_hop->mesh->fail_avg, 1);
  	mesh_path_tx_pending(mpath);
@@ -1145,7 +1152,7 @@ Signed-off-by: Gautham Kumar Senthilkumaran <quic_gauthamk@quicinc.com>
  }
  
  void mesh_pathtbl_init(struct ieee80211_sub_if_data *sdata)
-@@ -1071,7 +1214,7 @@ void mesh_pathtbl_init(struct ieee80211_
+@@ -1092,7 +1239,7 @@
  
  static
  void mesh_path_tbl_expire(struct ieee80211_sub_if_data *sdata,
@@ -1154,7 +1161,7 @@ Signed-off-by: Gautham Kumar Senthilkumaran <quic_gauthamk@quicinc.com>
  {
  	struct mesh_path *mpath;
  	struct hlist_node *n;
-@@ -1081,15 +1224,15 @@ void mesh_path_tbl_expire(struct ieee802
+@@ -1102,15 +1249,15 @@
  		if ((!(mpath->flags & MESH_PATH_RESOLVING)) &&
  		    (!(mpath->flags & MESH_PATH_FIXED)) &&
  		     time_after(jiffies, mpath->exp_time + MESH_PATH_EXPIRE))
@@ -1175,7 +1182,7 @@ Signed-off-by: Gautham Kumar Senthilkumaran <quic_gauthamk@quicinc.com>
  void mesh_pathtbl_unregister(struct ieee80211_sub_if_data *sdata)
 --- a/net/mac80211/tx.c
 +++ b/net/mac80211/tx.c
-@@ -2632,7 +2632,7 @@ static struct sk_buff *ieee80211_build_h
+@@ -2776,7 +2776,7 @@
  	bool multicast;
  	u16 info_id = 0;
  	struct ieee80211_chanctx_conf *chanctx_conf = NULL;
@@ -1184,17 +1191,17 @@ Signed-off-by: Gautham Kumar Senthilkumaran <quic_gauthamk@quicinc.com>
  	int ret;
  	u8 link_id = u32_get_bits(ctrl_flags, IEEE80211_TX_CTRL_MLO_LINK);
  
-@@ -2644,6 +2644,9 @@ static struct sk_buff *ieee80211_build_h
+@@ -2787,6 +2787,9 @@
+ 	if (local->force_tx_status)
  		info_flags |= IEEE80211_TX_CTL_REQ_TX_STATUS;
  #endif
- 
++
 +	info = IEEE80211_SKB_CB(skb);
 +	memset(info, 0, sizeof(*info));
-+
+ 
  	/* convert Ethernet header to proper 802.11 header (based on
  	 * operation mode) */
- 	ethertype = (skb->data[12] << 8) | skb->data[13];
-@@ -2714,6 +2717,13 @@ static struct sk_buff *ieee80211_build_h
+@@ -2855,6 +2858,13 @@
  		break;
  #ifdef CPTCFG_MAC80211_MESH
  	case NL80211_IFTYPE_MESH_POINT:
@@ -1208,10 +1215,10 @@ Signed-off-by: Gautham Kumar Senthilkumaran <quic_gauthamk@quicinc.com>
  		if (!is_multicast_ether_addr(skb->data)) {
  			struct sta_info *next_hop;
  			bool mpp_lookup = true;
-@@ -2976,10 +2986,10 @@ static struct sk_buff *ieee80211_build_h
+@@ -3052,10 +3062,10 @@
+ 	}
  
- 	skb_reset_mac_header(skb);
- 
+ 	/* set this up so failure paths can clean up ack skb */
 -	info = IEEE80211_SKB_CB(skb);
 -	memset(info, 0, sizeof(*info));
 -
@@ -1223,7 +1230,7 @@ Signed-off-by: Gautham Kumar Senthilkumaran <quic_gauthamk@quicinc.com>
  	if (info_id) {
  		info->status_data = info_id;
  		info->status_data_idr = 1;
-@@ -4305,6 +4315,7 @@ void __ieee80211_subif_start_xmit(struct
+@@ -4478,6 +4488,7 @@
  	struct sk_buff *next;
  	int len = skb->len;
  	struct ieee80211_key *key = NULL;
@@ -1231,7 +1238,7 @@ Signed-off-by: Gautham Kumar Senthilkumaran <quic_gauthamk@quicinc.com>
  	struct ieee80211_sub_if_data *ap_sdata;
  
  	if (unlikely(!ieee80211_sdata_running(sdata) || skb->len < ETH_HLEN)) {
-@@ -4379,9 +4390,15 @@ void __ieee80211_subif_start_xmit(struct
+@@ -4553,9 +4564,15 @@
  			goto out;
  		}
  
