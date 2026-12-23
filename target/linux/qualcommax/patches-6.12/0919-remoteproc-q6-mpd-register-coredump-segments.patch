@@ -1,0 +1,88 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: OpenWrt qualcommax <dev@openwrt.org>
+Subject: [PATCH] remoteproc: qcom_q6v5_mpd: collect a coredump of the whole WCSS
+ region for the root PD
+
+q6_mpd registers no dump segments at all, so nothing is left behind when
+the Q6 on IPQ5018 asserts during cold boot calibration -- only the
+register set from the SSR notification survives.
+
+qcom_register_dump_segments(), which the other qcom remoteproc drivers
+use, would only take the ELF's PT_LOAD entries. For this firmware those
+end near 0x4c247000, but the crash reports SP=0x4c536a70: the firmware
+keeps its stack and heap past the last segment, exactly the memory that
+matters when reading the assertion. Register the reserved WCSS region as
+a single segment instead, so the stack is in the dump. q6_wcss_da_to_va()
+maps it with a plain offset into the region, so the generic
+rproc_copy_segment() path reads it back with memcpy_fromio().
+
+INLINE is deliberate, and the reason this is not the "enabled" mode: it
+blocks rproc_boot_recovery() until the dump has been read, so the Q6 stays
+stopped instead of being restarted into the same crash. Userspace then has
+five minutes (DEVCD_TIMEOUT) to read /sys/class/devcoredump/devcdN/data,
+which streams the region out of the still-intact q6_region. Reading does
+not release the dump -- only writing to the data attribute, or the
+timeout, does -- so it can be read repeatedly while recovery is held back.
+Without a userspace reader the framework frees the dump after five minutes
+and recovery carries on.
+
+Signed-off-by: OpenWrt qualcommax <dev@openwrt.org>
+---
+--- a/drivers/remoteproc/qcom_q6v5_mpd.c
++++ b/drivers/remoteproc/qcom_q6v5_mpd.c
+@@ -529,6 +529,23 @@
+ 	.get_boot_addr = rproc_elf_get_boot_addr,
+ };
+ 
++/*
++ * Register the whole reserved WCSS region as a coredump segment.
++ *
++ * qcom_register_dump_segments() would only take the ELF's PT_LOAD entries,
++ * which stop near 0x4c247000, but the firmware keeps its stack and heap past
++ * that: an IPQ5018 assert during cold boot calibration reports SP=0x4c536a70.
++ * Registering the region as a whole puts the crash stack in the dump, and
++ * q6_wcss_da_to_va() maps it with a plain offset so the generic
++ * rproc_copy_segment() path reads it back with memcpy_fromio().
++ */
++static int q6_wcss_parse_fw(struct rproc *rproc, const struct firmware *fw)
++{
++	struct q6_wcss *wcss = rproc->priv;
++
++	return rproc_coredump_add_segment(rproc, wcss->mem_phys, wcss->mem_size);
++}
++
+ static const struct rproc_ops q6_wcss_ops = {
+ 	.start = q6_wcss_start,
+ 	.stop = q6_wcss_stop,
+@@ -536,6 +553,7 @@
+ 	.load = q6_wcss_load,
+ 	.get_boot_addr = rproc_elf_get_boot_addr,
+ 	.panic = q6_wcss_panic,
++	.parse_fw = q6_wcss_parse_fw,
+ };
+ 
+ static int q6_alloc_memory_region(struct q6_wcss *wcss)
+@@ -810,6 +828,23 @@
+ 	qcom_add_glink_subdev(rproc, &wcss->glink_subdev, "q6wcss");
+ 	qcom_add_ssr_subdev(rproc, &wcss->ssr_subdev, "q6wcss");
+ 
++
++	/*
++	 * Collect a firmware coredump when the Q6 asserts.
++	 *
++	 * INLINE is deliberate, and the reason this is not the "enabled" mode: it
++	 * blocks rproc_boot_recovery() until the dump has been read, so the Q6 stays
++	 * stopped instead of being restarted into the same crash. Userspace then has
++	 * five minutes (DEVCD_TIMEOUT) to read /sys/class/devcoredump/devcdN/data,
++	 * which streams the region straight out of the still-intact q6_region.
++	 *
++	 * Reading does not release the dump -- only writing to the data attribute, or
++	 * the timeout, does -- so it can be read repeatedly while recovery is held
++	 * back. Without a userspace reader the framework frees the dump after five
++	 * minutes and recovery carries on.
++	 */
++	rproc->dump_conf = RPROC_COREDUMP_INLINE;
++	rproc_coredump_set_elf_info(rproc, ELFCLASS32, EM_NONE);
+ 	rproc->auto_boot = false;
+ 	ret = rproc_add(rproc);
+ 	if (ret)

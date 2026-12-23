@@ -1,0 +1,14 @@
+--- a/drivers/net/wireless/ath/ath11k/dp.h
++++ b/drivers/net/wireless/ath/ath11k/dp.h
+@@ -208,7 +208,11 @@
+ #define DP_NUM_CLIENTS_MAX 64
+ #define DP_AVG_TIDS_PER_CLIENT 2
+ #define DP_NUM_TIDS_MAX (DP_NUM_CLIENTS_MAX * DP_AVG_TIDS_PER_CLIENT)
++#ifdef CPTCFG_ATH11K_MEM_PROFILE_256M
++#define DP_AVG_MSDUS_PER_FLOW 64
++#else
+ #define DP_AVG_MSDUS_PER_FLOW 128
++#endif
+ #define DP_AVG_FLOWS_PER_TID 2
+ #define DP_AVG_MPDUS_PER_TID_MAX 128
+ #define DP_AVG_MSDUS_PER_MPDU 4

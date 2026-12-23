@@ -1,0 +1,49 @@
+From: Ziyang Huang <hzyitc@outlook.com>
+Subject: [PATCH] soc: qcom: smp2p: kick the restarted Q6 before waiting on ready
+Date: Sun, 1 Nov 2026 18:28:02 +0800
+
+A kick is required to start the SMP2P communicating process in Q6.
+
+For the first boot, qcom_smp2p_probe() will do this.
+
+But in the remain restart sequence, the driver is waiting the interruption
+from the slave-kernel channel while the Q6 is waiting the kick to set the
+smem-state. So the restart proccess always timeouts.
+
+Here we check the slave-kernel value. The default 0 value mean Q6 has
+restarted and is waiting for the kick. After kick sent, Q6 will set the
+ready bit, so the value becomes non-zero.
+
+Taken from hzyitc/openwrt-redmi-ax3000 (branch ipq50xx-coldboot,
+0830-soc-qcom-smp2p-fix-rproc-restart-handle.patch), which is what makes
+cold boot calibration's firmware restart work on IPQ5018.
+
+Measured on this board without it, after cold boot calibration finished
+and the restart was attempted:
+
+  qcom-q6-mpd cd00000.remoteproc: DIAG wait-start END ret=-110 cnt=1
+  remoteproc remoteproc0: can't start rproc cd00000.remoteproc: -110
+  ath11k b00a040.wifi: failed to power up :-110
+
+cnt stayed at its cold-boot value of 1: the Q6 was up but waiting for the
+kick, and the host was waiting for a ready bit it would never get.
+
+The cached inbound value is deliberately left untouched: with it intact the
+re-published 0 differs from the previous value, so the notification reaches
+the kick below instead of being dropped by the "no changes" check.
+
+Signed-off-by: Ziyang Huang <hzyitc@outlook.com>
+---
+--- a/drivers/soc/qcom/smp2p.c
++++ b/drivers/soc/qcom/smp2p.c
+@@ -326,6 +326,10 @@
+ 				handle_nested_irq(irq_pin);
+ 			}
+ 		}
++
++		if (val == 0)
++			/* Q6 has restarted, kick as required. */
++			qcom_smp2p_kick(smp2p);
+ 	}
+ }
+ 

@@ -1,0 +1,65 @@
+#!/bin/sh /etc/rc.common
+# gh-ipopt — 开机应用 IP 固定 + 定时重新探测
+#
+# ★ 零影响设计：
+#   关闭时（enabled=0）会把自己写进 dhcp.@dnsmasq[0].address 的条目全部删除，
+#   dnsmasq 回到「完全跟随上级 DNS」的默认状态，不残留任何配置。
+
+START=97
+STOP=07
+
+PROG=/usr/sbin/gh-ipopt
+TAG="gh-ipopt"
+CRON_TAG="gh-ipopt"
+
+cfg() {
+	v=$(uci -q get "gh-ipopt.main.$1" 2>/dev/null)
+	[ -n "$v" ] && echo "$v" || echo "$2"
+}
+
+write_cron() {
+	sed -i "/$CRON_TAG/d" /etc/crontabs/root 2>/dev/null
+	if [ "$(cfg enabled 1)" = "1" ]; then
+		# 每小时 23 分检查一次，由 cron-tick 判断是否到点
+		echo "23 * * * * $PROG cron-tick >/dev/null 2>&1 # $CRON_TAG" >> /etc/crontabs/root
+	fi
+	/etc/init.d/cron restart 2>/dev/null
+}
+
+start_service() {
+	if [ "$(cfg enabled 1)" = "1" ]; then
+		# 已有 pinned 就直接重新写入（不必每次开机都探测）
+		pinned=$(cfg pinned "")
+		if [ -n "$pinned" ]; then
+			logger -t $TAG "开机：按上次结果重新写入 dnsmasq"
+			# 重新 add_list（uci 里本来就有，幂等）
+			for item in $pinned; do
+				uci -q del_list "dhcp.@dnsmasq[0].address=$item" 2>/dev/null
+				uci -q add_list "dhcp.@dnsmasq[0].address=$item"
+			done
+			uci -q commit dhcp 2>/dev/null
+			/etc/init.d/dnsmasq reload 2>/dev/null
+		else
+			logger -t $TAG "开机：无历史结果，后台探测一次"
+			( sleep 45; $PROG apply >/dev/null 2>&1 ) &
+		fi
+	else
+		logger -t $TAG "开机：enabled=0，清理自己的条目"
+		$PROG revert >/dev/null 2>&1
+	fi
+	write_cron
+}
+
+service_triggers() { procd_add_reload_trigger gh-ipopt; }
+
+reload_service() {
+	logger -t $TAG "reload"
+	start_service
+}
+
+stop_service() {
+	sed -i "/$CRON_TAG/d" /etc/crontabs/root 2>/dev/null
+	/etc/init.d/cron restart 2>/dev/null
+	$PROG revert >/dev/null 2>&1
+	:
+}

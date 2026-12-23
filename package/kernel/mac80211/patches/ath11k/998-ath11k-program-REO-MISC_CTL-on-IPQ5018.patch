@@ -1,0 +1,51 @@
+From: CR880x port <noreply@localhost>
+Subject: [PATCH] wifi: ath11k: program the rx fragment ring in REO MISC_CTL on IPQ5018
+
+ath11k_hw_ipq5018_reo_setup() writes the REO fragment destination into
+the IPQ8074 field of REO1_GEN_ENABLE (bits 25:23). IPQ5018 and QCN6122
+have the REO register layout of WCN6750, which takes the fragment
+destination from REO1_MISC_CTL (offset 0x5d8, bits 20:17). That field is
+never written here, and neither ipq5018_regs nor qcn6122_regs carries a
+hal_reo1_misc_ctl offset, so it keeps the value the firmware sets at
+boot, 6: REO2FW_DEST_RING. Nothing drains that ring; its tail stays 0.
+
+So every received 802.11 fragment goes to REO2FW_DEST_RING. Once its 63
+entries are full the whole REO block stops: RXDMA2REO_CMD_RING backs up,
+no data or EAPOL is received on that radio any more, REO commands fail
+with -ENOBUFS, and the queue descriptors of removed stations pile up
+until the box runs out of memory. A production AP has been observed to
+wedge after 42 hours; a client that sends fragments wedges a radio in
+seconds.
+
+Program MISC_CTL with the destination this function already picks: the
+REO exception ring (0) in host mode, and HAL_SRNG_REO_ALTERNATE_SELECT
+with NSS offload. GEN_ENABLE is written as before.
+
+The offset is used directly because the two hw_regs tables are otherwise
+identical in the REO region, which makes a per-table patch hunk
+ambiguous; the value is the same 0x5d8 that wcn6855 already uses.
+
+--- a/drivers/net/wireless/ath/ath11k/hw.c
++++ b/drivers/net/wireless/ath/ath11k/hw.c
+@@ -1076,4 +1076,21 @@ static void ath11k_hw_ipq5018_reo_setup(struct ath11k_base *ab)
+ 	ath11k_hif_write32(ab, reo_base + HAL_REO1_GEN_ENABLE, val);
+ 
++	/* IPQ5018 and QCN6122 take the fragment destination from
++	 * REO1_MISC_CTL (offset 0x5d8, same layout as WCN6750), not from
++	 * the IPQ8074 field in GEN_ENABLE above. Left alone it keeps the
++	 * firmware value 6 (REO2FW_DEST_RING), which nothing drains: once
++	 * its 63 entries are full the whole REO block stops and the radio
++	 * receives nothing more (no data, no EAPOL, REO commands -ENOBUFS).
++	 *
++	 * ipq5018_regs and qcn6122_regs have no hal_reo1_misc_ctl offset,
++	 * so HAL_REO1_MISC_CTL(ab) is 0 here; use the WCN6750 offset
++	 * directly instead of rewriting both register tables.
++	 */
++	val = ath11k_hif_read32(ab, reo_base + 0x000005d8);
++	val &= ~HAL_REO1_MISC_CTL_FRAGMENT_DST_RING;
++	val |= FIELD_PREP(HAL_REO1_MISC_CTL_FRAGMENT_DST_RING,
++			  frag_dest_ring);
++	ath11k_hif_write32(ab, reo_base + 0x000005d8, val);
++
+ 	ath11k_hif_write32(ab, reo_base + HAL_REO1_AGING_THRESH_IX_0(ab),
+ 			   HAL_DEFAULT_REO_TIMEOUT_USEC);

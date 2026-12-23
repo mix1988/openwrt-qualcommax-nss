@@ -1,0 +1,18 @@
+{
+	"luci-app-gh-ipopt": {
+		"description": "Grant access to gh-ipopt configuration and operations",
+		"read": {
+			"uci": [ "gh-ipopt", "dhcp" ],
+			"file": {
+				"/usr/sbin/gh-ipopt": [ "exec" ],
+				"/etc/config/gh-ipopt": [ "read" ]
+			}
+		},
+		"write": {
+			"uci": [ "gh-ipopt", "dhcp" ],
+			"file": {
+				"/usr/sbin/gh-ipopt": [ "exec" ]
+			}
+		}
+	}
+}

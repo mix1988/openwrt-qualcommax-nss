@@ -1,0 +1,75 @@
+From: qosmio <qosmio@example.com>
+Date: Wed, 4 Dec 2026 11:40:00 +0800
+Subject: [PATCH] wifi: ath11k: do not enable uplink OFDMA or MU-MIMO on IPQ5018 APs
+
+Once uplink OFDMA is enabled in WMI_VDEV_PARAM_SET_HEMU_MODE the
+IPQ50xx/IPQ60xx firmware starts sending Basic trigger frames for uplink
+MU transmissions.  A trigger that asks a station for two spatial
+streams at HE-MCS 6 and is left unanswered can make the firmware stop
+transmitting for 0.6 to 0.9 seconds, beacons included.  During such a
+gap the AP answers neither RTS nor BlockAck requests nor data frames,
+so every station of the radio loses airtime and a client that keeps
+hitting the gap drops from about 300 to 30-250 Mbit/s.
+
+Nothing above the driver can turn uplink OFDMA off, and the driver
+enables it unconditionally for every vdev but a mesh point.
+
+Leave uplink OFDMA and uplink MU-MIMO off for AP vdevs on IPQ5018, so
+the firmware schedules no trigger based uplink there and stations fall
+back to EDCA.  Station vdevs keep both: they answer triggers, they do
+not send them.
+
+Signed-off-by: qosmio <qosmio@example.com>
+---
+ drivers/net/wireless/ath/ath11k/core.c |    1 +
+ drivers/net/wireless/ath/ath11k/hw.h   |    4 ++++
+ drivers/net/wireless/ath/ath11k/mac.c  |   12 ++++++++----
+ 3 files changed, 14 insertions(+), 3 deletions(-)
+
+--- a/drivers/net/wireless/ath/ath11k/hw.h
++++ b/drivers/net/wireless/ath/ath11k/hw.h
+@@ -249,6 +249,10 @@ struct ath11k_hw_params {
+ 	const struct ath11k_num_vdevs_peers *num_vdevs_peers;
+ 	bool support_dual_stations;
+ 	bool pdev_suspend;
++	/* the firmware can stop transmitting after an uplink trigger that a
++	 * station leaves unanswered: no uplink OFDMA or MU-MIMO on an AP
++	 */
++	bool ap_ul_mu_broken;
+ };
+ 
+ struct ath11k_hw_ops {
+--- a/drivers/net/wireless/ath/ath11k/core.c
++++ b/drivers/net/wireless/ath/ath11k/core.c
+@@ -743,7 +743,8 @@
+ 		.support_fw_mac_sequence = false,
+ 		.num_vdevs_peers = ath11k_vdevs_peers,
+ 		.support_dual_stations = false,
+ 		.pdev_suspend = false,
++		.ap_ul_mu_broken = true,
+ 	},
+ 	{
+ 		.name = "qca2066 hw2.1",
+--- a/drivers/net/wireless/ath/ath11k/mac.c
++++ b/drivers/net/wireless/ath/ath11k/mac.c
+@@ -3033,12 +3033,17 @@
+ 	}
+ 
+ 	if (arvif->vif->type != NL80211_IFTYPE_MESH_POINT) {
+-		value |= FIELD_PREP(HE_MODE_DL_OFDMA, HE_DL_MUOFDMA_ENABLE) |
+-			 FIELD_PREP(HE_MODE_UL_OFDMA, HE_UL_MUOFDMA_ENABLE);
++		bool ul_mu = arvif->vdev_type != WMI_VDEV_TYPE_AP ||
++			     !ar->ab->hw_params.ap_ul_mu_broken;
+ 
+-		if (arvif->vif->bss_conf.he_full_ul_mumimo)
++		value |= FIELD_PREP(HE_MODE_DL_OFDMA, HE_DL_MUOFDMA_ENABLE);
++
++		if (ul_mu)
++			value |= FIELD_PREP(HE_MODE_UL_OFDMA, HE_UL_MUOFDMA_ENABLE);
++
++		if (ul_mu && arvif->vif->bss_conf.he_full_ul_mumimo)
+ 			value |= FIELD_PREP(HE_MODE_UL_MUMIMO, HE_UL_MUMIMO_ENABLE);
+ 
+ 		if (arvif->vif->bss_conf.he_su_beamformee)
+ 			value |= FIELD_PREP(HE_MODE_SU_TX_BFEE, HE_SU_BFEE_ENABLE);
+ 	}

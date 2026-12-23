@@ -1,0 +1,40 @@
+From: OpenWrt qualcommax <dev@openwrt.org>
+Subject: [PATCH] ath11k: pass enum netdev_napi_threaded to dev_set_threaded()
+
+Linux 6.18 changed the second argument of dev_set_threaded() from a bool
+to enum netdev_napi_threaded, so the true literals added by the threaded
+NAPI support fail to build with -Werror=enum-conversion:
+
+  drivers/net/wireless/ath/ath11k/pcic.c:501:62: error: implicit
+  conversion from 'enum <anonymous>' to 'enum netdev_napi_threaded'
+  [-Werror=enum-conversion]
+
+Use the named enumerator, keeping the bool form for older kernels.
+
+Signed-off-by: OpenWrt qualcommax <dev@openwrt.org>
+--- a/drivers/net/wireless/ath/ath11k/ahb.c
++++ b/drivers/net/wireless/ath/ath11k/ahb.c
+@@ -388,5 +388,9 @@
+ 
+ 		if (!irq_grp->napi_enabled) {
+-			dev_set_threaded(irq_grp->napi_ndev, true);
++#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 18, 0))
++			dev_set_threaded(irq_grp->napi_ndev, NETDEV_NAPI_THREADED_ENABLED);
++#else
++			dev_set_threaded(irq_grp->napi_ndev, true);
++#endif
+ 			napi_enable(&irq_grp->napi);
+ 			irq_grp->napi_enabled = true;
+--- a/drivers/net/wireless/ath/ath11k/pcic.c
++++ b/drivers/net/wireless/ath/ath11k/pcic.c
+@@ -499,5 +499,9 @@
+ 
+ 		if (!irq_grp->napi_enabled) {
+-			dev_set_threaded(irq_grp->napi_ndev, true);
++#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 18, 0))
++			dev_set_threaded(irq_grp->napi_ndev, NETDEV_NAPI_THREADED_ENABLED);
++#else
++			dev_set_threaded(irq_grp->napi_ndev, true);
++#endif
+ 			napi_enable(&irq_grp->napi);
+ 			irq_grp->napi_enabled = true;

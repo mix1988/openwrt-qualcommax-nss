@@ -1,0 +1,41 @@
+From: OpenWrt qualcommax <dev@openwrt.org>
+Subject: [PATCH] backport-include: do not redefine SOCKWQ_ASYNC_* on modern kernels
+
+backport-include/linux/net.h guards these compatibility aliases with
+#ifndef, but since v6.16 the kernel exposes the flags as enumerators of
+enum socket_flags rather than as macros.  #ifndef cannot see enumerators,
+so the guard evaluates true and the file defines
+
+  SOCKWQ_ASYNC_NOSPACE -> SOCK_ASYNC_NOSPACE
+  SOCKWQ_ASYNC_WAITDATA -> SOCK_ASYNC_WAITDATA
+
+while the old SOCK_ASYNC_* names no longer exist, breaking the build:
+
+  backport-include/linux/net.h:8:32: error: 'SOCK_ASYNC_NOSPACE'
+  undeclared (first use in this function)
+  backport-include/linux/net.h:11:33: error: 'SOCK_ASYNC_WAITDATA'
+  undeclared
+
+Gate the aliases on the kernel version instead, keeping them for kernels
+that genuinely predate the rename.
+
+Signed-off-by: OpenWrt qualcommax <dev@openwrt.org>
+--- a/backport-include/linux/net.h
++++ b/backport-include/linux/net.h
+@@ -5,9 +5,16 @@
+ 
+ 
++/*
++ * Since v6.16 these flags are enumerators of enum socket_flags, so the
++ * #ifndef guards below cannot detect them; the old SOCK_ASYNC_* names are
++ * gone as well and referencing them fails to build.  Gate on the version.
++ */
++#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 16, 0)
+ #ifndef SOCKWQ_ASYNC_NOSPACE
+ #define SOCKWQ_ASYNC_NOSPACE   SOCK_ASYNC_NOSPACE
+ #endif
+ #ifndef SOCKWQ_ASYNC_WAITDATA
+ #define SOCKWQ_ASYNC_WAITDATA   SOCK_ASYNC_WAITDATA
+ #endif
++#endif
+ 

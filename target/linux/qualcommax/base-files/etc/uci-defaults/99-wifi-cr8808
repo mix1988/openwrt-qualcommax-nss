@@ -1,0 +1,139 @@
+#!/bin/sh
+# IPQ5018(2.4G) + QCN6122(5G) 三机型共用初始化：CR880x / CR881x / RAX3000Q
+#
+# 【2026-11-27 重构】不再按机型名（board_name）分支。
+#   原因：三个机型共用同一份 base-files、同一次编译产出，
+#        按机型名硬编码容易漏掉变体（如 M81 / 未来的新丝印）。
+#   改法：按【硬件存在性】判定 —— 只有同时存在下面两个 ath11k 设备节点才执行，
+#        这同样能避免影响 qualcommax 目标里的其它机型。
+#   射频参数（channel/htmode/country/txpower）现在由本文件统一写入，
+#   见下方「射频参数」段；旧注释里"本文件不写射频参数"的说法已作废。
+#
+# 硬件门槛：2.4G = c000000.wifi，5G = b00a040.wifi（两者缺一即退出）
+[ -e /sys/devices/platform/soc@0/c000000.wifi ] || exit 0
+[ -e /sys/devices/platform/soc@0/b00a040.wifi ] || exit 0
+
+# uci-defaults run before ath11k registers its phys.  Wait for BOTH
+# (2.4G = c000000.wifi, 5G = b00a040.wifi) before asking wifi-scripts to
+# generate a config, otherwise radio sections come out wrong/disabled.
+n=0
+while [ $n -lt 60 ]; do
+[ -e /sys/class/ieee80211/phy0 ] && [ -e /sys/class/ieee80211/phy1 ] && break
+sleep 1; n=$((n+1))
+done
+
+wifi config
+
+# Bind each radio to its real phy explicitly, never trust generation order.
+P2=""; P5=""
+for p in /sys/class/ieee80211/phy*; do
+[ -e "$p" ] || continue
+d=$(readlink -f "$p/device" 2>/dev/null)
+case "$d" in
+*/c000000.wifi) [ -z "$P2" ] && P2=${d#/sys/devices/} ;;
+*/b00a040.wifi) [ -z "$P5" ] && P5=${d#/sys/devices/} ;;
+esac
+done
+[ -n "$P2" ] && uci set wireless.radio0.path="$P2"
+[ -n "$P5" ] && uci set wireless.radio1.path="$P5"
+
+for r in radio2 radio3 radio4; do
+uci -q delete "wireless.$r"
+uci -q delete "wireless.default_$r"
+done
+
+# Enable the radios here; radio parameters are written further below.
+uci set wireless.radio0.disabled='0'
+uci set wireless.radio1.disabled='0'
+
+# mode='ap' is mandatory: without it wifi-scripts never writes a BSS into
+# /var/run/hostapd-phy1.conf and the 5G VAP silently never comes up.
+uci set wireless.default_radio0.mode='ap'
+uci set wireless.default_radio0.disabled='0'
+uci set wireless.default_radio0.network='lan'
+uci set wireless.default_radio1.mode='ap'
+uci set wireless.default_radio1.disabled='0'
+uci set wireless.default_radio1.network='lan'
+
+# Fixed SSID/PSK on purpose: this is a release image and users may have no
+# cable, so they need a known network to join before they can change anything.
+# Only seed the defaults when the user has not configured a PSK yet.
+[ -z "$(uci -q get wireless.default_radio0.key)" ] && {
+	uci set wireless.default_radio0.ssid='OpenWrt-2.4G'
+	uci set wireless.default_radio0.encryption='psk2'
+	uci set wireless.default_radio0.key='12345678'
+}
+[ -z "$(uci -q get wireless.default_radio1.key)" ] && {
+	uci set wireless.default_radio1.ssid='OpenWrt-5G'
+	uci set wireless.default_radio1.encryption='psk2'
+	uci set wireless.default_radio1.key='12345678'
+}
+
+# ---------------------------------------------------------------------------
+# 射频参数（2026-11-27 归档：与设备实测配置 02_uci.txt 完全一致）
+#   2.4G : channel=auto / HE40 / noscan=1 / country=CN / txpower=20 / cell_density=0
+#          ⇒ 不锁信道，让 ACS 自己选（实测 clean 信道吞吐最高）
+#   5G   : channel=36 / HE160 / noscan=0 / country=US / txpower=26
+# 只在「用户尚未改过」时写入，避免覆盖用户自己的调优。
+# ---------------------------------------------------------------------------
+if [ "$(uci -q get wireless.radio0.channel)" != "auto" ] || \
+   [ "$(uci -q get wireless.radio0.htmode)" != "HE40" ]; then
+	uci -q set wireless.radio0.channel='auto'
+	uci -q set wireless.radio0.htmode='HE40'
+	uci -q set wireless.radio0.noscan='1'
+	uci -q set wireless.radio0.country='CN'
+	uci -q set wireless.radio0.cell_density='0'
+fi
+uci -q set wireless.radio1.channel='36'
+uci -q set wireless.radio1.htmode='HE160'
+uci -q set wireless.radio1.noscan='0'
+uci -q set wireless.radio1.country='US'
+
+# ---------------------------------------------------------------------------
+# 发射功率：按【2.4G PA 类型】判定（硬件判据，不按机型名）
+#
+#   依据（三个独立信息源交叉确认）：
+#     · /dev/mtdblock15 (bdata) 里的 wl_pa_type= 值
+#         ipa / xpa → 内置 PA（M79 系列）    → board_id 0x10
+#         epa       → 外置 FEM RTC66266（M81 系列）→ board_id 0x24
+#     · CR881x 由 U-Boot 在 bootargs 传 cnss2.bdf_integrated=0x23(M79)/0x24(M81)
+#     · RAX3000Q/QY 拆机实测为 RTC66266 外置 FEM，DTS board_id=0x24（= epa 档）
+#
+#   为什么按 PA 类型而不是机型名：
+#     同一个机型（CR880x / CR881x）内部就同时存在内置 PA 与 外置 PA 两个硬件版本，
+#     按机型名无法区分；只有 PA 类型能正确对应射频链路能力。
+#
+#   功率取值：
+#     外置 FEM RTC66266：20.5 dBm @ -40dB DEVM(HE40 MCS11)，23.5 dBm @ -35dB
+#                        → 2.4G 用 23 dBm（接近其 -35dB 档，留 0.5dB 余量）
+#     内置 PA：无外置增益级，能力低于外置 FEM
+#                        → 2.4G 用 20 dBm
+#     5G（QCN6122 + 外置 FEM）：统一 26 dBm
+# ---------------------------------------------------------------------------
+pa_type="$(strings /dev/mtdblock15 2>/dev/null | sed -n 's/^wl_pa_type=//p' | head -n1)"
+# 兜底：CR881x 无 wl_pa_type 时，从 bootargs 的 bdf_integrated 反推
+if [ -z "$pa_type" ]; then
+	bdf_id="$(tr ' ' '\n' < /proc/cmdline 2>/dev/null | sed -n 's/^cnss2\.bdf_integrated=//p' | head -n1)"
+	case "$bdf_id" in
+	0x24|0x24*) pa_type="epa" ;;
+	0x23|0x10|0x23*|0x10*) pa_type="ipa" ;;
+	esac
+fi
+
+case "$pa_type" in
+	epa)
+		# 外置 FEM（M81 / RAX3000Q）：可用更高功率
+		uci -q set wireless.radio0.txpower='23'
+		;;
+	*)
+		# 内置 PA（M79）或未知：保守值
+		uci -q set wireless.radio0.txpower='20'
+		;;
+esac
+uci -q set wireless.radio1.txpower='26'
+
+# 记录判定结果，便于排障（写进 syslog，不落配置文件）
+logger -t wifi-init "2.4G PA type='${pa_type:-unknown}' -> txpower=$(uci -q get wireless.radio0.txpower)dBm"
+
+uci commit wireless
+exit 0

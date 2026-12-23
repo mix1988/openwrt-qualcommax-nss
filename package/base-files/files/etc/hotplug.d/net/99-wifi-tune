@@ -1,0 +1,11 @@
+#!/bin/sh
+# 无线接口重新出现时重放射频参数（rc.local 只在开机跑一次）
+# 只关心 2.4G（phy0-ap*），避免 phy1(5G) 也触发
+[ "$ACTION" = "add" ] || exit 0
+case "$DEVICENAME" in
+	phy0-ap*) ;;
+	*) exit 0 ;;
+esac
+# 延后执行，等 wmi_param 就绪；wifi-tune.sh 内部有 flock 互斥
+( sleep 6; /usr/sbin/wifi-tune.sh ) &
+exit 0

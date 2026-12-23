@@ -1,0 +1,476 @@
+// SPDX-License-Identifier: GPL-2.0-or-later OR MIT
+//
+// Xiaomi CR881x（Redmi AX3000 M79 Ver.B / CR8816 / CR8818 / CR8819）
+// 基线：qosmio openwrt-ipq 6.12 + NSS
+//
+// ============================================================================
+// 路线：swconfig（NSS 兼容），不是 DSA。
+//
+// 来源：
+//   - NAND + 19 分区 + 8-bit ECC：沿用 A 版 ipq5018-cr880x.dts（已验证启动）
+//   - WiFi / NSS / 256MB 内存：沿用 A 版
+//   - 交换机：YT9215 swconfig（motorcomm,yt9215-smi），照 hzyitc 5.4 QSDK DTS
+//   - LED/按键/串口 GPIO：CR881x B 版（24/25/26/27、38/28、20/21）
+//   - board_id：2.4G 0x23（BDF 35）/ 5G 0x60（BDF 96）
+//
+// issue #5 修复（必须保留）：
+//   YT9215 的复位脚是 GPIO 39。驱动自己的 reset-gpios 会把它压在复位态，
+//   导致 MDIO 读到 chipid=0xffffffff、没有网口。
+//   → 用 gpio-hog 强制输出高，并删除 switch 节点的 reset-gpios。
+// ============================================================================
+
+/dts-v1/;
+
+#include "ipq5018.dtsi"
+#include "ipq5018-ess.dtsi"
+#include "ipq5018-qcn6122.dtsi"
+#include "ipq5018-nss.dtsi"
+
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/input/input.h>
+#include <dt-bindings/leds/common.h>
+
+/ {
+	model = "Xiaomi CR881x";
+	compatible = "xiaomi,cr881x", "qcom,ipq5018";
+
+	aliases {
+		serial0 = &blsp1_uart1;
+		label-mac-device = &dp1;
+		led-boot = &led_system_blue;
+		led-failsafe = &led_system_yellow;
+		led-running = &led_system_blue;
+		led-upgrade = &led_system_yellow;
+	};
+
+	chosen {
+		bootargs-append = " ubi.mtd=rootfs root=/dev/ubiblock0_1 coherent_pool=2M";
+		stdout-path = "serial0:115200n8";
+	};
+
+	keys {
+		compatible = "gpio-keys";
+		pinctrl-0 = <&button_pins>;
+		pinctrl-names = "default";
+
+		reset-button {
+			label = "reset";
+			gpios = <&tlmm 38 GPIO_ACTIVE_LOW>;
+			linux,code = <KEY_RESTART>;
+		};
+
+		mesh-button {
+			label = "mesh";
+			gpios = <&tlmm 28 GPIO_ACTIVE_LOW>;
+			linux,code = <KEY_WPS_BUTTON>;
+		};
+	};
+
+	leds {
+		compatible = "gpio-leds";
+		pinctrl-0 = <&led_pins>;
+		pinctrl-names = "default";
+
+		led_system_blue: led-0 {
+			label = "blue:system";
+			gpios = <&tlmm 24 GPIO_ACTIVE_HIGH>;
+			default-state = "on";
+		};
+
+		led_system_yellow: led-1 {
+			label = "yellow:system";
+			gpios = <&tlmm 25 GPIO_ACTIVE_HIGH>;
+		};
+
+		led_internet_blue: led-2 {
+			label = "blue:internet";
+			gpios = <&tlmm 26 GPIO_ACTIVE_HIGH>;
+		};
+
+		led_internet_yellow: led-3 {
+			label = "yellow:internet";
+			gpios = <&tlmm 27 GPIO_ACTIVE_HIGH>;
+		};
+	};
+};
+
+/* ==================== 基础时钟 / 串口 ==================== */
+
+&sleep_clk {
+	clock-frequency = <32000>;
+};
+
+&xo_board_clk {
+	clock-div = <4>;
+	clock-mult = <1>;
+};
+
+&blsp1_uart1 {
+	status = "okay";
+
+	pinctrl-0 = <&serial_0_pins>;
+	pinctrl-names = "default";
+};
+
+&qfprom {
+	status = "okay";
+};
+
+/* ==================== NAND + 分区表（沿用 A 版，已验证）==================== */
+
+&qpic_bam {
+	status = "okay";
+};
+
+&qpic_nand {
+	status = "okay";
+
+	pinctrl-0 = <&qpic_pins>;
+	pinctrl-names = "default";
+
+	qpic,io_macro_clk_rates = <24000000 100000000>,
+				  <200000000 320000000>;
+
+	nand@0 {
+		compatible = "spi-nand";
+		reg = <0>;
+		nand-ecc-engine = <&qpic_nand>;
+
+		/* uboot 按 8-bit ECC 写入，驱动默认 4-bit 会全页 ECC 错 */
+		nand-bus-width = <8>;
+
+		#address-cells = <1>;
+		#size-cells = <1>;
+
+		/* 分区表由 SMEM(MIBIB) 提供，DTS 不再写死；由 qcomsmem 解析器读取 */
+		partitions {
+			compatible = "qcom,smem-part";
+
+			partition-0-art {
+				label = "0:art";
+				read-only;
+
+				nvmem-layout {
+					compatible = "fixed-layout";
+					#address-cells = <1>;
+					#size-cells = <1>;
+
+					mac_addr_dp1: macaddr@0 {
+						compatible = "mac-base";
+						#nvmem-cell-cells = <1>;
+						reg = <0x0 0x6>;
+					};
+
+					mac_addr_dp2: macaddr@6 {
+						compatible = "mac-base";
+						#nvmem-cell-cells = <1>;
+						reg = <0x6 0x6>;
+					};
+				};
+			};
+		};
+	};
+};
+
+/* ==================== WiFi ==================== */
+
+&q6v5_wcss {
+	status = "okay";
+};
+
+&wifi {
+	qcom,rproc = <&q6_wcss_pd1>;
+	qcom,bdf-addr = <0x4c400000>;
+	qcom,m3-dump-addr = <0x4de00000>;
+
+	/* B 版 2.4G BDF：board-xiaomi_cr881x.ipq5018 内 qmi-board-id=35 (0x23) */
+	qcom,board_id = <0x23>;
+	qcom,ath11k-fw-memory-mode = <2>;
+
+	ieee80211-freq-limit = <2400000 2483000>;
+
+	status = "okay";
+};
+
+&wifi1 {
+	qcom,rproc = <&q6_wcss_pd2>;
+	qcom,userpd-subsys-name = "q6v5_wcss_userpd2";
+	qcom,bdf-addr = <0x4d100000>;
+	qcom,m3-dump-addr = <0x4df00000>;
+
+	/* B 版 5G BDF：board-xiaomi_cr881x.qcn6122 内 qmi-board-id=96 (0x60) */
+	qcom,board_id = <0x60>;
+	qcom,ath11k-fw-memory-mode = <2>;
+	nss-radio-priority = <1>;
+
+	ieee80211-freq-limit = <5150000 5850000>;
+
+	status = "okay";
+};
+
+/* ==================== crypto / PRNG ==================== */
+
+&crypto {
+	status = "okay";
+};
+
+&cryptobam {
+	status = "okay";
+};
+
+&prng {
+	status = "okay";
+};
+
+/* ==================== 以太网：swconfig 路线（NSS 兼容）==================== */
+
+/*
+ * CPU 端口包装。A 版这里挂的是 QCA8337（ess-switch-qca83xx），
+ * B 版换成 ess-switch-ipq50xx，并选 SGMII 1000（0xf）。
+ * 2500Base-X（0xc）在 6.12 的 nss-dp 上会报 "swphy: unknown speed"。
+ */
+&switch {
+	status = "okay";
+
+	switch_mac_mode = <MAC_MODE_SGMII_CHANNEL0>;
+
+	qcom,port_phyinfo {
+		/* MAC0 -> 内置 GE Phy -> YT9215 Phy4 */
+		port@0 {
+			port_id = <1>;
+			mdiobus = <&mdio0>;
+			phy_address = <7>;
+		};
+
+		/* MAC1 -> Uniphy -> SGMII -> YT9215 CPU port */
+		port@1 {
+			port_id = <2>;
+			forced-speed = <1000>;
+			forced-duplex = <1>;
+		};
+	};
+};
+
+/* MAC0：内置 GE Phy */
+&dp1 {
+	status = "okay";
+
+	nvmem-cells = <&mac_addr_dp1 0>;
+	nvmem-cell-names = "mac-address";
+};
+
+/* MAC1：SGMII 到 YT9215 CPU port。nss-dp 6.12 必须带 fixed-link */
+&dp2 {
+	status = "okay";
+
+	nvmem-cells = <&mac_addr_dp2 0>;
+	nvmem-cell-names = "mac-address";
+
+	fixed-link {
+		speed = <1000>;
+		full-duplex;
+	};
+};
+
+&mdio0 {
+	status = "okay";
+};
+
+&ge_phy {
+	status = "okay";
+	qcom,dac-preset-short-cable;
+};
+
+/*
+ * YT9215：swconfig 驱动（motorcomm,yt9215-smi），不是 DSA。
+ * 复位脚 GPIO 39 由下面的 gpio-hog 强制拉高，这里不再写 reset-gpios，
+ * 否则驱动会把交换机压在复位态（issue #5 的 chipid=0xffffffff）。
+ */
+&mdio1 {
+	status = "okay";
+
+	pinctrl-0 = <&mdio1_pins>;
+	pinctrl-names = "default";
+
+	yt9215: switch@1d {
+		compatible = "motorcomm,yt9215-smi";
+		reg = <29>;
+		switchid = <0>;
+
+		ports {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			/* MAC0 -> Phy0 -> LAN1 */
+			port@0 {
+				reg = <0>;
+				label = "lan1";
+			};
+
+			/* MAC1 -> Phy1 -> LAN2 */
+			port@1 {
+				reg = <1>;
+				label = "lan2";
+			};
+
+			/* MAC2 -> Phy2 -> LAN3 */
+			port@2 {
+				reg = <2>;
+				label = "lan3";
+			};
+
+			/* MAC3 -> Phy3 -> WAN */
+			port@3 {
+				reg = <3>;
+				label = "wan";
+			};
+
+			/* MAC4 -> Phy4 -> IPQ5018 GE Phy */
+			port@4 {
+				reg = <4>;
+			};
+
+			/* MAC8 ---SGMII---> IPQ5018 MAC1 */
+			port@8 {
+				reg = <8>;
+				phy-mode = "sgmii";
+
+				fixed-link {
+					speed = <1000>;
+					full-duplex;
+				};
+			};
+		};
+	};
+};
+
+/* ==================== gpio-hog：YT9215 复位脚 ==================== */
+
+&tlmm {
+	/*
+	 * issue #5 的核心修复：
+	 * GPIO 39 是 YT9215 的复位脚，必须输出高（出复位）。
+	 * 不用 switch 节点的 reset-gpios，避免驱动把它压回复位态。
+	 */
+	switch_rst_hog: switch-rst-hog {
+		gpio-hog;
+		gpios = <39 GPIO_ACTIVE_HIGH>;
+		output-high;
+		line-name = "switch_rst";
+	};
+
+	button_pins: button-state {
+		button-pins {
+			pins = "gpio38", "gpio28";
+			function = "gpio";
+			drive-strength = <8>;
+			bias-pull-up;
+		};
+	};
+
+	led_pins: led-state {
+		pins = "gpio24", "gpio25", "gpio26", "gpio27";
+		function = "gpio";
+		drive-strength = <8>;
+		bias-pull-down;
+	};
+
+	mdio1_pins: mdio-state {
+		mdc-pins {
+			pins = "gpio36";
+			function = "mdc";
+			drive-strength = <8>;
+			bias-pull-up;
+		};
+
+		mdio-pins {
+			pins = "gpio37";
+			function = "mdio";
+			drive-strength = <8>;
+			bias-pull-up;
+		};
+	};
+
+	qpic_pins: qpic-state {
+		clock-pins {
+			pins = "gpio9";
+			function = "qspi_clk";
+			drive-strength = <8>;
+			bias-disable;
+		};
+
+		cs-pins {
+			pins = "gpio8";
+			function = "qspi_cs";
+			drive-strength = <8>;
+			bias-disable;
+		};
+
+		data-pins {
+			pins = "gpio4", "gpio5", "gpio6", "gpio7";
+			function = "qspi_data";
+			drive-strength = <8>;
+			bias-disable;
+		};
+	};
+
+	serial_0_pins: uart0-state {
+		pins = "gpio20", "gpio21";
+		function = "blsp0_uart0";
+		drive-strength = <8>;
+		bias-disable;
+	};
+};
+
+/* ==================== 内存 / NSS ==================== */
+
+/*
+ * 256 MiB board：NSS MP 固件 8 MiB DDR heap。
+ */
+&nss_region {
+	reg = <0x0 0x40000000 0x0 0x800000>;
+};
+
+&{/memory@40000000} {
+	reg = <0x0 0x40000000 0x0 0x10000000>; /* 256 MB */
+};
+
+
+/* ==================== CMN PLL / UNIPHY0 ==================== */
+
+/*
+ * 这两个节点必须启用，否则走 SGMII 的那条 MAC（GMAC1）拿不到 125MHz。
+ *
+ * 链路：
+ *   cmn_pll 出 IPQ5018_ETH_50MHZ_CLK（uniphy0 的 clocks 里要它）
+ *     -> uniphy0 的 qca-uniphy 驱动 probe 时注册 uniphy0_gcc_rx_clk/tx_clk
+ *     -> gcc 的 gmac1_rx/tx_clk_src 的父时钟 P_UNIPHY_RX/TX 才解析得到
+ *     -> qca-ssdk 的 clk_set_rate(125000000) 才成功
+ *     -> GMAC1 才能跑千兆 SGMII
+ *
+ * 父时钟缺失时的表现（CR880x 实机已验证）：clk_set_rate 失败，RCG 停在
+ * 24MHz(XO)，SGMII 能 link 但每帧都错（交换芯片 CPU 口 RxGoodByte=0 /
+ * RxBadByte 很大 / FcsErr>0），LAN 口收得到发不出，客户端拿不到 DHCP。
+ *
+ * cmn_pll 的 probe 会异步门控 CMN 块的 GCC AHB/SYS 时钟，在 IPQ5018 上
+ * 可能让 SoC 静默死机；patches-6.18 的 0195 正是该问题的上游修复
+ * （probe 里持 devres runtime PM 引用），已在树内，启用是安全的。
+ *
+ * ★ 这里刻意去掉 uniphy0 的 resets：GCC_UNIPHY_SOFT_RESET 必须由
+ *   qca-ssdk 独占（UNIPHY 的复位由它负责）。若 uniphy0 也声明，PCS 驱动
+ *   会用 devm_reset_control_get_exclusive() 先占住，ssdk 的
+ *   of_reset_control_get() 就会在 drivers/reset/core.c 的
+ *   WARN_ON(!rstc->shared || !shared) 处告警并拿到 -EBUSY。
+ *   配合 pcs-qca-uniphy.c 把 soft 复位改成 get_optional_exclusive()，
+ *   本节点不再请求复位，ssdk 得以独占。
+ */
+
+&cmn_pll {
+	status = "okay";
+};
+
+&uniphy0 {
+	status = "okay";
+	/delete-property/ resets;
+	/delete-property/ reset-names;
+};

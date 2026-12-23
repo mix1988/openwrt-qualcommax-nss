@@ -1,0 +1,29 @@
+From: DeepSeek Harness <noreply@localhost>
+Subject: [PATCH] ppp: guard ppp_update_stats against a NULL tstats
+
+ppp_update_stats() is exported for qca-nss-ecm, which calls it with the
+PPPoE netdevice (pppoe-wan) as well as the PPP unit (ppp0).  Both carry
+dev->type == ARPHRD_PPP, so the existing check passes.
+
+621-v6.17-ppp-convert-to-percpu-netstats only sets
+NETDEV_PCPU_STAT_TSTATS in ppp_setup(), so a PPPoE netdevice never gets a
+dev->tstats allocated and this_cpu_ptr(NULL) is dereferenced below.
+
+netdev_priv() on a PPPoE device also yields struct pppoe_net, not struct
+ppp, so the ppp_xmit_lock() further down would operate on garbage even if
+the counters were reached.
+
+Only the PPP unit can carry these counters; bail out when tstats is absent.
+
+--- a/drivers/net/ppp/ppp_generic.c
++++ b/drivers/net/ppp/ppp_generic.c
+@@ -3746,6 +3746,9 @@ void ppp_update_stats(struct net_device *dev, unsigned long rx_packets,
+ 	if (dev->type != ARPHRD_PPP)
+ 		return;
+ 
++	if (!dev->tstats)
++		return;
++
+ 	ppp = netdev_priv(dev);
+ 
+ 	tstats = this_cpu_ptr(dev->tstats);

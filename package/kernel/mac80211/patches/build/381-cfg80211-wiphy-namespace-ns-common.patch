@@ -1,0 +1,39 @@
+From: OpenWrt qualcommax <dev@openwrt.org>
+Subject: [PATCH] cfg80211: return struct ns_common * from wiphy_namespace()
+
+Since kernel 6.16 struct class hands its namespace() callback
+a struct ns_common *, not an opaque void pointer, so backports fails to
+build on kernel 6.18:
+
+  net/wireless/sysfs.c:187:22: error: initialization of
+      'const struct ns_common * (*)(const struct device *)' from
+      incompatible pointer type 'const void * (*)(const struct device *)'
+
+Keep the old signature below 7.1 and outside 6.18.65..6.19, the same
+version guard backports 6.18.67 uses.
+
+--- a/net/wireless/sysfs.c
++++ b/net/wireless/sysfs.c
+@@ -154,12 +154,22 @@
+ #define WIPHY_PM_OPS NULL
+ #endif
+ 
++#if LINUX_VERSION_IS_LESS(7,1,0) &&			\
++	!LINUX_VERSION_IN_RANGE(6,18,65, 6,19,0)
+ static const void *wiphy_namespace(const struct device *d)
+ {
+ 	struct wiphy *wiphy = container_of(d, struct wiphy, dev);
+ 
+ 	return wiphy_net(wiphy);
+ }
++#else
++static const struct ns_common *wiphy_namespace(const struct device *d)
++{
++	struct wiphy *wiphy = container_of(d, struct wiphy, dev);
++
++	return to_ns_common(wiphy_net(wiphy));
++}
++#endif
+ 
+ struct class ieee80211_class = {
+ 	.name = "ieee80211",

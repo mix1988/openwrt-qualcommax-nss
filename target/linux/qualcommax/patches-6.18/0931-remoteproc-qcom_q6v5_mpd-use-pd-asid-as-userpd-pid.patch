@@ -1,0 +1,49 @@
+From: OpenWrt <openwrt@localhost>
+Date: Sat, 13 Dec 2026 15:00:00 +0800
+Subject: [PATCH] remoteproc: qcom_q6v5_mpd: use pd_asid as user PD id in boot info
+
+share_upd_bootinfo_to_q6() writes one userpd_boot_info record per user PD into
+SMEM item 507 and fills its @pid field with "pd_asid + 1".
+
+That numbering does not match the user PD ids the Q6 firmware itself uses.  The
+upstream documentation for the v1 boot args (patch "remoteproc:
+qcom_q6v5_mpd: add support for passing v1 bootargs") gives the default mapping
+on IPQ5018/QCN6122 boards as:
+
+	UPD1 --> IPQ5018 internal 2.4G radio
+	UPD2 --> QCN6122 6G radio on PCIE1
+	UPD3 --> QCN6102 5G radio on PCIE0
+
+pd_asid is derived from the PD spawn bit (spawn_bit / 8), so the internal radio
+carries pd_asid 1 and the first QCN6122 carries pd_asid 2.  Adding one turns
+those into "UPD2" and "UPD3", i.e. every PD is advertised one slot too high:
+the internal 2.4G radio is announced as the external QCN6122 on PCIE1, and the
+QCN6122 is announced as the QCN6102 that lives on PCIE0.
+
+This is harmless as long as the firmware falls back to its own numbering, which
+is what happens when the board has no boot-args property.  It becomes fatal as
+soon as a board does describe boot-args: the firmware then trusts the records
+and configures each user PD for the wrong PCIe rail.  Measured on Xiaomi
+CR8808 (QCN6122 on PCIE1, pd_asid 2) with boot-args present, the QCN6122 user
+PD spawns but never builds its address window table, never creates wlan1_root
+or wlan_platform, and is torn down by its own watchdog after 40 s with
+"USER-PD DOG detects stalled initialization".
+
+Use pd_asid directly so the advertised id matches the firmware's own mapping.
+
+Signed-off-by: OpenWrt <openwrt@localhost>
+---
+ drivers/remoteproc/qcom_q6v5_mpd.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+--- a/drivers/remoteproc/qcom_q6v5_mpd.c
++++ b/drivers/remoteproc/qcom_q6v5_mpd.c
+@@ -514,7 +514,7 @@ static int share_upd_bootinfo_to_q6(stru
+ 			sizeof(upd_bootinfo) - sizeof(upd_bootinfo.header);
+ 
+ 		/* Process ID */
+-		upd_bootinfo.pid = upd->pd_asid + 1;
++		upd_bootinfo.pid = upd->pd_asid;
+ 
+ 		ret = request_firmware(&fw, upd->q6.rproc->firmware, upd->dev);
+ 		if (ret < 0) {

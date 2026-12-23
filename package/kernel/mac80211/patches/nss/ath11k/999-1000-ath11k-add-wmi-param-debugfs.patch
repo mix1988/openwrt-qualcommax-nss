@@ -1,0 +1,126 @@
+From: OpenWrt Board Support <bsp@localhost>
+Subject: [PATCH] wifi: ath11k: add wmi_param debugfs for pdev/vdev set_param
+
+The WMI pdev/vdev parameter interface is not reachable from userspace in
+mainline ath11k: the vendor driver exposes it through iwpriv, and the only
+ath11k debugfs entry that can carry arbitrary firmware commands is
+send_unit_test, which speaks WMI_UNIT_TEST_CMD and therefore cannot
+address WMI_PDEV_PARAM_* or WMI_VDEV_PARAM_*.
+
+Several board bring-up and tuning tasks need exactly those parameters (for
+example WMI_PDEV_PARAM_CCA_THRESHOLD, WMI_PDEV_PARAM_DYNAMIC_BW and the
+2 GHz chain masks), so add a small debugfs node that forwards a single
+parameter at a time:
+
+  echo "pdev <pdev_id> <param_id> <value>" > wmi_param
+  echo "vdev <vdev_id> <param_id> <value>" > wmi_param
+
+Both ids accept 0x prefixes and are passed through unchanged: on a
+multi-PD part the pdev id the firmware expects is not always 0, so the
+caller decides which instance the parameter is meant for. The node is
+write-only and returns the number of bytes consumed on success, so a
+failing firmware command is visible to the caller instead of being
+silently dropped. Only one parameter is accepted per write on purpose:
+the driver has no read-back path for most of these parameters, so a batch
+interface would make a single bad id mask the ones after it.
+
+Signed-off-by: OpenWrt Board Support <bsp@localhost>
+---
+--- a/drivers/net/wireless/ath/ath11k/debugfs.c
++++ b/drivers/net/wireless/ath/ath11k/debugfs.c
+@@ -1313,6 +1313,84 @@
+ 	.open = simple_open
+ };
+ 
++static ssize_t ath11k_write_wmi_param(struct file *file,
++				      const char __user *user_buf,
++				      size_t count, loff_t *ppos)
++{
++	struct ath11k *ar = file->private_data;
++	char buf[128], *p, *tok;
++	unsigned int id, param_id, value;
++	bool is_pdev;
++	int ret;
++
++	if (count >= sizeof(buf))
++		return -EINVAL;
++	if (copy_from_user(buf, user_buf, count))
++		return -EFAULT;
++	buf[count] = '\0';
++
++	p = buf;
++	tok = strsep(&p, " \t\n\r");
++	while (tok && !*tok)
++		tok = strsep(&p, " \t\n\r");
++	if (!tok)
++		return -EINVAL;
++
++	if (!strcmp(tok, "pdev"))
++		is_pdev = true;
++	else if (!strcmp(tok, "vdev"))
++		is_pdev = false;
++	else
++		return -EINVAL;
++
++	tok = strsep(&p, " \t\n\r");
++	while (tok && !*tok)
++		tok = strsep(&p, " \t\n\r");
++	if (!tok || kstrtouint(tok, 0, &id))
++		return -EINVAL;
++
++	tok = strsep(&p, " \t\n\r");
++	while (tok && !*tok)
++		tok = strsep(&p, " \t\n\r");
++	if (!tok || kstrtouint(tok, 0, &param_id))
++		return -EINVAL;
++
++	tok = strsep(&p, " \t\n\r");
++	while (tok && !*tok)
++		tok = strsep(&p, " \t\n\r");
++	if (!tok || kstrtouint(tok, 0, &value))
++		return -EINVAL;
++
++	if (is_pdev) {
++		ret = ath11k_wmi_pdev_set_param(ar, param_id, value, (u8)id);
++		if (ret) {
++			ath11k_warn(ar->ab,
++				    "pdev set_param id %u param %u val %u failed: %d\n",
++				    id, param_id, value, ret);
++			return ret;
++		}
++		ath11k_info(ar->ab, "pdev %u param %u = %u\n",
++			    id, param_id, value);
++	} else {
++		ret = ath11k_wmi_vdev_set_param_cmd(ar, id, param_id, value);
++		if (ret) {
++			ath11k_warn(ar->ab,
++				    "vdev set_param id %u param %u val %u failed: %d\n",
++				    id, param_id, value, ret);
++			return ret;
++		}
++		ath11k_info(ar->ab, "vdev %u param %u = %u\n",
++			    id, param_id, value);
++	}
++
++	return count;
++}
++
++static const struct file_operations fops_wmi_param = {
++	.write = ath11k_write_wmi_param,
++	.open = simple_open
++};
++
+ static ssize_t ath11k_debug_dump_dbr_entries(struct file *file,
+ 					     char __user *user_buf,
+ 					     size_t count, loff_t *ppos)
+@@ -1859,6 +1937,10 @@
+ 			    ar->debug.debugfs_pdev, ar,
+ 			    &fops_send_unit_test);
+ 
++	debugfs_create_file("wmi_param", 0200,
++			    ar->debug.debugfs_pdev, ar,
++			    &fops_wmi_param);
++
+ 	if (ar->hw->wiphy->bands[NL80211_BAND_5GHZ]) {
+ 		debugfs_create_file("dfs_simulate_radar", 0200,
+ 				    ar->debug.debugfs_pdev, ar,

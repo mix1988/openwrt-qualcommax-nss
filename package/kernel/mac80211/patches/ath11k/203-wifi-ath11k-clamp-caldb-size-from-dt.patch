@@ -1,0 +1,64 @@
+From: OpenWrt CR880x work <noreply@localhost>
+Subject: [PATCH] wifi: ath11k: allow the DT to cap the caldb region size
+
+ath11k answers the firmware's caldb memory request with exactly the size
+the firmware asked for.  For QCN6122 that is not safe: in fw-memory-mode 1
+the firmware asks for 0x500000, but it also asserts
+
+        caldb_size == platform_map_spr_get_caldb_size()
+
+in platform.c, and that helper reports the platform value rather than the
+requested one.  The OEM board description reserves exactly 0x200000 for
+this buffer -- wifi1's qcom,caldb-addr is 0x4e800000 and the dma_pool1
+region it sits in ends at 0x4ea00000 -- so 0x200000 is what the firmware
+expects to be told.
+
+Measured on CR8808 before this change: the 5G instance is handed a valid
+0x4e800000 buffer of 0x500000 bytes, never reports MEM_READY, and the
+firmware asserts about 180 ms later (platform.c:717, process wlan1),
+taking the whole Q6 down so neither radio comes up.  See HANDOFF section
+211 for the full evidence chain.
+
+Add an optional "qcom,caldb-size" property: when present and smaller than
+the request, the answer is clamped to it.  Boards without the property
+keep the previous behaviour.
+
+Signed-off-by: OpenWrt CR880x work <noreply@localhost>
+---
+ drivers/net/wireless/ath/ath11k/qmi.c | 28 ++--
+
+--- a/drivers/net/wireless/ath/ath11k/qmi.c
++++ b/drivers/net/wireless/ath/ath11k/qmi.c
+@@ -2134,6 +2134,32 @@
+ 				ab->qmi.target_mem[idx].paddr = 0;
+ 				ab->qmi.target_mem[idx].iaddr = NULL;
+ 			}
++			/*
++			 * Honour qcom,caldb-size when the firmware asks for more than
++			 * the board reserves.
++			 *
++			 * QCN6122 firmware in fw-memory-mode 1 asks for a 0x500000
++			 * caldb region, but it also asserts
++			 *
++			 *     caldb_size == platform_map_spr_get_caldb_size()
++			 *
++			 * and platform_map_spr_get_caldb_size() reports the platform
++			 * value.  The OEM DTB reserves exactly 0x200000 for that
++			 * buffer: wifi1 caldb-addr is 0x4e800000 and dma_pool1 ends
++			 * at 0x4ea00000.  Handing the firmware the size it expects is
++			 * what lets the user PD come up; a 5 MiB answer fails the
++			 * assertion and takes the whole Q6 down.  See HANDOFF 211.
++			 *
++			 * Radios without the property are unaffected.
++			 */
++			if (!of_property_read_u32(dev->of_node, "qcom,caldb-size", &addr) &&
++			    ab->qmi.target_mem[i].size > addr) {
++				dev_info(ab->dev,
++					 "clamping caldb request %u -> %u\n",
++					 ab->qmi.target_mem[i].size, addr);
++				ab->qmi.target_mem[i].size = addr;
++			}
++
+ 			ab->qmi.target_mem[idx].size = ab->qmi.target_mem[i].size;
+ 			ab->qmi.target_mem[idx].type = ab->qmi.target_mem[i].type;
+ 			dev_info(ab->dev,

@@ -1,0 +1,32 @@
+From: OpenWrt qualcommax <dev@openwrt.org>
+Subject: [PATCH] make: pass EXTRA_CFLAGS to the in-kernel module build
+
+LNX_LOCAL_CFLAGS feeds ccflags-y for the in-kernel module build
+(Makefile.modules: ccflags-y += $(LNX_LOCAL_CFLAGS)), but it never picked
+up EXTRA_CFLAGS, only EXTRA_INC.  Everything passed in EXTRA_CFLAGS
+therefore silently applied to the SSDK-style build only.
+
+That went unnoticed until Linux 6.18 added -Wmissing-prototypes to
+KBUILD_CFLAGS (scripts/Makefile.extrawarn).  The SSDK sources do not
+declare prototypes for a number of non-static functions and linux_opt.mk
+adds -Werror, so the module no longer compiles:
+
+  src/ref/ref_vlan.c:252:1: error: no previous prototype for
+  'qca_ar8327_sw_enable_vlan0' [-Werror=missing-prototypes]
+
+The OpenWrt package already passes -Wno-missing-prototypes and
+-Wno-missing-declarations in EXTRA_CFLAGS, so honouring EXTRA_CFLAGS here
+restores the build without touching any source file.
+
+Signed-off-by: OpenWrt qualcommax <dev@openwrt.org>
+--- a/make/linux_opt.mk
++++ b/make/linux_opt.mk
+@@ -787,7 +787,7 @@
+ ####################################################################
+ # 			cflags for LNX Modules-Style Makefile
+ ####################################################################
+-LNX_LOCAL_CFLAGS = $(MODULE_INC) $(MODULE_CFLAG) ${EXTRA_INC} -DFALLTHROUGH
++LNX_LOCAL_CFLAGS = $(MODULE_INC) $(MODULE_CFLAG) ${EXTRA_INC} $(EXTRA_CFLAGS) -DFALLTHROUGH
+ export LNX_LOCAL_CFLAGS
+ 
+ ####################################################################

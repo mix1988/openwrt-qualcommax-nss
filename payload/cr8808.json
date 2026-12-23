@@ -1,0 +1,10 @@
+{
+	"cr8808": {
+		"description": "Read CPU usage, temperature sensors and ECM/NSS counters",
+		"read": {
+			"ubus": {
+				"cr8808": [ "status" ]
+			}
+		}
+	}
+}

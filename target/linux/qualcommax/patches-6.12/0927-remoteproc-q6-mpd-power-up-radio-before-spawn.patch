@@ -1,0 +1,65 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: CR880x coldboot investigation <noreply@localhost>
+Subject: [PATCH] remoteproc: qcom_q6v5_mpd: power the radio up before spawning
+ the user PD
+
+wcss_pd_start() sets the spawn bit first and only then powers the internal
+radio up through qcom_scm_internal_wifi_powerup().  The user PD is the
+component that runs the QMI service registration and, on targets with cold
+boot calibration, the calibration itself, and it needs the radio for that.
+
+On the first start this happens to work because the radio has never been
+powered down.  On a restart it does not: wcss_pd_stop() calls
+qcom_scm_internal_wifi_shutdown() for this PD, so the radio is off when the
+spawn bit goes out.  The Q6 then reports its ready bit (that comes from the
+M3, which does not need the radio) but never registers its QMI service, so
+the host never sends host_cap, and the firmware asserts once its host_cap
+timeout expires.  Measured on IPQ5018:
+
+  [  29.041795] remoteproc remoteproc1: stopped remote processor pd-1
+  [  29.142131] remoteproc remoteproc1: remote processor pd-1 is now up
+  ... no QMI event at all for 12.5 s, then ...
+  [  41.650293] qcom-q6-mpd cd00000.remoteproc: fatal error received: err_smem_ver.2.1
+  [  41.650293]      :Excep  :0 Exception detected PName:wlan0 TName:wlan_platform
+
+The 12.5 s matches ATH11K_QMI_WLANFW_TIMEOUT_MS (10 s) plus the assert path.
+
+Upstream ath11k_ahb_boot_user_pd() sets the wifi power mode before it sets
+the spawn bit, for the same reason.  Do the same here.
+
+--- a/drivers/remoteproc/qcom_q6v5_mpd.c
++++ b/drivers/remoteproc/qcom_q6v5_mpd.c
+@@ -198,12 +198,14 @@
+ 		return ret;
+ 	}
+ 
+-	if (upd->q6.spawn_bit) {
+-		ret = q6_wcss_spawn_pd(rproc);
+-		if (ret)
+-			return ret;
+-	}
+-
++	/*
++	 * Power the internal radio up before spawning this PD.  The user PD
++	 * runs the QMI and cold boot calibration initialisation, which needs
++	 * the radio, and the previous stop left it unpowered because
++	 * wcss_pd_stop() calls qcom_scm_internal_wifi_shutdown() for this PD.
++	 * Upstream ath11k_ahb_boot_user_pd() powers the radio up before it
++	 * sets the spawn bit for the same reason.
++	 */
+ 	if (upd->pd_asid == 1) {
+ 		ret = qcom_scm_internal_wifi_powerup(wcss->desc->pasid);
+ 		if (ret) {
+@@ -212,6 +214,12 @@
+ 		}
+ 	}
+ 
++	if (upd->q6.spawn_bit) {
++		ret = q6_wcss_spawn_pd(rproc);
++		if (ret)
++			return ret;
++	}
++
+ 	return ret;
+ }
+ 

@@ -1,0 +1,102 @@
+From: Christopher Griffin <christophergriffin05@gmail.com>
+Subject: [PATCH] wifi: ath11k: stop every vdev before starting them on a new channel
+
+On a channel switch, ath11k_mac_update_vif_chan() restarts each vdev that
+is up on the new channel (WMI_VDEV_RESTART_REQUEST). After that the
+transmit rates collapse and stay low until the radio is stopped and
+started again.
+
+Sending the HE MU and sounding modes again after the restart does not
+help, nor does stopping and starting the vdevs one at a time, which
+leaves the others started on the old channel. Taking every vdev down and
+stopping it before any of them starts on the new channel, as a fresh
+start of the radio does, helps.
+
+Do that, and keep the restart for a vdev that could not be stopped. A
+vdev start leaves the HE MU and sounding modes at the firmware's
+defaults, so set them again, as enabling the beacon does on the first
+start.
+
+Adapted for backports 6.18.26 in this tree, which differs from the
+upstream base in two ways that are preserved here: the function carries an
+extra rx_channel update (survey fix) before the loop, and the shared tail
+calls ath11k_nss_vdev_up() after vdev_up.
+
+Signed-off-by: Christopher Griffin <christophergriffin05@gmail.com>
+[adapted for backports 6.18.26]
+---
+--- a/drivers/net/wireless/ath/ath11k/mac.c
++++ b/drivers/net/wireless/ath/ath11k/mac.c
+@@ -8014,6 +8014,7 @@
+ 	int ret;
+ 	int i;
+ 	bool monitor_vif = false;
++	unsigned long stopped = 0;
+ 
+ 	lockdep_assert_held(&ar->conf_mutex);
+ 
+@@ -8032,6 +8033,33 @@
+ 		spin_unlock_bh(&ar->data_lock);
+ 	}
+ 
++	/* Take every vdev that is up down and stop it before any of them
++	 * starts on the new channel, as a fresh start of the radio does.
++	 * Restarting the vdevs in place, or stopping and starting them one
++	 * at a time while the others stay started, leaves the radio sending
++	 * at far lower rates on the new channel until it is restarted.
++	 */
++	for (i = 0; i < n_vifs && i < BITS_PER_LONG; i++) {
++		arvif = ath11k_vif_to_arvif(vifs[i].vif);
++
++		if (!arvif->is_started || !arvif->is_up)
++			continue;
++
++		ret = ath11k_wmi_vdev_down(ar, arvif->vdev_id);
++		if (ret)
++			ath11k_warn(ab, "failed to down vdev %d: %d\n",
++				    arvif->vdev_id, ret);
++
++		ret = ath11k_mac_vdev_stop(arvif);
++		if (ret) {
++			ath11k_warn(ab, "failed to stop vdev %d: %d\n",
++				    arvif->vdev_id, ret);
++			continue;
++		}
++
++		stopped |= BIT(i);
++	}
++
+ 	for (i = 0; i < n_vifs; i++) {
+ 		arvif = ath11k_vif_to_arvif(vifs[i].vif);
+ 
+@@ -8045,7 +8073,15 @@
+ 		 * Firmware expect vdev_restart only if vdev is up.
+ 		 * If vdev is down then it expect vdev_stop->vdev_start.
+ 		 */
+-		if (arvif->is_up) {
++		if (i < BITS_PER_LONG && (stopped & BIT(i))) {
++			ret = ath11k_mac_vdev_start(arvif, vifs[i].new_ctx);
++			if (ret) {
++				ath11k_warn(ab, "failed to start vdev %d: %d\n",
++					    arvif->vdev_id, ret);
++				continue;
++			}
++		} else if (arvif->is_up) {
++			/* the vdev could not be stopped */
+ 			ret = ath11k_mac_vdev_restart(arvif, vifs[i].new_ctx);
+ 			if (ret) {
+ 				ath11k_warn(ab, "failed to restart vdev %d: %d\n",
+@@ -8088,6 +8124,13 @@
+ 		ret = ath11k_nss_vdev_up(arvif);
+ 		if(ret)
+ 			ath11k_warn(ar->ab, "failure in nss vdev up %d\r\n",ret);
++
++		/* A vdev start leaves the HE MU and sounding modes at the
++		 * firmware's defaults, as it did before the first start;
++		 * set them again like enabling the beacon does.
++		 */
++		if (i < BITS_PER_LONG && (stopped & BIT(i)))
++			ath11k_mac_set_he_txbf_conf(arvif);
+ 	}
+ 
+ 	/* Restart the internal monitor vdev on new channel */

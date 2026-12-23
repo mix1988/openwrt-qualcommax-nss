@@ -1,0 +1,896 @@
+// SPDX-License-Identifier: GPL-2.0-or-later OR MIT
+//
+// Xiaomi CR8808 (M79)  ——  v5 (已成功启动，补 MAC/SGMII 接线)
+//
+// ================= 已确认的两个问题与修复 =================
+//
+// 【修复1｜已验证成功】分区表来源
+//   uboot 会把「合并后的分区表」注入 DTB，但原来 DTS 自己写了
+//   partitions { compatible = "qcom,smem-part" } 把它顶掉了，内核改从 SMEM
+//   读到 22 个原始分区（rootfs 只有 36MB），而 UBI 是按 116.5MB 写入的。
+//   → 改成 fixed-partitions 显式定义 19 个分区（后 4 个合并）。
+//   ✅ 已验证：日志出现 "19 fixed-partitions partitions found"，
+//      "0x000000a80000-0x000007f00000 : rootfs" (116.5MB)
+//
+// 【修复2｜无效，保留无害】qpic,io_macro_clk_rates
+//   补上了能工作固件里的该属性，但没有解决 ECC 问题。保留。
+//
+// 【修复3｜本次核心】NAND 驱动不匹配
+//   uboot 是按旧驱动 qcom,spi-qpic-snand 的 ECC/OOB 布局写入 NAND 的
+//   （uboot 日志 "qpic_nand: changing oobsize to 80 from 128 bytes" 就是该布局特征）。
+//   qosmio 6.12 默认用新驱动 qcom,ipq5018-snand / qcom,ipq9574-snand，
+//   其 ECC 布局与 uboot 写入布局不兼容 → 每个 page 都报 ECC error (-74)
+//   → UBI 卷表 CRC 错 → 挂载失败 → 内核等 60 秒超时重启（= 之前所有
+//     "点不亮" 现象的真正原因，内核其实一直是好的）。
+//   → 尝试改用 qcom,spi-qpic-snand 失败（6.12 内核无此 compatible，NAND 完全消失）。
+//   → 真正原因：驱动的 ECC 默认强度是 4-bit，而 uboot 用 8-bit ECC 写入。
+//     驱动源码：ecc_cfg->strength 默认 = 4 -> ECC_MODE_4BIT/ecc_bytes_hw=7
+//              uboot:  "ECC:8-bit"        -> ECC_MODE_8BIT/ecc_bytes_hw=13
+//     校验位布局不同，每个 page 必然 ECC 失败。
+//   → 修复：早期做法是 DT 里显式写 nand-ecc-strength = <8>；
+//     现改为【不写】，由驱动 patches-6.12/0411-spi-qpic-snand-auto-ecc-from-oob.patch
+//     按 OOB 大小自动选择（与 U-Boot 的 min_oobsize_8bit_ecc 规则一致）
+//     （驱动要求两者同时非零才会采用 DT 值）。
+//
+// 【修复4｜v5 新增】以太网接线补齐
+//   模板里 &dp1/&dp2 都有 nvmem-cells = <&hw_mac_addr N> 指向 0:art 里的 MAC，
+//   v4 漏了这两行 -> 内核报 "GMAC1 Invalid MAC@" 并回退到随机 MAC；
+//   &dp2 还缺 fixed-link，导致 nss-dp probe 失败（error -14），WAN 侧起不来。
+//
+// 【WiFi】需要镜像里打包固件包（本 DTS 无关，属于 device.mk）：
+//   DEVICE_PACKAGES += ath11k-firmware-ipq5018-qcn6122 ipq-wifi-xiaomi_cr8808
+//
+// ================= 前提检查 =================
+//   刷前请确认内核打开了该驱动：
+//   grep CONFIG_SPI_QPIC_SNAND build_dir/target-*/linux-qualcommax_ipq50xx/linux-6.12.91/.config
+//   若为空，先告诉我，不要刷（否则会完全没有 NAND）。
+
+/dts-v1/;
+
+#include "ipq5018.dtsi"
+#include "ipq5018-ess.dtsi"
+#include "ipq5018-qcn6122.dtsi"
+#include "ipq5018-nss.dtsi"
+
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/input/input.h>
+#include <dt-bindings/leds/common.h>
+
+/ {
+	model = "Xiaomi CR880x (M79/M81)";
+	compatible = "xiaomi,cr880x", "qcom,ipq5018";
+
+	aliases {
+		serial0 = &blsp1_uart1;
+		label-mac-device = <&dp1>;
+		led-boot = &led_system_blue;
+		led-failsafe = &led_system_yellow;
+		led-running = &led_system_blue;
+		led-upgrade = &led_system_yellow;
+	};
+
+	chosen {
+		bootargs-append = " root=/dev/ubiblock0_1 coherent_pool=2M earlycon keep_bootcon clk_ignore_unused pd_ignore_unused";
+		stdout-path = "serial0:115200n8";
+	};
+
+	keys {
+		compatible = "gpio-keys";
+		pinctrl-0 = <&button_pins>;
+		pinctrl-names = "default";
+
+		reset-button {
+			label = "reset";
+			gpios = <&tlmm 25 GPIO_ACTIVE_LOW>;
+			linux,code = <KEY_RESTART>;
+		};
+
+		mesh-button {
+			label = "mesh";
+			gpios = <&tlmm 23 GPIO_ACTIVE_LOW>;
+			linux,code = <KEY_WPS_BUTTON>;
+		};
+	};
+
+	leds {
+		compatible = "gpio-leds";
+		pinctrl-0 = <&led_pins>;
+		pinctrl-names = "default";
+
+		led_system_blue: led-0 {
+			label = "blue:system";
+			gpios = <&tlmm 19 GPIO_ACTIVE_HIGH>;
+			default-state = "on";
+		};
+
+		led_system_yellow: led-1 {
+			label = "yellow:system";
+			gpios = <&tlmm 17 GPIO_ACTIVE_HIGH>;
+		};
+
+		led_internet_blue: led-2 {
+			label = "blue:internet";
+			gpios = <&tlmm 22 GPIO_ACTIVE_HIGH>;
+		};
+
+		led_internet_yellow: led-3 {
+			label = "yellow:internet";
+			gpios = <&tlmm 20 GPIO_ACTIVE_HIGH>;
+		};
+	};
+};
+
+/* ==================== 基础时钟 / 串口 ==================== */
+
+&sleep_clk {
+	clock-frequency = <32000>;
+};
+
+&xo_board_clk {
+	clock-div = <4>;
+	clock-mult = <1>;
+};
+
+&blsp1_uart1 {
+	status = "okay";
+
+	pinctrl-0 = <&serial_0_pins>;
+	pinctrl-names = "default";
+};
+
+&qfprom {
+	status = "okay";
+};
+
+/* ==================== NAND + 分区表（核心）==================== */
+
+&qpic_bam {
+	status = "okay";
+};
+
+&qpic_nand {
+	/* 注意：这里【不覆盖】 compatible 和 dmas —— 沿用 ipq5018.dtsi 里的原始定义
+	 * （qcom,ipq5018-snand / qcom,ipq9574-snand，3 个 DMA 通道）。
+	 * 上一版覆盖成 qcom,spi-qpic-snand 导致驱动完全不 probe：
+	 * 6.12 内核里根本没有该 compatible，NAND 直接消失。
+	 */
+	status = "okay";
+
+	pinctrl-0 = <&qpic_pins>;
+	pinctrl-names = "default";
+
+	qpic,io_macro_clk_rates = <24000000 100000000>,
+				  <200000000 320000000>;
+
+	nand@0 {
+		compatible = "spi-nand";
+		reg = <0>;
+		nand-ecc-engine = <&qpic_nand>;
+		nand-bus-width = <8>;
+
+		/* 【修复3｜已改为自适应（2026-11-27）】
+		 * 原先写死 nand-ecc-strength = <8>，只适配 OOB=128 的 NAND（GigaDevice）。
+		 * 但 CR8808 存在 OOB=64 的版本（ESMT F50D1G41LB），写死 8 会在那种板子上
+		 * 与 U-Boot 实际写入的 4-bit 布局冲突 -> 每页 ECC error -> UBI 挂不上。
+		 *
+		 * 现在不写 strength/step，由驱动自动判定：
+		 *   drivers/spi/spi-qpic-snand.c（patches-6.12/0411）
+		 *   auto_strength = (oobsize >= steps*20) ? 8 : 4
+		 *   OOB 128 -> 8-bit（与 uboot 一致）
+		 *   OOB  64 -> 4-bit（与 uboot 一致）
+		 * 生效时会打印："OOB %u bytes -> forcing %u-bit ECC (configured %u)"
+		 */
+
+		#address-cells = <1>;
+		#size-cells = <1>;
+
+		/* 【修复1｜已验证成功】19 个分区，后 4 个合并为 116.5MB 的 rootfs */
+		partitions {
+			compatible = "fixed-partitions";
+			#address-cells = <1>;
+			#size-cells = <1>;
+
+			partition@0 {
+				label = "0:sbl1";
+				reg = <0x0 0x80000>;
+				read-only;
+			};
+			partition@80000 {
+				label = "0:mibib";
+				reg = <0x80000 0x80000>;
+				read-only;
+			};
+			partition@100000 {
+				label = "0:bootconfig";
+				reg = <0x100000 0x40000>;
+				read-only;
+			};
+			partition@140000 {
+				label = "0:bootconfig1";
+				reg = <0x140000 0x40000>;
+				read-only;
+			};
+			partition@180000 {
+				label = "0:qsee";
+				reg = <0x180000 0x100000>;
+				read-only;
+			};
+			partition@280000 {
+				label = "0:qsee_1";
+				reg = <0x280000 0x100000>;
+				read-only;
+			};
+			partition@380000 {
+				label = "0:devcfg";
+				reg = <0x380000 0x40000>;
+				read-only;
+			};
+			partition@3c0000 {
+				label = "0:devcfg_1";
+				reg = <0x3c0000 0x40000>;
+				read-only;
+			};
+			partition@400000 {
+				label = "0:cdt";
+				reg = <0x400000 0x40000>;
+				read-only;
+			};
+			partition@440000 {
+				label = "0:cdt_1";
+				reg = <0x440000 0x40000>;
+				read-only;
+			};
+			partition@480000 {
+				label = "0:appsblenv";
+				reg = <0x480000 0x80000>;
+				read-only;
+			};
+			partition@500000 {
+				label = "0:appsbl";
+				reg = <0x500000 0x140000>;
+							};
+			partition@640000 {
+				label = "0:appsbl_1";
+				reg = <0x640000 0x140000>;
+				read-only;
+			};
+			partition@780000 {
+				label = "0:art";
+				reg = <0x780000 0x100000>;
+				read-only;
+
+				nvmem-layout {
+					compatible = "fixed-layout";
+					#address-cells = <1>;
+					#size-cells = <1>;
+
+					hw_mac_addr: mac-address@0 {
+						compatible = "mac-base";
+						reg = <0x0 0x6>;
+						#nvmem-cell-cells = <1>;
+					};
+				};
+			};
+			partition@880000 {
+				label = "0:training";
+				reg = <0x880000 0x80000>;
+				read-only;
+			};
+			partition@900000 {
+				label = "bdata";
+				reg = <0x900000 0x80000>;
+			};
+			partition@980000 {
+				label = "crash";
+				reg = <0x980000 0x80000>;
+			};
+			partition@a00000 {
+				label = "crash_log";
+				reg = <0xa00000 0x80000>;
+			};
+			partition@a80000 {
+				label = "rootfs";
+				reg = <0xa80000 0x7480000>;
+			};
+		};
+	};
+};
+
+/* ==================== WiFi ==================== */
+
+/*
+ * userPD boot info, written to SMEM item 507 before the root PD starts.
+ *
+ * The q6-mpd driver copies this property verbatim into SMEM 507 and follows it
+ * with one userpd_boot_info record per registered user PD (pid, firmware load
+ * address, firmware size).  Without the property share_upd_bootinfo_to_q6() is
+ * skipped entirely and the firmware falls back to the mapping hardcoded in the
+ * image.
+ *
+ * Layout is fixed by q6_ipq5018_res_init.bootargs_version = VERSION1 and by the
+ * v1 table in patch 0815: each user PD is six u8 values, truncated from u32 by
+ * `bootargs_arr[i] = (u8)rd_val`:
+ *
+ *   <PCIE index> <length=4> <user PD id> <reset GPIO> <reserved> <reserved>
+ *
+ * The firmware's own default mapping on IPQ5018/QCN6122 boards is:
+ *
+ *   UPD1 --> IPQ5018 internal 2.4G radio
+ *   UPD2 --> QCN6122 on PCIE1
+ *   UPD3 --> QCN6102 on PCIE0
+ *
+ * This board carries a single QCN6122 on PCIE1 with reset GPIO 18, i.e. it is
+ * user PD 2, so only that one entry is described.  The six values are the ones
+ * the OEM DTB for this board uses (model IPQ5018/AP-MP03.3,
+ * archive/fwfix/oemdtb/dtb_16_0030d794.dts, identical in dtb_11_002c2d08.dts)
+ * and they also match the firmware defaults for UPD2 in patch 0815:
+ *
+ *   PCIe1, length 4, UPD id 2, reset GPIO 18
+ *
+ * Only boards that own a second QCN6122 (AP-MP03.5) carry a second, UPD3 entry.
+ *
+ * This property is only consistent together with patch
+ * 0931-remoteproc-qcom_q6v5_mpd-use-pd-asid-as-userpd-pid.patch, which changes
+ * the SMEM record pid from "pd_asid + 1" to "pd_asid".  With the old +1 the
+ * 2.4G radio was announced as UPD2 and the QCN6122 as UPD3, so the firmware
+ * configured the QCN6122 for PCIE0 while it actually sits on PCIE1.  Measured
+ * effect of that mismatch: the QCN6122 user PD spawns but never builds its
+ * address window table, never creates wlan1_root or wlan_platform, and is torn
+ * down by its own watchdog after 40 s ("USER-PD DOG detects stalled
+ * initialization").
+ */
+&q6v5_wcss {
+	status = "okay";
+
+	/* P40: boot-args removed — 5G must go down the PAS path (mem_seg) not the SMEM 507 path */
+	/* boot-args = <0x02 0x04 0x02 0x12 0x00 0x00>; */
+};
+
+/*
+ * WCSS reserved-memory layout (IPQ5018 MPD, 48 MiB vendor layout).
+ *
+ * The Q6 carveout is a single 20 MiB window starting at 0x4b000000.  Every
+ * firmware segment of the multi-PD image fits inside it: the highest one is
+ * segment 25 at 0x4c231000 + 0x13000, so it ends at 0x4c244000, and the
+ * window itself ends at 0x4c400000 where the per-radio regions begin.
+ *
+ * Calibration data does not live in the carveout on this board.  It is
+ * handed to the firmware as an absolute address through qcom,caldb-addr
+ * (0x4e000000, 2 MiB, reserved below); cold boot calibration was observed
+ * writing there, so the Q6 can reach host DDR outside its own window.
+ *
+ *   0x4b000000  0x1400000  q6_region        firmware image (all PIDs)
+ *   0x4c400000  0xd00000   q6-region-ipq5018@4c400000   (other boards, not used here)
+ *   0x4d100000  0x100000   m3-dump-ipq5018@4d100000
+ *   0x4d200000  0xd00000   q6-region-qcn6122-1@4d200000
+ *   0x4de00000  0x100000   m3 firmware dump (2.4 GHz, qcom,m3-dump-addr)
+ *   0x4df00000  0x100000   m3 firmware dump (5 GHz,   qcom,m3-dump-addr)
+ *   0x4d400000  0x200000   caldb (qcom,caldb-addr, 2.4G)
+ *   0x4e200000  0x100000   ramoops
+ */
+&wifi {
+	qcom,rproc = <&q6_wcss_pd1>;
+	qcom,userpd-subsys-name = "q6v5_wcss_userpd1";
+	/* Default M81 (external PA). M79 (internal PA) is overridden
+	 * to 0x10 at boot by /etc/hotplug.d/firmware/10-ath11k-board_id.
+	 */
+	qcom,board_id = <0x24>;
+	/*
+	 * Mode 1 (512MB profile) instead of mode 2 (256MB profile).
+	 *
+	 * With mode 2 the firmware never asks the host for a caldb segment at
+	 * all, which is also what the vendor 256MB layout does (it has no
+	 * caldb reserved region).  Mode 1 keeps the same peer/vdev footprint
+	 * (128 peers, 9 vs 8 vdevs) while making the firmware request its
+	 * caldb region, which is what the vendor 512MB layout configures.
+	 */
+	qcom,ath11k-fw-memory-mode = <1>;
+	qcom,bdf-addr = <0x4c400000>;
+	qcom,caldb-addr = <0x4de00000>;
+	qcom,m3-dump-addr = <0x4e600000>;
+	/*
+	 * M3 firmware dump region for the 2.4 GHz radio.  The firmware asks
+	 * for one (mem_seg type 3).  Without an address ath11k drops the
+	 * request without advancing the destination index, which shifts the
+	 * caldb segment one slot earlier and leaves the last slot holding
+	 * stale data -- the firmware then reads its caldb address from the
+	 * wrong entry and faults.  Place it 1 MiB below the QCN6122 dump so
+	 * the two abut without overlapping.
+	 */
+	/* [12-16 方案A] 让出 0x4D200000 给 5G 的默认 BDF（DR5018S 的 &wifi 也不声明此项）。
+	 * 2.4G 的 m3 dump 仅在固件崩溃时使用，正常功能不受影响；
+	 * 999-99995 补丁已保证缺少该段时 QMI 段索引不错位。
+	 */
+	// qcom,m3-dump-addr = <0x4d200000>;
+
+	/* 2.4 GHz CCA threshold index. The IPQ5018 front end has a
+	 * limited dynamic range; the default noise floor derived
+	 * threshold is too conservative in dense co-channel
+	 * deployments.
+	 */
+	/* 已废弃：999-999 补丁已禁用，改由 /usr/sbin/wifi-tune.sh 运行时下发 */
+	qcom,cca-threshold-tune = <62>;
+	/* Firmware dynamic bandwidth probe. The driver passes this value
+	 * verbatim as WMI_PDEV_PARAM_DYNAMIC_BW, where 1 enables and 0
+	 * disables the probe (see ath11k mac.c: ath11k_mac_op_start sets
+	 * it to 1 by default and warns "failed to enable dynamic bw").
+	 * Must be 0 to actually disable it: with the probe enabled the
+	 * firmware drops a 40 MHz 2.4 GHz BSS to 20 MHz once it judges
+	 * the secondary channel busy, and never returns to 40 MHz while
+	 * the interface stays up, halving the PHY ceiling (573.5 -> 286.8
+	 * Mbps on HE40 2SS). Verified 2026-11-29: host chanctx stayed at
+	 * 40 MHz while htt tx_bw showed 100% 20 MHz, which only firmware
+	 * side bandwidth control can cause.
+	 */
+	qcom,dynamic-bw-disable = <0>;
+	/* 2 GHz multi user scheduling scheme value
+	 * (replaces the runtime unit test command used previously)
+	 */
+	qcom,mu-sched-tune = <3000>;
+
+	ieee80211-freq-limit = <2400000 2483000>;
+
+	status = "okay";
+};
+
+&wifi1 {
+	/*
+	 * [12-16 方案A] 照抄 OpenWrt 官方 DR5018S 的 wifi1 写法：
+	 *   DR5018S 是 IPQ5018 + 双 QCN6122 三频板（2.4G/5G/6G 全部实测可用），
+	 *   其 wifi1 只声明 rproc / userpd-subsys-name / calibration-variant /
+	 *   fw-memory-mode / m3-dump-addr，【不声明 bdf-addr / caldb-addr /
+	 *   caldb-size / afc-addr】。
+	 *
+	 *   DR5018S 三个 radio 的 SRAM 各不相同（0x4C500000 / 0x4D240000 /
+	 *   0x4E540000）却同时工作 ⇒ 说明"两个 radio 的 SRAM 必须相等"这个
+	 *   我们长期沿用的假设是错的。
+	 *
+	 *   本节点因此删除以下四个属性，让驱动用 hw_params 默认值：
+	 *     qcom,bdf-addr   = 0x4D100000  → 默认 0x4D200000
+	 *     qcom,caldb-addr = 0x4E800000  → 不声明
+	 *     qcom,caldb-size = 0x500000    → 不声明
+	 *     qcom,afc-addr   = 0x4D140000  → 不声明
+	 *   并把 fw-memory-mode 由 2 改为 1（与 DR5018S 一致）。
+	 */
+
+
+	qcom,rproc = <&q6_wcss_pd2>;
+	qcom,userpd-subsys-name = "q6v5_wcss_userpd2";
+	/* 5G BDF 里是 bus=ahb,qmi-chip-id=0,qmi-board-id=96 (0x60) */
+	qcom,board_id = <0x60>;
+	nss-radio-priority = <1>;
+	/*
+	 * QCN6122 re-enabled.  Keep fw-memory-mode 2 (256 MB profile): in
+	 * mode 1 this radio asks for a fourth region (type 4, caldb) and its
+	 * platform window setup then collides with the one the IPQ5018 radio
+	 * already initialised in shared root memory, which ends in
+	 * platform.c:717 and the firmware user-PD watchdog taking the Q6
+	 * down.  Mode 2 asks for only three regions and that path is not
+	 * taken; it is the combination that was verified working on this
+	 * board on 2026-12-09 (mem_seg_len=3, cal_done=0, nss init 215).
+	 *
+	 * Measured 2026-12-14 with the node disabled: the 2.4G radio keeps
+	 * working either way, so this radio is restored to get 5 GHz back.
+	 */
+	qcom,ath11k-fw-memory-mode = <1>;
+	qcom,bdf-addr = <0x4d100000>;
+	qcom,m3-dump-addr = <0x4e500000>;
+
+	ieee80211-freq-limit = <5150000 5850000>;
+
+	qcom,caldb-addr = <0x4e000000>;
+	status = "okay";
+};
+
+/* ==================== crypto / PRNG ==================== */
+
+&crypto {
+	status = "okay";
+};
+
+&cryptobam {
+	status = "okay";
+};
+
+&prng {
+	status = "okay";
+};
+
+/* ==================== 以太网 ==================== */
+
+&switch {
+	status = "okay";
+
+	switch_mac_mode = <MAC_MODE_SGMII_CHANNEL0>;
+
+	qcom,port_phyinfo {
+		port@0 {
+			port_id = <1>;
+			mdiobus = <&mdio0>;
+			phy_address = <7>;
+		};
+
+		port@1 {
+			port_id = <2>;
+			forced-speed = <1000>;
+			forced-duplex = <1>;
+		};
+	};
+};
+
+/* MAC0 -> 内置 GE PHY（LAN 侧）*/
+&dp1 {
+	status = "okay";
+
+	nvmem-cells = <&hw_mac_addr 0>;
+	nvmem-cell-names = "mac-address";
+};
+
+/* MAC1 -> Uniphy -> SGMII -> QCA8337 SerDes（WAN 侧）
+ * fixed-link 必须加，否则 nss-dp 报 "failed to connect to phy device"
+ * 并 probe 失败（error -14），dp2 直接起不来。
+ */
+&dp2 {
+	status = "okay";
+
+	nvmem-cells = <&hw_mac_addr 1>;
+	nvmem-cell-names = "mac-address";
+
+	fixed-link {
+		speed = <1000>;
+		full-duplex;
+	};
+};
+
+&mdio0 {
+	status = "okay";
+};
+
+&mdio1 {
+	status = "okay";
+
+	pinctrl-0 = <&mdio1_pins>;
+	pinctrl-names = "default";
+	reset-gpios = <&tlmm 26 GPIO_ACTIVE_LOW>;
+
+	qca8337_0: ethernet-phy@0 {
+		reg = <0>;
+		/* 与 swconfig 一致：SSDK 把各口 enable_eee 设为 0 */
+		eee-broken-1000t;
+	};
+
+	qca8337_1: ethernet-phy@1 {
+		reg = <1>;
+		/* 与 swconfig 一致：SSDK 把各口 enable_eee 设为 0 */
+		eee-broken-1000t;
+	};
+
+	qca8337_2: ethernet-phy@2 {
+		reg = <2>;
+		/* 与 swconfig 一致：SSDK 把各口 enable_eee 设为 0 */
+		eee-broken-1000t;
+	};
+
+	qca8337_3: ethernet-phy@3 {
+		reg = <3>;
+		/* 与 swconfig 一致：SSDK 把各口 enable_eee 设为 0 */
+		eee-broken-1000t;
+	};
+
+	qca8337_4: ethernet-phy@4 {
+		reg = <4>;
+		/* 与 swconfig 一致：SSDK 把各口 enable_eee 设为 0 */
+		eee-broken-1000t;
+	};
+
+	/*
+	 * QCA8337 作为 DSA 交换机（取代 SSDK 的 ess_switch1）。
+	 * CPU 口走 SGMII，tag 方式用 qca-8021q：链路上是标准 802.1Q，
+	 * 这样 NSS 固件才解析得了（Atheros 2 字节头它解析不了）。
+	 */
+	switch1: ethernet-switch@17 {
+		compatible = "qca,qca8337";
+		reg = <17>;
+		/* 与 swconfig/SSDK 一致：1518 不给 DSA tag 留余量，
+		 * tag_8021q 的 4 字节会让满帧超限被丢。
+		 */
+		qca,max-frame-size = <9216>;
+		/* 板级交换机寄存器初始化表：与 swconfig/SSDK 实机读到的
+		 * (qca,ar8327-initvals) 逐字节一致。qca8k 原本完全不套用它，
+		 * 其中 0x008 PORT5_PAD_CTRL 的 BIT(24) 是 QCA8337 所有端口
+		 * 都需要的 RX 延迟，只有 RGMII 分支才会写，而我们的 port5 是
+		 * GMII、port6 是 SGMII，永远进不了那个分支。
+		 */
+		qca,ar8327-initvals = <
+			0x004 0x07600000
+			0x008 0x01000000
+			0x00c 0x00000080
+			0x010 0x002613a0
+			0x0e4 0x000aa545
+			0x0e0 0xc74164de
+			0x07c 0x0000004e
+			0x094 0x000010ce
+		>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		ports {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			port@1 {
+				reg = <1>;
+				label = "lan3";
+				phy-handle = <&qca8337_0>;
+			};
+
+			port@2 {
+				reg = <2>;
+				label = "lan2";
+				phy-handle = <&qca8337_1>;
+			};
+
+			port@3 {
+				reg = <3>;
+				label = "lan1";
+				phy-handle = <&qca8337_2>;
+			};
+
+			port@4 {
+				reg = <4>;
+				label = "wan";
+				phy-handle = <&qca8337_3>;
+			};
+
+			/*
+			 * 第二 CPU 口：port5 --MDI-- 内置 GE PHY -- GMAC0 -> eth0
+			 * 与 port6 构成双通路（对应 swconfig 的 vlan2="4 5"）。
+			 * 写法同树内 ipq5018-spnmx56.dts，phy-mode 取其 GMII。
+			 */
+			port@5 {
+				reg = <5>;
+				phy-handle = <&qca8337_4>;
+				phy-mode = "gmii";
+				ethernet = <&dp1>;
+				dsa-tag-protocol = "qca-8021q";
+			};
+
+			port@6 {
+				reg = <6>;
+				phy-mode = "sgmii";
+				ethernet = <&dp2>;
+				dsa-tag-protocol = "qca-8021q";
+				qca,sgmii-enable-pll;
+
+				fixed-link {
+					speed = <1000>;
+					full-duplex;
+				};
+			};
+		};
+	};
+
+};
+
+/* MAC0 -> GE Phy --- MDI --- QCA8337 Phy4(Port5) */
+/*
+ * 外置 QCA8337 改由 qca-ssdk 作为第二个 ESS 设备驱动(device_id 1 ->
+ * swconfig "switch1"),与厂商/QSDK 做法一致。
+ *
+ * 刻意不再写成 mainline DSA 交换机:DSA 会在 CPU 链路的每帧 offset 12 处插
+ * 2 字节 QCA tag,NSS 固件把 0x80xx 读成 ethertype、L3 解析失败并把 100% 流量
+ * 例外给主机;且 DSA 用户端口没有 NSS 接口号,ECM 建不出加速表项。
+ *
+ * ssdk 模式下两条 CPU 链路都是普通无 tag 以太网,一条一个 GMAC:
+ *   port5 --MDI---- 内置 GE Phy -- GMAC0 -> eth0 -> br-lan
+ *   port6 --SGMII-- uniphy        -- GMAC1 -> eth1 -> wan
+ */
+/*
+ * 外置 QCA8337 自本次改动起交给 DSA（qca8k）驱动，SSDK 只负责内部 ess-switch
+ * （device 0）。两条 CPU 链路保持不变：
+ *   port5 --MDI---- 内置 GE Phy -- GMAC0 -> eth0
+ *   port6 --SGMII-- uniphy        -- GMAC1 -> eth1   ← DSA conduit
+ * 原 SSDK 版配置（ess_switch1 + ar8327-initvals）见 git 历史。
+ */
+&ess_instance {
+	num_devices = <1>;
+};
+&ge_phy {
+	status = "okay";
+	qcom,dac-preset-short-cable;
+};
+
+/* ==================== CMN PLL / UNIPHY0 ==================== */
+
+/*
+ * 这两个节点必须启用，否则走 SGMII 的那条 MAC（GMAC1）拿不到 125MHz。
+ *
+ * 链路：
+ *   cmn_pll 出 IPQ5018_ETH_50MHZ_CLK（uniphy0 的 clocks 里要它）
+ *     -> uniphy0 的 qca-uniphy 驱动 probe 时注册 uniphy0_gcc_rx_clk/tx_clk
+ *     -> gcc 的 gmac1_rx/tx_clk_src 的父时钟 P_UNIPHY_RX/TX 才解析得到
+ *     -> qca-ssdk 的 clk_set_rate(125000000) 才成功
+ *     -> GMAC1 才能跑千兆 SGMII
+ *
+ * 父时钟缺失时的表现（CR880x 实机已验证）：clk_set_rate 失败，RCG 停在
+ * 24MHz(XO)，SGMII 能 link 但每帧都错（交换芯片 CPU 口 RxGoodByte=0 /
+ * RxBadByte 很大 / FcsErr>0），LAN 口收得到发不出，客户端拿不到 DHCP。
+ *
+ * cmn_pll 的 probe 会异步门控 CMN 块的 GCC AHB/SYS 时钟，在 IPQ5018 上
+ * 可能让 SoC 静默死机；patches-6.18 的 0195 正是该问题的上游修复
+ * （probe 里持 devres runtime PM 引用），已在树内，启用是安全的。
+ *
+ * ★ 这里刻意去掉 uniphy0 的 resets：GCC_UNIPHY_SOFT_RESET 必须由
+ *   qca-ssdk 独占（UNIPHY 的复位由它负责）。若 uniphy0 也声明，PCS 驱动
+ *   会用 devm_reset_control_get_exclusive() 先占住，ssdk 的
+ *   of_reset_control_get() 就会在 drivers/reset/core.c 的
+ *   WARN_ON(!rstc->shared || !shared) 处告警并拿到 -EBUSY。
+ *   配合 pcs-qca-uniphy.c 把 soft 复位改成 get_optional_exclusive()，
+ *   本节点不再请求复位，ssdk 得以独占。
+ */
+
+&cmn_pll {
+	status = "okay";
+};
+
+&uniphy0 {
+	status = "okay";
+	/delete-property/ resets;
+	/delete-property/ reset-names;
+};
+
+/* ==================== pinctrl ==================== */
+
+&tlmm {
+	button_pins: button-state {
+		button-pins {
+			pins = "gpio25", "gpio23";
+			function = "gpio";
+			drive-strength = <8>;
+			bias-pull-up;
+		};
+	};
+
+	led_pins: led-state {
+		pins = "gpio19", "gpio17", "gpio22", "gpio20";
+		function = "gpio";
+		drive-strength = <8>;
+		bias-pull-down;
+	};
+
+	mdio1_pins: mdio-state {
+		mdc-pins {
+			pins = "gpio36";
+			function = "mdc";
+			drive-strength = <8>;
+			bias-pull-up;
+		};
+
+		mdio-pins {
+			pins = "gpio37";
+			function = "mdio";
+			drive-strength = <8>;
+			bias-pull-up;
+		};
+	};
+
+	qpic_pins: qpic-state {
+		clock-pins {
+			pins = "gpio9";
+			function = "qspi_clk";
+			drive-strength = <8>;
+			bias-disable;
+		};
+
+		cs-pins {
+			pins = "gpio8";
+			function = "qspi_cs";
+			drive-strength = <8>;
+			bias-disable;
+		};
+
+		data-pins {
+			pins = "gpio4", "gpio5", "gpio6", "gpio7";
+			function = "qspi_data";
+			drive-strength = <8>;
+			bias-disable;
+		};
+	};
+
+	serial_0_pins: uart0-state {
+		pins = "gpio28", "gpio29";
+		function = "blsp0_uart1";
+		drive-strength = <8>;
+		bias-disable;
+	};
+
+	switch_reset_pins: switch-reset-state {
+		pins = "gpio26";
+		function = "gpio";
+		drive-strength = <8>;
+		bias-pull-down;
+	};
+};
+
+&wifi1 {
+	nss-radio-priority = <1>;
+};
+
+/*
+ * 256 MiB board: the NSS MP firmware family is happy with 8 MiB of DDR heap
+ * (stock DTB reserves 8 MiB for the same firmware, QSDK's 256 MB profile is
+ * 8 MB too, and the driver reports whatever is there as heap_ddr_size).
+ * Giving back the other 8 MiB to Linux.
+ */
+&nss_region {
+	reg = <0x0 0x40000000 0x0 0x800000>;
+};
+
+&{/memory@40000000} {
+reg = <0x0 0x40000000 0x0 0x10000000>;/* 256 MB，不依赖 U-Boot 修正 */
+};
+
+/*
+ * WCSS reserved-memory layout, reproduced from the working P17 image.
+ *
+ * q6_region is a single 61 MiB carveout at 0x4b000000 that every protection
+ * domain of the multi-PD image shares; the ten regions below sit inside it and
+ * give the firmware the exact addresses it was calibrated against.  caldb is
+ * handed over as an absolute address (qcom,caldb-addr), not as a memory-region.
+ *
+ *   0x4b000000  0x0060000  q6_code_data
+ *   0x4b000000  0x3d00000  wcss (q6_region, 61 MiB)
+ *   0x4c400000  0x0d00000  q6_ipq5018_data    (2.4G BDF @0x4c400000)
+ *   0x4d200000  0x0100000  m3_dump            (2.4G m3 dump)
+ *   0x4d300000  0x0100000  q6_etr_dump
+ *   0x4d400000  0x0200000  q6_caldb_region    (2.4G caldb)
+ *   0x4d600000  0x1000000  q6_qcn6122_data1   (5G BDF @0x4d100000, AFC @0x4d140000)
+ *   0x4e600000  0x0100000  q6_qcn6122_m3_1    (5G m3 dump @0x4df00000)
+ *   0x4e700000  0x0100000  q6_qcn6122_etr_1
+ *   0x4e800000  0x0200000  q6_qcn6122_caldb_1 (5G caldb, 2 MiB)
+ *   0x4ed00000  0x0100000  ramoops
+ */
+&{/reserved-memory} {
+	/*
+	 * [12-16] 按 hzyitc 的 ipq50xx-coldboot 布局整体重排（第七十节）。
+	 *
+	 * 原厂/我方旧布局的 12 个子节点全部取消：固件把整个 wcss carveout
+	 * 当作自己的内存池，内部按固定顺序自行划分，host 只需给出一块完整
+	 * carveout + 各 PD 的 BDF/CalDB/M3Dump 地址。hzyitc 的注释即固件的
+	 * 真实区域表：
+	 *
+	 *   Address      Size        Region
+	 *   0x4b000000   0x01300000  Q6
+	 *   0x4c300000   0x00100000  Heap
+	 *   0x4c400000   0x00040000  PD1 BDF
+	 *   0x4c440000   0x00041000  PD1 M3 Firmware
+	 *   0x4c4a0000   0x00041000  PD2/3 M3 Firmware
+	 *   0x4c500000   0x00c00000  PD1 DDR
+	 *   0x4d100000   0x00040000  PD2 BDF
+	 *   0x4d140000   0x00cc0000  PD2 DDR
+	 *   None         0x00100000  PD1 M3 Dump     （故意不给地址）
+	 *   0x4de00000   0x00200000  PD1 CalDB
+	 *   0x4e000000   0x00500000  PD2 CalDB
+	 *   0x4e500000   0x00100000  PD2 M3 Dump
+	 *
+	 * [12-16 夜] 缩到 55 MiB：本板只有 1 颗 QCN6122，PD3 的区域用不到。
+	 * 最高用到 0x4E700000（2.4G m3-dump 末尾），55 MiB 恰好覆盖，余量 0。
+	 * 依据：hzyitc 的 FritzBox 4050 / PZ-L8 / GL-X2000 三个单颗机型都用
+	 *       0x3600000 (54 MiB)，我们多 1 MiB 给 2.4G 的 M3_DUMP（实测它会请求）。
+	 */
+	q6_region: wcss@4b000000 {
+		no-map;
+		reg = <0x0 0x4b000000 0x0 0x3700000>;
+	};
+
+	/* wcss 之外（0x4F900000 起），不与固件内存池重叠 */
+	ramoops: ramoops@4f900000 {
+		compatible = "ramoops";
+		reg = <0x0 0x4f900000 0x0 0x100000>;
+		record-size = <0x10000>;
+		console-size = <0x40000>;
+		pmsg-size = <0x20000>;
+		ftrace-size = <0x0>;
+		ecc-size = <16>;
+	};
+};

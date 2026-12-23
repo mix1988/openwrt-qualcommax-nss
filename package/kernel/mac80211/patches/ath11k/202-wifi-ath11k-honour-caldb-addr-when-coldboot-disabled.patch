@@ -1,0 +1,64 @@
+From: OpenWrt CR880x work <noreply@localhost>
+Subject: [PATCH] wifi: ath11k: honour qcom,caldb-addr when coldboot cal is off
+
+ath11k_qmi_assign_target_mem_chunk() only consults "qcom,caldb-addr"
+inside its ath11k_core_coldboot_cal_support() branch.  When cold boot
+calibration is disabled for a radio it answers the firmware's caldb
+memory request with physical address 0 instead, ignoring the property,
+and qmi.c then copies that zero verbatim into the
+QMI_WLANFW_RESPOND_MEM_REQ_V01 message:
+
+    req->mem_seg[i].addr = ab->qmi.target_mem[i].paddr;
+
+That is harmless only while the radio never asks for a caldb segment at
+all, which is the case for fw-memory-mode 2.  QCN6122 with
+qcom,ath11k-fw-memory-mode = <1> does ask for one (type 4) and runs with
+coldboot_cal_mm = false, so it was handed phys 0: the 5G user PD never
+came up and the firmware user-PD watchdog took the whole Q6 down roughly
+40 s after boot ("USER-PD DOG detects stalled initialization"), leaving
+the board with no phy and no SSID at all.  See HANDOFF section 209.
+
+Fall back to the property before resorting to zero, so a board that
+declares a caldb buffer gets it regardless of whether cold boot
+calibration is enabled for that radio.  Radios that do not define the
+property keep the previous behaviour.
+
+Signed-off-by: OpenWrt CR880x work <noreply@localhost>
+---
+ drivers/net/wireless/ath/ath11k/qmi.c | 24 ++++++++++++++++++++++++
+ 1 file changed, 24 insertions(+)
+
+--- a/drivers/net/wireless/ath/ath11k/qmi.c
++++ b/drivers/net/wireless/ath/ath11k/qmi.c
+@@ -2105,6 +2105,31 @@
+ 					ab->qmi.target_mem[idx].paddr = addr;
+ 					ab->qmi.target_mem[idx].iaddr = NULL;
+ 				}
++			} else if (!of_property_read_u32(dev->of_node, "qcom,caldb-addr", &addr)) {
++				/*
++				 * Honour an explicitly configured caldb buffer even when cold
++				 * boot calibration is disabled for this radio.
++				 *
++				 * Stock code answers the firmware caldb memory request with
++				 * physical address 0 here, and qmi.c then copies that zero
++				 * verbatim into QMI_WLANFW_RESPOND_MEM_REQ_V01:
++				 *
++				 *     req->mem_seg[i].addr = ab->qmi.target_mem[i].paddr;
++				 *
++				 * qcom,caldb-addr exists so a board can place that buffer;
++				 * ignoring it is only harmless while the radio never asks for
++				 * a caldb segment at all (fw-memory-mode 2).  When it does ask
++				 * -- QCN6122 with qcom,ath11k-fw-memory-mode = <1> -- the
++				 * firmware was handed phys 0, the 5G user PD never came up and
++				 * the firmware user-PD watchdog took the whole Q6 down about
++				 * 40 s after boot, leaving the board with no phy at all.
++				 * See HANDOFF section 209.
++				 *
++				 * Radios that do not define the property keep the stock
++				 * behaviour via the fallback below.
++				 */
++				ab->qmi.target_mem[idx].paddr = addr;
++				ab->qmi.target_mem[idx].iaddr = NULL;
+ 			} else {
+ 				ab->qmi.target_mem[idx].paddr = 0;
+ 				ab->qmi.target_mem[idx].iaddr = NULL;

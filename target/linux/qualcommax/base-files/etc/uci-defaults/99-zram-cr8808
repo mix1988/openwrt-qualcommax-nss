@@ -1,0 +1,8 @@
+#!/bin/sh
+# zram_size_mb defaults to half of RAM (~85 MiB on this 176 MB board); cap it.
+# lzo-rle: same speed as lzo, better ratio on zero pages, and it matches the
+# kernel default backend (KERNEL_ZRAM_DEF_COMP_LZORLE), so both layers agree.
+uci -q set system.@system[0].zram_size_mb='64'
+uci -q set system.@system[0].zram_comp_algo='lzo-rle'
+uci -q commit system
+exit 0

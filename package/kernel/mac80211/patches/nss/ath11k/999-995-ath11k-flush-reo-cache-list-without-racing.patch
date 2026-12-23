@@ -1,0 +1,91 @@
+From: IPQ5018 NSS hardening
+Subject: [PATCH] wifi: ath11k: flush the REO cache list without walking it unlocked
+
+ath11k_dp_rx_tid_del_func() adds an entry to dp->reo_cmd_cache_flush_list
+and then walks that same list with list_for_each_entry_safe() while it
+drops reo_cmd_lock in the middle of the iteration to call
+ath11k_dp_reo_cache_flush() and kfree().
+
+list_for_each_entry_safe() only makes the current entry safe against
+removal; the iterator still caches an unlocked read of elem->list.next.
+A concurrent ath11k_dp_reo_cmd_list_cleanup() takes the lock in that
+window, removes and frees the rest of the list, and the resumed iterator
+then dereferences freed memory - a use-after-free (CVE-2026-139739).
+
+Splice the entries that are due onto a local list while the lock is held,
+then flush them after a single unlock.  The local list is private to this
+call, so nothing can free it underneath the second walk.  A failed flush
+puts the element back at the head of the pending list with a refreshed
+timestamp, which keeps the retry behaviour of the original code.  The list
+head is declared with the other locals to keep the kernel style.
+
+Signed-off-by: mix1988 <44569027+mix1988@users.noreply.github.com>
+
+--- a/drivers/net/wireless/ath/ath11k/dp_rx.c
++++ b/drivers/net/wireless/ath/ath11k/dp_rx.c
+@@ -871,6 +871,7 @@
+ 	struct dp_rx_tid *rx_tid = ctx, *update_rx_tid;
+ 	struct dp_reo_cache_flush_elem *elem, *tmp;
+ 	struct dp_reo_update_rx_queue_elem *qelem, *qtmp;
++	LIST_HEAD(flush_list);
+ 
+ 	if (status == HAL_REO_CMD_DRAIN) {
+ 		ab->soc_stats.hal_reo_cmd_drain++;
+@@ -916,30 +917,43 @@
+ 	list_add_tail(&elem->list, &dp->reo_cmd_cache_flush_list);
+ 	dp->reo_cmd_cache_flush_count++;
+ 
+-	/* Flush and invalidate aged REO desc from HW cache */
++	/* Flush and invalidate aged REO desc from HW cache.
++	 *
++	 * The entries that are due are spliced onto flush_list while the lock
++	 * is held and only flushed after a single unlock.  Walking
++	 * reo_cmd_cache_flush_list while dropping the lock inside the iterator
++	 * let a concurrent ath11k_dp_reo_cmd_list_cleanup() free the entry the
++	 * iterator had already cached, which is a use-after-free
++	 * (CVE-2026-139739).
++	 */
+ 	list_for_each_entry_safe(elem, tmp, &dp->reo_cmd_cache_flush_list,
+ 				 list) {
+ 		if (dp->reo_cmd_cache_flush_count > DP_REO_DESC_FREE_THRESHOLD ||
+ 		    time_after(jiffies, elem->ts +
+ 			       msecs_to_jiffies(DP_REO_DESC_FREE_TIMEOUT_MS))) {
+-			spin_unlock_bh(&dp->reo_cmd_lock);
+-			if (ath11k_dp_reo_cache_flush(ab, &elem->data)) {
+-				ab->soc_stats.reo_cmd_cache_error++;
+-				/* In failure case, just update the timestamp
+-				 * for flush cache elem and continue
+-				 */
+-				spin_lock_bh(&dp->reo_cmd_lock);
+-				elem->ts = jiffies;
+-				break;
+-			}
+-			spin_lock_bh(&dp->reo_cmd_lock);
+-			list_del(&elem->list);
++			list_move_tail(&elem->list, &flush_list);
+ 			dp->reo_cmd_cache_flush_count--;
+-			kfree(elem);
+ 		}
+ 	}
+ 	spin_unlock_bh(&dp->reo_cmd_lock);
+ 
++	list_for_each_entry_safe(elem, tmp, &flush_list, list) {
++		list_del(&elem->list);
++		if (ath11k_dp_reo_cache_flush(ab, &elem->data)) {
++			ab->soc_stats.reo_cmd_cache_error++;
++			/* Keep the element pending and refresh its timestamp so a
++			 * later call retries it, as the original code did.
++			 */
++			spin_lock_bh(&dp->reo_cmd_lock);
++			elem->ts = jiffies;
++			list_add(&elem->list, &dp->reo_cmd_cache_flush_list);
++			dp->reo_cmd_cache_flush_count++;
++			spin_unlock_bh(&dp->reo_cmd_lock);
++			break;
++		}
++		kfree(elem);
++	}
++
+ 	return;
+ free_desc:
+ 	dma_free_noncoherent(ab->dev, rx_tid->unaligned_size,

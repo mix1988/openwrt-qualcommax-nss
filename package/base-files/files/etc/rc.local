@@ -1,0 +1,9 @@
+#!/bin/sh
+# Put your custom commands here that should be executed once
+# the system init finished. By default this file does nothing.
+
+# 2.4G 射频参数（CCA/动态带宽/MU/EDCCA）—— 运行时下发，不编译进内核
+# 参数定义见 /usr/sbin/wifi-tune.sh 顶部；要改值只改那个文件
+/usr/sbin/wifi-tune.sh
+
+exit 0

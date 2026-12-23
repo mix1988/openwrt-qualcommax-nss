@@ -1,0 +1,34 @@
+From: OpenWrt qualcommax <dev@openwrt.org>
+Subject: [PATCH] nss_dp_main: fix Linux 6.18 API changes
+
+struct rps_dev_flow_table no longer has a 'mask' member; upstream replaced
+it with 'log' and keeps mask = (1 << log) - 1 implicit, so index the flows
+array with an explicit mask computed from log:
+
+  nss_dp_main.c:529:54: error: 'struct rps_dev_flow_table' has no member
+  named 'mask'
+
+struct platform_driver dropped 'remove_new' again in 6.18; the field is
+back to 'remove', which now carries the void-returning prototype that
+remove_new had.  The existing version check only knew about the 6.1
+rename, so extend it to fall back to .remove from 6.18 on:
+
+  nss_dp_main.c:1097:10: error: 'struct platform_driver' has no member
+  named 'remove_new'; did you mean 'remove'?
+
+Signed-off-by: OpenWrt qualcommax <dev@openwrt.org>
+--- a/nss_dp_main.c
++++ b/nss_dp_main.c
+@@ -526,5 +526,9 @@
+ 	}
+ 
+ 	hash = skb_get_hash(skb);
++#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 18, 0))
++	rxflow = &flow_table->flows[hash & ((1U << flow_table->log) - 1)];
++#else
+ 	rxflow = &flow_table->flows[hash & flow_table->mask];
++#endif
+ 	rxcpu = (uint32_t)rxflow->cpu;
+@@ -1096,1 +1096,1 @@
+-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0))
++#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0) && LINUX_VERSION_CODE < KERNEL_VERSION(6, 18, 0))

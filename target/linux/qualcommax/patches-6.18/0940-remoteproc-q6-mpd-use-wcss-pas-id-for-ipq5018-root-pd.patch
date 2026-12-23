@@ -1,0 +1,39 @@
+From: CR880x coldboot investigation <noreply@localhost>
+Subject: [PATCH] remoteproc: q6-mpd: use WCSS_PAS_ID for the IPQ5018 root PD
+
+Cold boot calibration on IPQ5018 finishes by restarting the firmware, and this
+driver performs that restart with qcom_scm_pas_shutdown() followed by
+qcom_scm_pas_auth_and_reset() on the root PD's PAS id.
+
+With MPD_WCNSS_PAS_ID (0xD) the reset returns success but the Q6 never
+publishes its ready bit again: qcom_q6v5_wait_for_start() times out after
+5.03 s and every user PD then fails to power up with -110, leaving the board
+with no phy at all.  Measured on this board:
+
+  remoteproc0: Booting fw image ath11k/IPQ5018/hw1.0/q6_fw.mdt
+  ath11k c000000.wifi: failed to boot the remote processor Q6
+  ath11k b00a040.wifi: failed to power up :-110
+
+WCSS_PAS_ID (0x6) brings up both the Q6 and the WCSS subsystem, while
+MPD_WCNSS_PAS_ID only brings up the Q6; on multipd the WCSS subsystem belongs
+to UserPD1 and is powered separately through a TZ call during its start
+sequence, so a reset through 0xD leaves it in a state the Q6 cannot resume
+from.  hzyitc's ipq50xx-coldboot branch selects the equivalent wcss_data entry
+(.pasid = WCSS_PAS_ID) for the same reason.
+
+Only the IPQ5018 entry is changed; the IPQ5332 entry keeps 0xD, and RPD_SWID
+is untouched (it is defined but has no other user in this driver).
+
+Signed-off-by: CR880x coldboot investigation <noreply@localhost>
+---
+--- a/drivers/remoteproc/qcom_q6v5_mpd.c
++++ b/drivers/remoteproc/qcom_q6v5_mpd.c
+@@ -1141,7 +1141,7 @@ static void q6_wcss_remove(struct platform_device *pdev)
+ };
+ 
+ static const struct wcss_data q6_ipq5018_res_init = {
+-	.pasid = MPD_WCNSS_PAS_ID,
++	.pasid = WCNSS_PAS_ID,
+ 	.share_upd_info_to_q6 = true,
+ 	.bootargs_version = VERSION1,
+ 	// .mdt_load_sec = qcom_mdt_load_pd_seg,

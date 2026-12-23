@@ -1,0 +1,147 @@
+#!/bin/sh
+# ===================================================================
+# q6dumpd - Q6 崩溃转储守护进程
+#
+# 逻辑（按需求）：
+#   ① 首个 dump 无条件落盘 = BASELINE（后续对比的唯一基准）
+#   ② 后续与「上一个已落盘包」比 hash
+#        一致 → 不落盘，仅日志（SAME）
+#        不同 → 落盘 + 时间戳 + 与上一包的差异统计（DIFF）
+#   ③ 每次落盘同步 dmesg 快照 + 崩溃现场关键行
+#   ④ 上限 MAX_DUMPS，防塞满 flash
+#   ⑤ 状态与数据都在 /overlay（ubifs），重启不丢
+#   ⑥ 落盘后 sync，确保真正写入 flash
+#
+# 安全性：devcoredump 的 read 不销毁设备（只有 write 或 5min 超时才释放）
+#         本脚本只读不写 → 不会意外触发内核恢复
+# ===================================================================
+set -u
+
+D=/overlay/cb
+STATE="$D/state"
+LOG="$D/q6dumpd.log"
+HIST="$STATE/history"
+MAX_DUMPS=1          # 48MB/包，overlay 仅 80MB 可用，先只存基准
+
+mkdir -p "$D" "$STATE" || exit 1
+: >> "$LOG" || exit 1
+: >> "$HIST" || exit 1
+
+log() { echo "$(date '+%F %T') $*" >> "$LOG"; }
+
+find_rproc() {
+    for p in /sys/class/remoteproc/remoteproc*; do
+        [ -e "$p/name" ] || continue
+        n=$(cat "$p/name" 2>/dev/null)
+        case "$n" in pd-*) continue ;; esac
+        echo "$p"; return 0
+    done
+    return 1
+}
+
+saved_count() { ls "$D"/dump-*.bin 2>/dev/null | wc -l | tr -d ' '; }
+last_hash()   { [ -f "$STATE/last-saved-hash" ] && cat "$STATE/last-saved-hash" 2>/dev/null; }
+prev_out()    { tail -1 "$HIST" 2>/dev/null | awk '{print $4}'; }
+
+log "=== q6dumpd started (pid $$) ==="
+RPROC=$(find_rproc) && log "root PD: $RPROC" || log "WARN: root PD 未找到"
+if [ -n "${RPROC:-}" ] && [ -e "$RPROC/coredump" ]; then
+    log "coredump 模式: $(cat "$RPROC/coredump" 2>/dev/null)"
+fi
+if [ -n "$(last_hash)" ]; then
+    log "已有 baseline: $(last_hash)（已落盘 $(saved_count) 个）"
+else
+    log "尚无 baseline，下一个 dump 将无条件落盘"
+fi
+
+while :; do
+    # 崩溃序号（dmesg，零成本），用于识别"新的一次崩溃"
+    CRASHNO=$(dmesg 2>/dev/null | grep -o 'handling crash #[0-9]*' | tail -1 | grep -o '[0-9]*$')
+    [ -z "${CRASHNO:-}" ] && CRASHNO=0
+
+    for cd in /sys/class/devcoredump/devcd*; do
+        [ -e "$cd/data" ] || continue
+        NAME=$(basename "$cd")
+        KEY="${NAME}-c${CRASHNO}"
+        [ -f "$STATE/seen/$KEY" ] && continue
+        mkdir -p "$STATE/seen"
+
+        # 读一次算 hash（不落盘、不写、不销毁）
+        H=$(cat "$cd/data" 2>/dev/null | md5sum 2>/dev/null | cut -d' ' -f1)
+        if [ -z "${H:-}" ]; then
+            log "$NAME  读取失败（hash 空），3 秒后重试"
+            continue
+        fi
+        SZ=$(stat -c%s "$cd/data" 2>/dev/null || echo 0)
+
+        LH=$(last_hash)
+        CNT=$(saved_count)
+        PREV=$(prev_out)
+
+        # ---------- 决策 ----------
+        if [ -z "${LH:-}" ]; then
+            KIND="BASELINE"; DO_SAVE=1; NOTE="首个样本，作为后续对比基准"
+        elif [ "$H" = "$LH" ]; then
+            KIND="SAME";     DO_SAVE=0; NOTE="与上个已落盘包完全一致"
+        else
+            KIND="DIFF";     DO_SAVE=1; NOTE="与上个已落盘包不同"
+        fi
+
+        # 剩余空间不足则放弃落盘（48MB 包，需留 8MB 余量）
+if [ "$DO_SAVE" = "1" ]; then
+    FREE=$(df -k /overlay 2>/dev/null | awk 'NR==2{print $4}')
+    if [ -n "${FREE:-}" ] && [ "$FREE" -lt 57344 ]; then
+        KIND="NOSPACE"; DO_SAVE=0; NOTE="overlay 剩余 ${FREE}KB < 56MB，跳过"
+    fi
+fi
+
+if [ "$DO_SAVE" = "1" ] && [ "$CNT" -ge "$MAX_DUMPS" ]; then
+            KIND="SKIP"; DO_SAVE=0; NOTE="已达上限 $MAX_DUMPS 个"
+        fi
+
+        TS=$(date '+%Y%m%d-%H%M%S')
+        HS=$(echo "$H" | cut -c1-8)
+
+        if [ "$DO_SAVE" = "1" ]; then
+            OUT="$D/dump-${TS}-c${CRASHNO}-${HS}.bin"
+            cat "$cd/data" 2>/dev/null > "$OUT"
+
+            if [ -s "$OUT" ]; then
+                RSZ=$(stat -c%s "$OUT" 2>/dev/null || echo 0)
+                sync
+                log "$NAME  $KIND  hdr=$SZ real=$RSZ  hash=$H"
+                log "         $NOTE -> $(basename "$OUT")"
+
+                # 与上一包做字节级差异统计（快速判断变了哪里）
+                if [ -n "${PREV:-}" ] && [ -f "$PREV" ]; then
+                    DIFFN=$(cmp -l "$PREV" "$OUT" 2>/dev/null | wc -l | tr -d ' ')
+                    OFF=$(cmp -l "$PREV" "$OUT" 2>/dev/null | head -1 | awk '{print $1}')
+                    if [ "${DIFFN:-0}" = "0" ] && [ "$RSZ" = "$(stat -c%s "$PREV" 2>/dev/null || echo -1)" ]; then
+                        log "         与上一包逐字节相同（hash 不同但内容同长? 异常）"
+                    else
+                        log "         与 $(basename "$PREV") 差异字节=$DIFFN 首个差异偏移=${OFF:-无}"
+                    fi
+                fi
+
+                echo "$H" > "$STATE/last-saved-hash"
+                echo "$KEY $H $TS $OUT" >> "$HIST"
+
+                # dmesg 快照 + 现场关键行
+                DS="$D/dmesg-${TS}-c${CRASHNO}.txt"
+                dmesg > "$DS" 2>/dev/null
+                sync
+                grep -aiE 'err_smem|fatal error|PC :|LR :|BADVA|SSR|start timed out|CBDBG|handling crash|q6-mpd' \
+                    "$DS" 2>/dev/null | tail -30 >> "$LOG"
+            else
+                log "$NAME  $KIND  落盘失败（空文件），删除"
+                rm -f "$OUT"
+            fi
+        else
+            log "$NAME  $KIND  hdr=$SZ  hash=$H  $NOTE"
+        fi
+
+        touch "$STATE/seen/$KEY"
+    done
+
+    sleep 3
+done

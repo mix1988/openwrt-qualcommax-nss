@@ -1,0 +1,98 @@
+From: IPQ5018 NSS hardening
+Subject: [PATCH] wifi: ath11k: hint the AHB interrupt affinity away from the NSS CPU
+
+qca-nss-drv.init pins the NSS queues to CPU0, and every ath11k interrupt
+that is left unhinted lands on CPU0 as well.  On the 2-core IPQ5018 the
+copy-engine pipes and the PPDU/REO/rxdma groups therefore share one core
+with the NSS queues while the second core stays out of the host bound
+path: on this board NET_RX reads 11,764,089 on CPU0 against 24,926 on
+CPU1, and TASKLET 3,665,220 against 0.
+
+The 4-core reference layout keeps the radios' copy engines off the NSS CPU
+for the same reason, but ath11k sets no affinity itself and the
+"ce0".."ce5" names are reused by every radio, so a userspace script cannot
+address them reliably.
+
+Rotate the copy-engine pipes and the external interrupt groups over the
+online CPUs with irq_set_affinity_hint():
+
+  2 CPUs:  copy engines -> CPU1, external groups -> CPU1
+  3+ CPUs: copy engines -> CPU1..CPU(N-1) round robin,
+           external groups -> last CPU
+  1 CPU :  untouched
+
+The hint is advisory only, so an explicit smp_affinity written from
+userspace keeps precedence and the stock qca-nss-drv.init layout is
+preserved.  A failure is only logged.
+
+Signed-off-by: mix1988 <44569027+mix1988@users.noreply.github.com>
+
+--- a/drivers/net/wireless/ath/ath11k/ahb.c
++++ b/drivers/net/wireless/ath/ath11k/ahb.c
+@@ -12,6 +12,8 @@
+ #include <linux/of_reserved_mem.h>
+ #include <linux/dma-mapping.h>
+ #include <linux/iommu.h>
++#include <linux/cpumask.h>
++#include <linux/interrupt.h>
+ #include "ahb.h"
+ #include "debug.h"
+ #include "hif.h"
+@@ -45,6 +47,39 @@
+ 
+ MODULE_DEVICE_TABLE(of, ath11k_ahb_of_match);
+ 
++/*
++ * Split the host side ath11k interrupts so they do not all land on the CPU
++ * that qca-nss-drv.init pins the NSS queues to.  On the 2-core IPQ5018 that
++ * is CPU0, and the copy engines plus the PPDU/REO/rxdma groups otherwise end
++ * up there too, which leaves the second core out of the host bound path.
++ *
++ * Only a hint is set: an explicit smp_affinity written from userspace keeps
++ * precedence, so the stock layout of qca-nss-drv.init is preserved.
++ */
++static void ath11k_ahb_irq_affinity_hint(struct ath11k_base *ab, int irq,
++					 bool ext_grp, unsigned int index)
++{
++	unsigned int cpus = num_online_cpus();
++	unsigned int cpu;
++	int ret;
++
++	/* single core: nothing to split */
++	if (cpus < 2)
++		return;
++
++	if (ext_grp)
++		cpu = cpus - 1;		/* external groups -> last CPU */
++	else if (cpus == 2)
++		cpu = 1;		/* every copy engine -> CPU1 */
++	else
++		cpu = 1 + (index % (cpus - 1));	/* spread over CPU1..N-1 */
++
++	ret = irq_set_affinity_hint(irq, cpumask_of(cpu));
++	if (ret)
++		ath11k_dbg(ab, ATH11K_DBG_AHB,
++			   "failed to hint irq %d to cpu %u: %d\n", irq, cpu, ret);
++}
++
+ #define ATH11K_IRQ_CE0_OFFSET 4
+ 
+ static const char *irq_name[ATH11K_IRQ_NUM_MAX] = {
+@@ -621,7 +656,9 @@
+ 			if (ret) {
+ 				ath11k_err(ab, "failed request_irq for %d\n",
+ 					   irq);
++				continue;
+ 			}
++			ath11k_ahb_irq_affinity_hint(ab, irq, true, i);
+ 		}
+ 	}
+ 
+@@ -656,6 +693,7 @@
+ 			return ret;
+ 
+ 		ab->irq_num[irq_idx] = irq;
++		ath11k_ahb_irq_affinity_hint(ab, irq, false, i);
+ 	}
+ 
+ 	/* Configure external interrupts */

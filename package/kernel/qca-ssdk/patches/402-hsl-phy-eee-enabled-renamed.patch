@@ -1,0 +1,33 @@
+From: OpenWrt qualcommax <dev@openwrt.org>
+Subject: [PATCH] hsl/phy: 'eee_enabled' was replaced by 'enable_tx_lpi' in Linux 6.18
+
+Linux 6.18 reworked the EEE state kept in struct phy_device: the single
+bool eee_enabled is gone and replaced by
+
+  bool enable_tx_lpi;   /* user has asked us to send LPI */
+  bool eee_active;      /* EEE has been negotiated with the link partner */
+
+hsl_phydev_eee_update() stores the user-requested advertisement mask, so
+the field it wants is enable_tx_lpi.  Without this the module fails to
+build:
+
+  src/hsl/phy/hsl_phy.c:1883:17: error: 'struct phy_device' has no
+  member named 'eee_enabled'; did you mean 'wol_enabled'?
+
+Signed-off-by: OpenWrt qualcommax <dev@openwrt.org>
+--- a/src/hsl/phy/hsl_phy.c
++++ b/src/hsl/phy/hsl_phy.c
+@@ -1880,7 +1880,12 @@ hsl_phydev_eee_update(a_uint32_t dev_id, a_uint32_t phy_addr, a_uint32_t adv)
+ 	rv = hsl_phy_phydev_get(dev_id, phy_addr, &phydev);
+ 	SW_RTN_ON_ERROR(rv);
+ 
+-	phydev->eee_enabled = (adv == 0 ? A_FALSE : A_TRUE);
++#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6,18,0))
++	/* Linux 6.18 replaced eee_enabled with enable_tx_lpi */
++	phydev->enable_tx_lpi = (adv == 0 ? A_FALSE : A_TRUE);
++#else
++	phydev->eee_enabled = (adv == 0 ? A_FALSE : A_TRUE);
++#endif
+ 
+ 	linkmode_mod_bit(ETHTOOL_LINK_MODE_100baseT_Full_BIT,
+ 		phydev->advertising_eee, adv & FAL_PHY_EEE_100BASE_T);

@@ -1,0 +1,38 @@
+#!/bin/sh
+# 从 bdata 分区的 model= 字段覆盖 /tmp/sysinfo/model
+#
+# 实测：
+#   CR8808（移动定制）  bdata: model=CR8808, wl_pa_type=xpa
+#   红米 AX3000（零售） bdata: model=RA81,   wl_pa_type=xpa
+#
+# 注意：bdata 第一个字段 model= 前面有 4 字节 CRC，
+# 所以不能用 '^model=' 锚定行首，必须用 grep -o 提取。
+
+[ -d /tmp/sysinfo ] || mkdir -p /tmp/sysinfo
+
+BD=""
+while read -r dev size erasesize name; do
+[ "$name" = '"bdata"' ] || continue
+BD="/dev/${dev%:}"
+break
+done < /proc/mtd
+
+[ -z "$BD" ] && return 0
+[ -r "$BD" ] || return 0
+
+MODEL=$(tr '\0' '\n' < "$BD" 2>/dev/null | grep -ao 'model=[A-Za-z0-9_-]*' | head -1 | cut -d= -f2-)
+[ -n "$MODEL" ] || return 0
+
+PA=$(tr '\0' '\n' < "$BD" 2>/dev/null | grep -ao 'wl_pa_type=[a-z0-9]*' | head -1 | cut -d= -f2-)
+
+case "$MODEL" in
+CR8806) FULL="Xiaomi CR8806" ;;
+CR8808) FULL="Xiaomi CR8808" ;;
+CR8809) FULL="Xiaomi CR8809" ;;
+RA81)   FULL="Redmi AX3000" ;;
+*)      FULL="$MODEL" ;;
+esac
+
+[ -n "$PA" ] && FULL="$FULL ($PA)"
+
+echo "$FULL" > /tmp/sysinfo/model

@@ -1,0 +1,63 @@
+#!/bin/sh
+
+. /lib/functions/uci-defaults.sh
+. /lib/functions/system.sh
+
+ipq50xx_setup_interfaces()
+{
+	local board="$1"
+	case $board in
+	elecom,wrc-x3000gs2|\
+	iodata,wn-dax3000gr|\
+	linksys,mr5500|\
+	zyxel,scr50axe)
+		ucidef_set_interfaces_lan_wan "lan1 lan2 lan3 lan4" "wan"
+		;;
+	glinet,gl-b3000)
+		ucidef_set_interfaces_lan_wan "lan1 lan2" "wan"
+		;;
+	cmcc,pz-l8|\
+	linksys,mx2000|\
+	linksys,mx5500|\
+	linksys,spnmx56|\
+	xiaomi,ax6000)
+		ucidef_set_interfaces_lan_wan "lan1 lan2 lan3" "wan"
+		;;
+	linksys,mx6200|\
+	yuncore,ax830|\
+	yuncore,ax850)
+		ucidef_set_interfaces_lan_wan "lan" "wan"
+		;;
+	xiaomi,cr880x|\
+	redmi,ax3000-m79|\
+	redmi,ax3000-m81)
+		# A 版 CR8808(外置 QCA8337)现由 DSA(qca8k + qca-8021q tagger)驱动:
+		#   port5 --MDI--  内置 GE PHY -- GMAC0 -> eth0
+		#   port6 --SGMII-- uniphy      -- GMAC1 -> eth1
+		# 用户口按本板真实标签: port1=lan3 port2=lan2 port3=lan1 port4=wan。
+		# 双通路固化(与 swconfig 等价): LAN 走 eth1, WAN 独占 eth0。
+		# 实测单通路(全在 eth1) P8 只有 ~806 Mbps; 双通路 945 Mbps, 故必须固化,
+		# 否则每次刷机/重启后 wan 都回落到 eth1, 需要手工:
+		#   ip link set dev wan type dsa conduit eth0
+		ucidef_set_interfaces_lan_wan "lan1 lan2 lan3" "wan"
+		ucidef_set_network_device_conduit "lan1" "eth1"
+		ucidef_set_network_device_conduit "lan2" "eth1"
+		ucidef_set_network_device_conduit "lan3" "eth1"
+		ucidef_set_network_device_conduit "wan"  "eth0"
+		;;
+	cmcc,rax3000q|\
+	cmcc,rax3000qy)
+		ucidef_add_switch "switch1" \
+			"5u@eth0" "6u@eth1" \
+			"2:lan:1" "3:lan:2" "4:lan:3" \
+			"1:wan"
+		;;
+	esac
+}
+
+board_config_update
+board=$(board_name)
+ipq50xx_setup_interfaces $board
+board_config_flush
+
+exit 0

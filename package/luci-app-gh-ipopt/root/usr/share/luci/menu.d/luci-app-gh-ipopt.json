@@ -1,0 +1,14 @@
+{
+	"admin/services/gh-ipopt": {
+		"title": "GitHub IP 优选",
+		"order": 62,
+		"action": {
+			"type": "view",
+			"path": "gh-ipopt"
+		},
+		"depends": {
+			"acl": [ "luci-app-gh-ipopt" ],
+			"fs": { "/usr/sbin/gh-ipopt": "executable" }
+		}
+	}
+}

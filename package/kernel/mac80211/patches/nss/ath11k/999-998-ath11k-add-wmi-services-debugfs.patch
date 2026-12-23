@@ -1,0 +1,75 @@
+From: OpenWrt Board Support <bsp@localhost>
+Subject: [PATCH] wifi: ath11k: add a debugfs file listing the firmware WMI services
+
+Whether a feature is available often comes down to a WMI service bit the
+firmware reports at boot, and ath11k only logs the ext services, at debug
+level.  List the number of every set bit of the service map in
+<soc>/wmi_services, so that the capabilities of a given firmware build can
+be read directly.
+
+Useful to decide whether an optional firmware feature is worth enabling:
+for example WMI_TLV_SERVICE_ATF (bit 84) gates firmware airtime fairness.
+
+Based on the upstream patch by Andrei-Alexandru Bleortu.
+
+Signed-off-by: OpenWrt Board Support <bsp@localhost>
+---
+
+--- a/drivers/net/wireless/ath/ath11k/debugfs.c
++++ b/drivers/net/wireless/ath/ath11k/debugfs.c
+@@ -952,6 +952,45 @@
+ 	.write = ath11k_write_stats_disable,
+ };
+ 
++/* 列出固件上报的 WMI service map 中所有置位的能力位号。
++ * 某个特性是否可用，往往就取决于固件启动时上报的某一个 service bit，
++ * 而 ath11k 只在 debug 级别记录 ext service，无法直接读取。
++ * 这里把每个置位 bit 的编号输出成一行，便于直接判断固件能力。
++ */
++static ssize_t ath11k_debugfs_wmi_services_read(struct file *file,
++						char __user *user_buf,
++						size_t count, loff_t *ppos)
++{
++	struct ath11k_base *ab = file->private_data;
++	struct ath11k_wmi_base *wmi_ab = &ab->wmi_ab;
++	int len = 0, i, ret;
++	size_t buf_len = 8 * 1024;
++	char *buf;
++
++	buf = kzalloc(buf_len, GFP_KERNEL);
++	if (!buf)
++		return -ENOMEM;
++
++	for (i = 0; i < WMI_MAX_EXT2_SERVICE; i++) {
++		if (!test_bit(i, wmi_ab->svc_map))
++			continue;
++		len += scnprintf(buf + len, buf_len - len, "%d\n", i);
++		if (len >= buf_len - 8)
++			break;
++	}
++
++	ret = simple_read_from_buffer(user_buf, count, ppos, buf, len);
++	kfree(buf);
++
++	return ret;
++}
++
++static const struct file_operations fops_wmi_services = {
++	.open = simple_open,
++	.read = ath11k_debugfs_wmi_services_read,
++	.llseek = default_llseek,
++};
++
+ int ath11k_debugfs_pdev_create(struct ath11k_base *ab)
+ {
+ 	if (test_bit(ATH11K_FLAG_REGISTERED, &ab->dev_flags))
+@@ -1004,6 +1043,9 @@
+ 	debugfs_create_file("stats_disable", 0600, ab->debugfs_soc, ab,
+ 				    &fops_soc_stats_disable);
+ 
++	debugfs_create_file("wmi_services", 0400, ab->debugfs_soc, ab,
++			    &fops_wmi_services);
++
+ 	ret = 0;
+ 
+ out:

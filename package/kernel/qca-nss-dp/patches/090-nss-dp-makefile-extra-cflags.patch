@@ -1,0 +1,18 @@
+From: OpenWrt qualcommax <dev@openwrt.org>
+Subject: [PATCH] build: append EXTRA_CFLAGS to ccflags-y
+
+The kernel-style Makefile never appended EXTRA_CFLAGS to ccflags-y, so
+the -I$(STAGING_DIR)/usr/include/qca-ssdk that the OpenWrt package passes
+in was dropped and the FAL headers were not found:
+
+  hal/gmac_ops/syn/gmac/syn_if.c:19:10: fatal error:
+  fal_mib.h: No such file or directory
+
+Signed-off-by: OpenWrt qualcommax <dev@openwrt.org>
+--- a/Makefile
++++ b/Makefile
+@@ -121,3 +121,4 @@
+ ccflags-y += $(NSS_DP_INCLUDE)
++ccflags-y += $(EXTRA_CFLAGS)
+ ccflags-y += -Wall -Werror
+ ccflags-y += -DEDMA_DEBUG_LEVEL=2

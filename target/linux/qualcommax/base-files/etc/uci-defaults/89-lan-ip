@@ -1,0 +1,11 @@
+#!/bin/sh
+# LAN 网段与 DHCP 池（出厂默认）
+# 2026-11-27：20.0.0.1/24 → 192.168.240.1/24
+#   原因：有用户反馈 20.0.0.0/24 与其代理软件使用的网段冲突。
+uci -q set network.lan.ipaddr='192.168.240.1'
+uci -q set network.lan.netmask='255.255.255.0'
+uci -q set dhcp.lan.start='2'
+uci -q set dhcp.lan.limit='253'
+uci -q commit network
+uci -q commit dhcp
+exit 0

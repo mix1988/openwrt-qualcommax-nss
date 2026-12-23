@@ -1,0 +1,138 @@
+From: OpenWrt qualcommax <dev@openwrt.org>
+Subject: [PATCH] net: dsa: qca8k: follow the vendor switch configuration
+
+A board moved from swconfig to DSA keeps its device tree but changes
+behaviour, because the vendor driver for this switch family (swconfig
+through SSDK, and ar8327.c) programs three things qca8k does not.
+
+MAX_FRAME_SIZE.  qca8k sets it to mtu + ETH_HLEN + ETH_FCS_LEN, which leaves
+no room for the overhead a DSA tagger adds on top of a user port's MTU: under
+tag_8021q a full 1500-byte frame is 14 + 4 + 1500 + 4 = 1522 bytes on the CPU
+link while the limit sits at 1518, so the frames that carry the tag are the
+ones that do not fit.  swconfig never met this, forwarding untagged with a
+9216-byte limit.  Let a board pin the limit with qca,max-frame-size.
+
+Board initvals.  The qca,ar8327-initvals table holds board tuning only the
+vendor driver writes: PORT5_PAD_CTRL carries the RX delay every QCA8337 port
+needs, and the table also sets SGMII and MAC power bits qca8k never computes.
+Apply it before the driver's own writes so the deliberate ones still win.
+
+EEE.  The vendor driver leaves EEE off where this board carries traffic,
+while qca8k keeps the reset LPI enables.  Clear them at setup; userspace
+keeps the MAC EEE callbacks and can turn EEE back on per port.
+
+Everything is device tree driven, so a board without the initvals property,
+or that turns EEE back on, behaves exactly as before.
+
+--- a/drivers/net/dsa/qca/qca8k.h
++++ b/drivers/net/dsa/qca/qca8k.h
+@@ -574,6 +574,12 @@
+ 	 */
+ 	unsigned long bridge_vlans[QCA8K_NUM_PORTS][BITS_TO_LONGS(VLAN_N_VID)];
+ 	unsigned long upper_vlans[QCA8K_NUM_PORTS][BITS_TO_LONGS(VLAN_N_VID)];
++	/* Board override for the switch's frame size limit. The hardware drops
++	 * frames longer than this and a DSA tagger adds its overhead on top of a
++	 * user port's MTU, so a board that needs the room the vendor driver gave
++	 * it can say so in the device tree.
++	 */
++	u32 max_frame_size;
+ 	struct qca8k_mib_stats mib_stats;
+ };
+ 
+
+--- a/drivers/net/dsa/qca/qca8k-8xxx.c
++++ b/drivers/net/dsa/qca/qca8k-8xxx.c
+@@ -2348,6 +2348,39 @@
+ 	cancel_delayed_work_sync(&priv->mib_stats.work);
+ }
+ 
++/* The vendor driver for this switch family (swconfig through SSDK, and
++ * ar8327.c) writes the board's qca,ar8327-initvals table into the switch at
++ * probe.  Those values are board tuning that qca8k otherwise never programs:
++ * PORT5_PAD_CTRL carries the RX delay every QCA8337 port needs (qca8k only
++ * writes it from the RGMII path, which a GMII or SGMII CPU port never takes),
++ * and the table also holds SGMII and MAC power bits the driver does not
++ * compute.  Apply it before the driver's own writes, so the ones it makes on
++ * purpose (PWS SerDes auto-negotiation, MAC_PWR_SEL, the CPU port PAD
++ * controls) still win.
++ */
++static void qca8k_apply_initvals(struct qca8k_priv *priv)
++{
++	struct device_node *np = priv->dev->of_node;
++	int i, n;
++
++	n = of_property_count_elems_of_size(np, "qca,ar8327-initvals",
++					    sizeof(u32));
++	if (n <= 0 || n % 2)
++		return;
++
++	for (i = 0; i + 1 < n; i += 2) {
++		u32 reg, val;
++
++		if (of_property_read_u32_index(np, "qca,ar8327-initvals", i,
++					       &reg) ||
++		    of_property_read_u32_index(np, "qca,ar8327-initvals", i + 1,
++					       &val))
++			return;
++
++		qca8k_write(priv, reg, val);
++	}
++}
++
+ static int
+ qca8k_setup(struct dsa_switch *ds)
+ {
+@@ -2365,6 +2398,8 @@
+ 	if (ret)
+ 		return ret;
+ 
++	qca8k_apply_initvals(priv);
++
+ 	ret = qca8k_setup_of_pws_reg(priv);
+ 	if (ret)
+ 		return ret;
+@@ -2495,8 +2530,24 @@
+ 			  mask);
+ 	}
+ 
++	/* The vendor driver leaves EEE off on every port - swconfig reports
++	 * enable_eee 0 where this board carries traffic - while qca8k keeps
++	 * whatever LPI enables the reset value has.  Clear them; userspace keeps
++	 * the MAC EEE callbacks and can turn EEE back on per port.
++	 */
++	qca8k_write(priv, QCA8K_REG_EEE_CTRL, 0);
++
++	/* Optional board override for the switch's frame size limit. A DSA tagger
++	 * adds its overhead on top of a user port's MTU, so a board that needs
++	 * the room the vendor driver gave it can set qca,max-frame-size.
++	 */
++	of_property_read_u32(priv->dev->of_node, "qca,max-frame-size",
++			     &priv->max_frame_size);
++
+ 	/* Setup our port MTUs to match power on defaults */
+-	ret = qca8k_write(priv, QCA8K_MAX_FRAME_SIZE, ETH_FRAME_LEN + ETH_FCS_LEN);
++	ret = qca8k_write(priv, QCA8K_MAX_FRAME_SIZE,
++			  priv->max_frame_size ? priv->max_frame_size :
++			  ETH_FRAME_LEN + ETH_FCS_LEN);
+ 	if (ret)
+ 		dev_warn(priv->dev, "failed setting MTU settings");
+ 
+
+--- a/drivers/net/dsa/qca/qca8k-common.c
++++ b/drivers/net/dsa/qca/qca8k-common.c
+@@ -940,9 +940,12 @@
+ 	if (priv->port_enabled_map & BIT(6))
+ 		qca8k_port_set_status(priv, 6, 0);
+ 
+-	/* Include L2 header / FCS length */
+-	ret = qca8k_write(priv, QCA8K_MAX_FRAME_SIZE, new_mtu +
+-			  ETH_HLEN + ETH_FCS_LEN);
++	/* Include L2 header / FCS length. A board may pin the limit instead,
++	 * which also covers the tag a DSA tagger adds on the CPU link.
++	 */
++	ret = qca8k_write(priv, QCA8K_MAX_FRAME_SIZE,
++			  priv->max_frame_size ? priv->max_frame_size :
++			  new_mtu + ETH_HLEN + ETH_FCS_LEN);
+ 
+ 	if (priv->port_enabled_map & BIT(0))
+ 		qca8k_port_set_status(priv, 0, 1);

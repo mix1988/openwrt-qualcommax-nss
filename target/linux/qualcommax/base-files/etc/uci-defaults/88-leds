@@ -1,0 +1,18 @@
+#!/bin/sh
+# blue:system   -> 常亮，代表系统已启动
+# blue:internet -> 只跟 WAN 的 tx/rx，不跟 link ⇒ 空闲灭、有流量才闪
+WAND=$(uci -q get network.wan.device); [ -n "$WAND" ] || WAND=$(uci -q get network.wan.ifname)
+[ -n "$WAND" ] || exit 0
+while uci -q delete system.@led[0]; do :; done
+uci -q add system led >/dev/null
+uci -q set system.@led[-1].name='system'
+uci -q set system.@led[-1].sysfs='blue:system'
+uci -q set system.@led[-1].trigger='default-on'
+uci -q add system led >/dev/null
+uci -q set system.@led[-1].name='internet'
+uci -q set system.@led[-1].sysfs='blue:internet'
+uci -q set system.@led[-1].trigger='netdev'
+uci -q set system.@led[-1].dev="$WAND"
+uci -q set system.@led[-1].mode='tx rx'
+uci -q commit system
+exit 0

@@ -1,0 +1,9 @@
+#!/bin/sh
+# 出厂默认开启全锥形 NAT（A 方案 sonic-fullcone）；只对 UDP 生效
+WAN=$(for z in $(uci show firewall | sed -n "s/^firewall\.\(@zone\[[0-9]*\]\)\.name=.wan.$/\1/p"); do echo $z; done | head -1)
+[ -n "$WAN" ] || exit 0
+uci -q set firewall.@defaults[0].fullcone='1'
+uci -q set "firewall.$WAN.fullcone=1"
+uci -q set "firewall.$WAN.fullcone_proto=udp"
+uci -q commit firewall
+exit 0

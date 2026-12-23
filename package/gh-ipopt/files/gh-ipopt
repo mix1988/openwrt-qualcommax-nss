@@ -1,0 +1,485 @@
+#!/bin/sh
+# /usr/sbin/gh-ipopt — GitHub 前端 IP 优选
+#
+# 候选 IP 来源（三路合并，保证上游换 IP 后仍能自适应）：
+#   ① 内置候选池（本脚本内，经验值）
+#   ② DoH 动态发现（doh.pub / 1.12.12.12 查最新 A 记录）★ 上游换 IP 也能发现
+#   ③ 用户自定义（uci: extra_ips）★ 手工补充
+# 用户还可用 uci: custom_pin 直接指定某域名的 IP（跳过探测）
+#
+# 用法：
+#   gh-ipopt probe     探测（只显示）
+#   gh-ipopt apply     探测并写入 dnsmasq
+#   gh-ipopt revert    移除我们的条目
+#   gh-ipopt status    状态
+#   gh-ipopt cron-tick 定时入口
+#   gh-ipopt pool      显示当前实际使用的候选池（含动态发现与自定义）
+set -u
+
+CFG=gh-ipopt.main
+TAG="gh-ipopt"
+STAMP=/tmp/gh-ipopt.last
+
+cfg() {
+	v=$(uci -q get "$CFG.$1" 2>/dev/null)
+	[ -n "$v" ] && echo "$v" || echo "$2"
+}
+
+# 读 uci list
+cfg_list() {
+	uci -q get "$CFG.$1" 2>/dev/null | tr ' ' '\n' | grep -v '^$'
+}
+
+log() { logger -t "$TAG" "$*" 2>/dev/null; }
+
+# ---------- ① 内置候选池 ----------
+# ★ 2026-12-17 实测（办公室纯 IPv4）后整理，并剔除已确认封锁的 IP
+#   判定方法：curl --resolve <host>:443:<ip> + 8s 超时
+#   RST / timeout 视为不可用；2xx/3xx/4xx 视为可用（4xx 只代表路径无内容，TLS 是通的）
+#
+# github.com（13 个候选，实测 9 通 4 封）：
+#   ✅ 20.205.243.166  200 tls=0.26s   （最快）
+#   ✅ 20.247.166.64   200 tls=0.25s   （次快）
+#   ✅ 20.27.177.113   200 tls=0.30s
+#   ✅ 20.200.245.247  200 tls=0.32s
+#   ✅ 20.26.156.215   200 tls=0.71s
+#   ✅ 140.82.114.4    200 tls=0.78s
+#   ✅ 140.82.113.4    200 tls=0.80s
+#   ✅ 140.82.121.4    200 tls=0.79s
+#   ✅ 140.82.121.3    200 tls=0.85s
+#   ❌ 140.82.112.3    RST        ← 已剔除（IP 级封锁）
+#   ❌ 140.82.113.3    RST        ← 已剔除
+#   ❌ 140.82.114.3    RST        ← 已剔除
+#   ❌ 20.201.28.151   timeout    ← 已剔除
+# ★ 2026-12-20 实测重排：原池 9 个里 7 个已 TCP/TLS 不通。
+#   可用（TLS 200）：57.155.223.240(0.69s) > 140.82.114.4(2.4s) > 140.82.113.4(2.5s) > 20.247.166.64(8s)
+#   已知死：140.82.121.3 / 140.82.121.4 / 20.205.243.166 / 20.27.177.113 / 20.200.245.247（HTTP 通但 TLS RST）
+#   死 IP 保留在尾部，靠 DoH 与重试兜底，不再优先。
+POOL_GH="57.155.223.240 140.82.114.4 140.82.113.4 20.247.166.64 140.82.121.4 140.82.121.3 20.205.243.166 20.27.177.113 20.200.245.247 20.26.156.215"
+
+# api.github.com（5 个候选，实测全通）
+POOL_API="20.205.243.168 20.27.177.116 140.82.112.6 140.82.113.6 140.82.114.6"
+
+# codeload.github.com（3 个候选，实测全通）
+POOL_CDL="20.205.243.165 140.82.112.9 140.82.113.9"
+
+# objects.githubusercontent.com（4 个候选，实测 3 通 1 timeout）
+#   ❌ 185.199.110.133  timeout  ← 已剔除
+POOL_OBJ="185.199.108.133 185.199.109.133 185.199.111.133"
+
+# gist.github.com（★ 实测本网络 DNS 被污染成 159.106.121.75）
+#   真实 A 记录（DoH 三源一致）：20.247.166.64
+#   ⚠️ 但实测：即使固定真实 IP，gist.github.com 仍然 RST
+#   ⇒ 与 raw 同样属【SNI 封锁】，固定 IPv4 无效
+#   ⇒ 因此这里不给默认池，仅在注释中记录事实，避免误导
+# POOL_GIST=""   # SNI 封锁，IPv4 固定无效
+
+# ---------- ② DoH 动态发现 ----------
+# 输出：一行一个 IP
+doh_lookup() {
+	local host="$1" ip
+	[ "$(cfg use_doh 1)" = "1" ] || return 0
+	for s in doh.pub 1.12.12.12 120.53.53.53; do
+		ip=$(curl -sS --max-time 6 -H 'accept: application/dns-json' \
+		     "https://$s/dns-query?name=$host&type=A" 2>/dev/null \
+		     | grep -oE '"data":"[0-9]{1,3}(\.[0-9]{1,3}){3}"' \
+		     | cut -d'"' -f4 | sort -u)
+		if [ -n "$ip" ]; then echo "$ip"; return 0; fi
+	done
+	return 1
+}
+
+# ---------- ③ 用户自定义 ----------
+# extra_ips 格式：domain=ip  或  domain=ip1,ip2,ip3（逗号分隔多个）
+extra_for() {
+	local host="$1"
+	cfg_list extra_ips | awk -F= -v h="$host" '$1==h && $2!="" {print $2}' | tr ',' '\n' | tr -d ' '
+}
+
+# custom_pin 格式：domain=ip（可写多个，取第一个用）
+pin_for() {
+	local host="$1"
+	cfg_list custom_pin | awk -F= -v h="$host" '$1==h && $2!="" {print $2}' | tr ',' '\n' | tr -d ' ' | head -1
+}
+
+# ---------- IPv6（raw 与 assets 有 AAAA，正是不通的那两个域名）----------
+# 实测（doh.pub 与 1.12.12.12 双源一致）：
+#   raw.githubusercontent.com    2606:50c0:8000~8003::154
+#   github.githubassets.com      2606:50c0:8000~8003::215
+# 其他域名无 AAAA（objects / codeload / api / gist / github.com）
+#
+# 为什么这条重要：GFW 对 raw 的封锁是针对 IPv4 的；
+# 浏览器实现 Happy Eyeballs（RFC 8305），只要 DNS 给出 AAAA 且 IPv6 可用，
+# 就会【自动优先走 IPv6】⇒ 点 Raw 直接能看/下载，无需任何客户端安装。
+POOL_V6_RAW="2606:50c0:8000::154 2606:50c0:8001::154 2606:50c0:8002::154 2606:50c0:8003::154"
+
+# 本机有没有【全局】IPv6 地址（只判地址，不判连通）
+have_v6_addr() {
+	ip -6 addr show scope global 2>/dev/null | grep -q 'inet6'
+}
+
+# ★ 严格判定：必须能经 IPv6 真正取到 raw 的一个真实文件（200）
+#   为什么不复用 fastly.jsdelivr.net 测：
+#     · 该域在国内常被干扰，会把"有 IPv6 且可用"误判成"无 IPv6"
+#     · 而且它只证明"能出站"，不证明"raw 能过" —— 后者才是我们关心的
+#   为什么用 200 而不是 2xx/3xx/4xx：
+#     · raw 的这个文件固定存在，拿不到 200 就说明 IPv6 这条路不通
+have_ipv6() {
+	have_v6_addr || return 1
+	local code
+	code=$(curl -6 -sS -o /dev/null -w '%{http_code}' \
+	       --max-time "$(cfg timeout 6)" -H 'User-Agent: Mozilla/5.0' \
+	       "https://raw.githubusercontent.com/openwrt/firmware_qca-wireless/main/board-redmi_ax6.ipq8074" 2>/dev/null)
+	[ "$code" = "200" ]
+}
+
+# 探测 IPv6 通不通；通了就 echo 一个【最快】的可用 IPv6（空 = 不可用）
+# ★ 改动要点：
+#   · 原实现只测一次连通就硬编码返回 8000::154
+#   · 现在对 8000/8001/8002/8003 四段各测一次，取延迟最低的
+#   · 只有拿到 200 才算该段可用
+probe_ipv6() {
+	[ "$(cfg use_ipv6 1)" = "1" ] || return 0
+	printf '  --- IPv6 (raw.githubusercontent.com) ---\n' >&2
+
+	if ! have_v6_addr; then
+		printf '    无全局 IPv6 地址 ⇒ 跳过（第 3 层：V4 主力照常工作）\n' >&2
+		printf '    提示：需固件启用 wan6(dhcpv6) + odhcpd 向 LAN 下发 RA\n' >&2
+		return 0
+	fi
+
+	local best="" best_ms=999999 ip r code ms
+	for ip in $POOL_V6_RAW; do
+		r=$(curl -6 -sS -o /dev/null -w '%{http_code} %{time_connect}' \
+		    --max-time "$(cfg timeout 6)" -H 'User-Agent: Mozilla/5.0' \
+		    --resolve "raw.githubusercontent.com:443:[$ip]" \
+		    "https://raw.githubusercontent.com/openwrt/firmware_qca-wireless/main/board-redmi_ax6.ipq8074" 2>/dev/null)
+		code=$(echo "$r" | awk '{print $1}'); code=${code:-000}
+		ms=$(echo "$r" | awk -v t="$(echo "$r" | awk '{print $2}')" 'BEGIN{printf "%d", t*1000}')
+		if [ "$code" = "200" ]; then
+			printf '    %-26s 200 %6s ms  ✅\n' "$ip" "$ms" >&2
+			[ "$ms" -gt 0 ] && [ "$ms" -lt "$best_ms" ] && { best_ms=$ms; best=$ip; }
+		else
+			printf '    %-26s %-5s %6s ms  ❌\n' "$ip" "$code" "$ms" >&2
+		fi
+	done
+
+	if [ -n "$best" ]; then
+		printf '    ⇒ 最优 IPv6: %s (%s ms)\n' "$best" "$best_ms" >&2
+		printf '    ⇒ 浏览器会自动优先 IPv6，无需任何客户端设置\n' >&2
+		echo "$best"
+	else
+		printf '    ⇒ 有 IPv6 地址但 raw 经 IPv6 也不通\n' >&2
+		printf '    ⇒ 第 3 层生效：V4 主力照常，raw 需走网关\n' >&2
+	fi
+}
+
+# 合并出某域名的最终候选池（去重）
+# 三路【平行】：默认池 + 自定义 IP + DoH 发现，谁快用谁
+build_pool() {
+	local host="$1" base="$2"
+	{
+		doh_lookup "$host"              # ③ DoH 发现 —— 前置：它是权威的当前记录
+		echo "$base" | tr ' ' '\n'      # ① 默认池
+		extra_for "$host"               # ② 自定义 IP
+	} | grep -E '^[0-9]{1,3}(\.[0-9]{1,3}){3}$' | awk '!seen[$0]++'
+}
+
+# ---------- 探测 ----------
+probe_one() {
+	local host="$1" ip="$2" url="$3"
+	local out code tc
+	out=$(curl -sS -o /dev/null -w '%{http_code} %{time_connect}' \
+	      --max-time "$(cfg timeout 6)" \
+	      --resolve "$host:443:$ip" \
+	      -H 'User-Agent: Mozilla/5.0' "$url" 2>/dev/null)
+	code=$(echo "$out" | awk '{print $1}'); code=${code:-000}
+	tc=$(echo "$out" | awk '{print $2}'); tc=${tc:-0}
+	printf '%s %s' "$code" "$(awk -v t="$tc" 'BEGIN{printf "%d", t*1000}')"
+}
+
+# stdout: best_ip   stderr: 明细
+probe_domain() {
+	local host="$1" pool="$2" url="$3" label="$4"
+	local best_ip="" best_ms=999999
+	local cand=""          # "延迟 IP" 逐行累积，最后取最快的 N 个
+
+	# 用户强制指定则直接返回
+	local forced
+	forced=$(pin_for "$host")
+	if [ -n "$forced" ]; then
+		printf '  --- %s (%s)  [用户强制指定] ---\n' "$label" "$host" >&2
+		printf '    %-18s 强制使用\n' "$forced" >&2
+		echo "$forced"
+		return
+	fi
+
+	printf '  --- %s (%s) ---\n' "$label" "$host" >&2
+	for ip in $(build_pool "$host" "$pool"); do
+		# 重试：单次失败不再直接淘汰（GFW 抖动很常见，原逻辑一次失败就丢）
+		try=1; ok1=0
+		while [ "$try" -le 3 ]; do
+			r1=$(probe_one "$host" "$ip" "$url")
+			c1=${r1%% *}; m1=${r1##* }
+			case "$c1" in
+				200|301|302|403|404) ok1=1; break ;;
+			esac
+			[ "$try" -lt 3 ] && sleep 1
+			try=$((try + 1))
+		done
+		if [ "$ok1" = "1" ]; then
+			# 稳定性只用来「加分」，不再作为淘汰条件
+			r2=$(probe_one "$host" "$ip" "$url")
+			c2=${r2%% *}
+			if [ "$c2" = "$c1" ]; then
+				printf '    %-18s %-5s %6s ms  ✅ 稳定(第%d次)\n' "$ip" "$c1" "$m1" "$try" >&2
+			else
+				printf '    %-18s %-5s %6s ms  ⚠️ 抖动(%s)，仍纳入候选\n' "$ip" "$c1" "$m1" "$c2" >&2
+				m1=$((m1 + 500))   # 抖动罚分，排在稳定 IP 之后
+			fi
+			[ "$m1" -gt 0 ] && { cand="${cand}${m1} ${ip}
+"; }
+		else
+			printf '    %-18s %-5s %6s ms  ❌（重试%d次）\n' "$ip" "$c1" "$m1" "$try" >&2
+		fi
+	done
+	# 取最快的 N 个（默认 3）：单 IP 被墙时客户端能自动回退
+	local keep="${PIN_KEEP:-3}"
+	best_ip=$(printf '%s' "$cand" | sort -n | awk '{print $2}' | head -n "$keep" | tr '\n' ' ' | sed 's/ $//')
+	if [ -n "$best_ip" ]; then
+		printf '    ⇒ 选用 %s 个（最快优先）: %s\n' "$(echo $best_ip | wc -w)" "$best_ip" >&2
+	else
+		printf '    ⇒ 无可用 IP\n' >&2
+	fi
+	echo "$best_ip"
+}
+
+cmd_probe() {
+	echo "===== GitHub IP 优选探测  $(date '+%F %T') ====="
+	echo "  候选来源：默认池 + 自定义($(cfg_list extra_ips | wc -l) 条) + DoH($(cfg use_doh 1))  —— 平行参与，延迟最低者胜出"
+	echo "  强制指定：$(cfg_list custom_pin | tr '\n' ' ')"
+	echo
+	gh=$(probe_domain  "github.com"                    "$POOL_GH"  "https://github.com/"                     "主站")
+	api=$(probe_domain "api.github.com"                "$POOL_API" "https://api.github.com/"                 "API")
+	cdl=$(probe_domain "codeload.github.com"           "$POOL_CDL" "https://codeload.github.com/"            "源码包")
+	obj=$(probe_domain "objects.githubusercontent.com" "$POOL_OBJ" "https://objects.githubusercontent.com/"  "Release 存储")
+	v6=$(probe_ipv6)
+
+	echo
+	echo "===== 汇总（将被写入 dnsmasq 的值）====="
+	printf '  %-34s %s\n' "github.com"                    "${gh:-（无）}"
+	printf '  %-34s %s\n' "api.github.com"                "${api:-（无）}"
+	printf '  %-34s %s\n' "codeload.github.com"           "${cdl:-（无）}"
+	printf '  %-34s %s\n' "objects.githubusercontent.com" "${obj:-（无）}"
+	printf '  %-34s %s\n' "raw (IPv6)"                    "${v6:-（IPv6 不可用，raw 需网关）}"
+}
+
+cmd_pool() {
+	echo "===== 实际使用的候选池 ====="
+	echo "  三路平行：默认池 + 自定义 IP + DoH 发现 —— 一起测速，延迟最低者胜出"
+	echo "  DoH   : $(cfg use_doh 1)"
+	echo
+	for pair in "github.com:$POOL_GH" "api.github.com:$POOL_API" \
+	            "codeload.github.com:$POOL_CDL" "objects.githubusercontent.com:$POOL_OBJ"; do
+		h="${pair%%:*}"
+		base="${pair#*:}"
+		echo "  --- $h ---"
+		n_base=$(echo "$base" | wc -w)
+		# 注意：grep -c 无匹配时会打印 0 且退出码为 1，
+		# 不能写 `|| echo 0`，否则会变成 "0\n0" 导致 [: Illegal number
+		d=$(doh_lookup "$h")
+		n_doh=$(printf '%s' "$d" | grep -cE '^[0-9]{1,3}(\.[0-9]{1,3}){3}$')
+		e=$(extra_for "$h")
+		n_extra=$(printf '%s' "$e" | grep -cE '^[0-9]{1,3}(\.[0-9]{1,3}){3}$')
+		p=$(pin_for "$h")
+
+		echo "    ① 默认池 : $n_base 个"
+		echo "    ② 自定义 : $n_extra 个$( [ "$n_extra" -gt 0 ] && echo " → $(echo $e | tr '\n' ' ')")"
+		echo "    ③ DoH    : $n_doh 个$( [ "$n_doh" -gt 0 ] && echo " → $(echo $d | tr '\n' ' ')")"
+		[ -n "$p" ] && echo "    强制指定 : $p（跳过择优）"
+
+		total=$(
+			{
+				echo "$base" | tr ' ' '\n'
+				printf '%s\n' "$d"
+				printf '%s\n' "$e"
+			} | grep -E '^[0-9]{1,3}(\.[0-9]{1,3}){3}$' | sort -u | wc -l
+		)
+		echo "    ⇒ 去重后合计 $total 个候选（平行参与，延迟最低者胜出）"
+	done
+}
+
+# ---------- dnsmasq ----------
+remove_ours() {
+	local old item
+	old=$(uci -q get "$CFG.pinned" 2>/dev/null)
+	[ -z "$old" ] && return 0
+	for item in $old; do
+		uci -q del_list "dhcp.@dnsmasq[0].address=$item" 2>/dev/null
+	done
+	uci -q delete "$CFG.pinned" 2>/dev/null
+	uci -q commit dhcp 2>/dev/null
+}
+
+cmd_revert() {
+	echo "移除 gh-ipopt 的 DNS 固定…"
+	remove_ours
+	uci -q set "$CFG.enabled=0"
+	uci -q commit gh-ipopt 2>/dev/null
+	/etc/init.d/dnsmasq reload 2>/dev/null
+	log "revert 完成"
+	echo "  ✅ 已恢复为完全跟随上级 DNS"
+}
+
+cmd_apply() {
+	echo "===== 探测并应用 ====="
+	echo
+	gh=$(probe_domain  "github.com"                    "$POOL_GH"  "https://github.com/"                     "主站")
+	api=$(probe_domain "api.github.com"                "$POOL_API" "https://api.github.com/"                 "API")
+	cdl=$(probe_domain "codeload.github.com"           "$POOL_CDL" "https://codeload.github.com/"            "源码包")
+	obj=$(probe_domain "objects.githubusercontent.com" "$POOL_OBJ" "https://objects.githubusercontent.com/"  "Release 存储")
+	v6=$(probe_ipv6)
+
+	# 非破坏：探测失败的域名沿用上一次写过的 pin，避免一次抖动把可用配置清空
+	old_pin_for() {
+		uci -q get "$CFG.pinned" 2>/dev/null | tr ' ' '\n' | sed -n "s|^/$1/||p" | head -1
+	}
+	[ -z "$gh" ]  && { gh=$(old_pin_for github.com);                    [ -n "$gh" ]  && echo "  ↺ github.com 本次探测失败，沿用上次: $gh" >&2; }
+	[ -z "$api" ] && { api=$(old_pin_for api.github.com);               [ -n "$api" ] && echo "  ↺ api.github.com 本次探测失败，沿用上次: $api" >&2; }
+	[ -z "$cdl" ] && { cdl=$(old_pin_for codeload.github.com);          [ -n "$cdl" ] && echo "  ↺ codeload 本次探测失败，沿用上次: $cdl" >&2; }
+	[ -z "$obj" ] && { obj=$(old_pin_for objects.githubusercontent.com); [ -n "$obj" ] && echo "  ↺ objects 本次探测失败，沿用上次: $obj" >&2; }
+
+	remove_ours
+	pinned=""
+	add_pin() {
+		local host="$1" ips="$2" ip
+		[ -z "$ips" ] && return 0
+		for ip in $ips; do
+			uci -q add_list "dhcp.@dnsmasq[0].address=/$host/$ip"
+			pinned="$pinned /$host/$ip"
+			printf '  ✅ %-34s → %s\n' "$host" "$ip"
+		done
+	}
+	echo
+	echo "写入 dnsmasq："
+	add_pin "github.com"                    "$gh"
+	add_pin "api.github.com"                "$api"
+	add_pin "codeload.github.com"           "$cdl"
+	add_pin "objects.githubusercontent.com" "$obj"
+	# raw 的 IPv6 固定：让 DNS 返回 AAAA，浏览器自动走 IPv6
+	add_pin "raw.githubusercontent.com"     "$v6"
+	[ -n "$v6" ] && add_pin "github.githubassets.com" "$v6"
+
+	if [ -z "$pinned" ]; then
+		echo "  ⚠️ 没有任何稳定可用 IP —— 不写入（保持跟随上级 DNS）"
+		uci -q commit dhcp 2>/dev/null
+		/etc/init.d/dnsmasq reload 2>/dev/null
+		return 1
+	fi
+
+	uci -q set "$CFG.pinned=$(echo $pinned)"
+	uci -q set "$CFG.enabled=1"
+	uci -q set "$CFG.last_run=$(date +%s)"
+	uci -q commit dhcp 2>/dev/null
+	uci -q commit gh-ipopt 2>/dev/null
+	/etc/init.d/dnsmasq reload 2>/dev/null
+	log "apply: $pinned"
+	echo
+	echo "  ✅ 已写入并 reload dnsmasq"
+	echo
+	echo "===== 三层状态 ====="
+	# 第 1 层：IPv4 基础域名
+	v4n=0
+	for h in github.com api.github.com codeload.github.com objects.githubusercontent.com; do
+		[ -n "$(echo "$pinned" | tr ' ' '\n' | grep "/$h/")" ] && v4n=$((v4n+1))
+	done
+	printf '  第1层 IPv4 主力   : ✅ %d/4 个基础域名已固定（网页/下载/附件可用）\n' "$v4n"
+	# 第 2 层：IPv6 raw 增强
+	if [ -n "$v6" ]; then
+		printf '  第2层 IPv6 增强   : ✅ raw 走 IPv6（%s）⇒ 点 Raw 可直接看/下载\n' "$v6"
+	else
+		printf '  第2层 IPv6 增强   : ⚠️  不可用（无 IPv6 或 raw 经 IPv6 不通）\n'
+	fi
+	# 第 3 层：raw 的实际可用性
+	if [ -n "$v6" ]; then
+		printf '  raw 访问方式      : ✅ IPv6 直连，客户端零安装\n'
+	else
+		printf '  raw 访问方式      : ⚠️  IPv4 下 raw 被 SNI 封锁，只能换域名（镜像）\n'
+		printf '                      ★ 镜像（推荐，直接可用）：\n'
+		printf '                        https://fastly.jsdelivr.net/gh/<owner>/<repo>@<ref>/<path>\n'
+		printf '                        https://gh-proxy.com/https://raw.githubusercontent.com/<owner>/<repo>/<ref>/<path>\n'
+		printf '                        https://ghproxy.net/https://raw.githubusercontent.com/<owner>/<repo>/<ref>/<path>\n'
+		printf '                      （raw 在 IPv4 下被 SNI 封锁，换任何 IP 都无效；只能换域名）\n'
+	fi
+}
+
+cmd_status() {
+	echo "===== gh-ipopt 状态 ====="
+	echo "  启用        : $(cfg enabled 0)"
+	echo "  候选来源    : 默认池 + 自定义($(cfg_list extra_ips | wc -l) 条) + DoH($(cfg use_doh 1))"
+	echo "  复探间隔    : $(cfg interval 12) 小时"
+	lr=$(cfg last_run 0)
+	[ "$lr" != "0" ] && echo "  上次探测    : $(date -d @"$lr" '+%F %T' 2>/dev/null)"
+	echo "  自定义补充  : $(cfg_list extra_ips | tr '\n' ' ')"
+	echo "  强制指定    : $(cfg_list custom_pin | tr '\n' ' ')"
+	echo
+	echo "===== 三层状态 ====="
+
+	# 第 1 层
+	local pinned n_gh n_api n_cdl n_obj
+	pinned=$(cfg pinned -)
+	n_gh=0;  echo "$pinned" | tr ' ' '\n' | grep -q "/github.com/"                    && n_gh=1
+	n_api=0; echo "$pinned" | tr ' ' '\n' | grep -q "/api.github.com/"                && n_api=1
+	n_cdl=0; echo "$pinned" | tr ' ' '\n' | grep -q "/codeload.github.com/"           && n_cdl=1
+	n_obj=0; echo "$pinned" | tr ' ' '\n' | grep -q "/objects.githubusercontent.com/" && n_obj=1
+	printf '  第1层 IPv4 主力   : github=%s api=%s codeload=%s objects=%s\n' \
+	       "$([ $n_gh  = 1 ] && echo OK || echo -)" \
+	       "$([ $n_api = 1 ] && echo OK || echo -)" \
+	       "$([ $n_cdl = 1 ] && echo OK || echo -)" \
+	       "$([ $n_obj = 1 ] && echo OK || echo -)"
+
+	# 第 2 层：查 dnsmasq 里有没有 raw 的 AAAA
+	local v6p
+	v6p=$(echo "$pinned" | tr ' ' '\n' | grep "/raw.githubusercontent.com/" | head -1)
+	if [ -n "$v6p" ]; then
+		printf '  第2层 IPv6 raw    : ✅ %s\n' "$v6p"
+	else
+		printf '  第2层 IPv6 raw    : ⚠️  未启用/不可用\n'
+	fi
+
+	# 第 3 层：raw 结论
+	if [ -n "$v6p" ]; then
+		printf '  raw 结论          : ✅ IPv6 直连可行，客户端零安装\n'
+	else
+		printf '  raw 结论          : ⚠️  IPv4 被 SNI 封锁 ⇒ 需网关或镜像\n'
+	fi
+
+	echo
+	echo "  --- 当前生效的 GitHub address 条目 ---"
+	uci -q get dhcp.@dnsmasq[0].address 2>/dev/null | tr ' ' '\n' | grep -i github | sed 's/^/    /'
+}
+
+cmd_cron_tick() {
+	[ "$(cfg enabled 1)" = "1" ] || return 0
+	local iv now last
+	iv=$(cfg interval 12)
+	case "$iv" in ''|*[!0-9]*) iv=12 ;; esac
+	[ "$iv" -gt 0 ] 2>/dev/null || return 0
+	now=$(date +%s); last=0
+	[ -f "$STAMP" ] && last=$(cat "$STAMP" 2>/dev/null)
+	case "$last" in ''|*[!0-9]*) last=0 ;; esac
+	[ $(( now - last )) -lt $(( iv * 3600 )) ] 2>/dev/null && return 0
+	echo "$now" > "$STAMP"
+	log "cron-tick: 到点，重新探测"
+	cmd_apply >/dev/null 2>&1
+}
+
+case "${1:-status}" in
+	probe)     cmd_probe ;;
+	apply)     cmd_apply ;;
+	revert)    cmd_revert ;;
+	status)    cmd_status ;;
+	pool)      cmd_pool ;;
+	cron-tick) cmd_cron_tick ;;
+	*) echo "用法: $0 {probe|apply|revert|status|pool|cron-tick}" ;;
+esac

@@ -1,0 +1,43 @@
+From: OpenWrt qualcommax <dev@openwrt.org>
+Subject: [PATCH] hsl/phy: use phy_drivers_register() for Linux 6.18
+
+Linux 6.18 no longer exports the single-driver phy_driver_register() and
+phy_driver_unregister() from include/linux/phy.h; only the plural
+phy_drivers_register(drv, n, owner) and phy_drivers_unregister(drv, n)
+are exported.  phy_device.c keeps static single-driver helpers which are
+not reachable from modules, so the SFP PHY driver fails to build:
+
+  src/hsl/phy/sfp_phy.c:408:23: error: implicit declaration of function
+  'phy_driver_register'; did you mean 'phy_drivers_register'?
+  [-Wimplicit-function-declaration]
+
+Register the single driver through the plural interface, which is
+equivalent and has been available since the owner-taking variant was
+introduced.  Also drop the pre-4.9 fallback: this tree is built against
+6.18 only and that branch referenced an API removed long ago.
+
+Signed-off-by: OpenWrt qualcommax <dev@openwrt.org>
+--- a/src/hsl/phy/sfp_phy.c
++++ b/src/hsl/phy/sfp_phy.c
+@@ -404,12 +404,8 @@ int sfp_phy_driver_register(void)
+ 	int ret = 0;
+ 	if(sfp_phy_drv_registered == A_FALSE)
+ 	{
+-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(4,9,0))
+-		ret = phy_driver_register(&sfp_phy_driver, THIS_MODULE);
+-#else
+-		ret = phy_driver_register(&sfp_phy_driver);
+-#endif
++		ret = phy_drivers_register(&sfp_phy_driver, 1, THIS_MODULE);
+ 		sfp_phy_drv_registered = A_TRUE;
+ 	}
+ 	return ret;
+ }
+@@ -417,7 +413,7 @@ void sfp_phy_driver_unregister(void)
+ {
+ 	if (sfp_phy_drv_registered == A_TRUE)
+ 	{
+-		phy_driver_unregister(&sfp_phy_driver);
++		phy_drivers_unregister(&sfp_phy_driver, 1);
+ 	}
+ }

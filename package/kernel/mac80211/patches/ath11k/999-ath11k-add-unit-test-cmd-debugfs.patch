@@ -1,0 +1,118 @@
+--- a/drivers/net/wireless/ath/ath11k/wmi.c
++++ b/drivers/net/wireless/ath/ath11k/wmi.c
+@@ -1,7 +1,7 @@
+ 	return 0;
+ }
+ 
+-static int
++int
+ ath11k_wmi_send_unit_test_cmd(struct ath11k *ar,
+ 			      struct wmi_unit_test_cmd ut_cmd,
+ 			      u32 *test_args)
+--- a/drivers/net/wireless/ath/ath11k/wmi.h
++++ b/drivers/net/wireless/ath/ath11k/wmi.h
+@@ -2,6 +2,9 @@
+ 			      struct ath11k_fw_stats *fw_stats, u32 stats_id,
+ 			      char *buf);
+ int ath11k_wmi_simulate_radar(struct ath11k *ar);
++int ath11k_wmi_send_unit_test_cmd(struct ath11k *ar,
++				  struct wmi_unit_test_cmd ut_cmd,
++				  u32 *test_args);
+ void ath11k_wmi_fill_default_twt_params(struct wmi_twt_enable_params *twt_params);
+ int ath11k_wmi_send_twt_enable_cmd(struct ath11k *ar, u32 pdev_id,
+ 				   struct wmi_twt_enable_params *params);
+--- a/drivers/net/wireless/ath/ath11k/debugfs.c
++++ b/drivers/net/wireless/ath/ath11k/debugfs.c
+@@ -3,5 +3,80 @@
+ 	.open = simple_open
+ };
+ 
++#define ATH11K_UT_MAX_ARGS 8
++
++static char *ath11k_ut_next_token(char **pp)
++{
++	char *p = *pp, *tok;
++
++	while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r')
++		p++;
++	if (!*p) {
++		*pp = p;
++		return NULL;
++	}
++
++	tok = p;
++	while (*p && *p != ' ' && *p != '\t' && *p != '\n' && *p != '\r')
++		p++;
++	if (*p)
++		*p++ = '\0';
++
++	*pp = p;
++	return tok;
++}
++
++static ssize_t ath11k_write_send_unit_test(struct file *file,
++					   const char __user *user_buf,
++					   size_t count, loff_t *ppos)
++{
++	struct ath11k *ar = file->private_data;
++	struct wmi_unit_test_cmd wmi_ut = {};
++	u32 args[ATH11K_UT_MAX_ARGS] = {};
++	char buf[128], *p, *tok;
++	unsigned int module_id, num_args, n = 0;
++	int ret;
++
++	if (count >= sizeof(buf))
++		return -EINVAL;
++	if (copy_from_user(buf, user_buf, count))
++		return -EFAULT;
++	buf[count] = '\0';
++
++	p = buf;
++	tok = ath11k_ut_next_token(&p);
++	if (!tok || kstrtouint(tok, 0, &module_id))
++		return -EINVAL;
++
++	tok = ath11k_ut_next_token(&p);
++	if (!tok || kstrtouint(tok, 0, &num_args))
++		return -EINVAL;
++	if (num_args > ATH11K_UT_MAX_ARGS)
++		return -EINVAL;
++
++	while (n < num_args) {
++		tok = ath11k_ut_next_token(&p);
++		if (!tok || kstrtouint(tok, 0, &args[n]))
++			return -EINVAL;
++		n++;
++	}
++
++	wmi_ut.vdev_id = 0;
++	wmi_ut.module_id = module_id;
++	wmi_ut.num_args = num_args;
++	wmi_ut.diag_token = 0;
++
++	ret = ath11k_wmi_send_unit_test_cmd(ar, wmi_ut, args);
++	if (ret)
++		return ret;
++
++	return count;
++}
++
++static const struct file_operations fops_send_unit_test = {
++	.write = ath11k_write_send_unit_test,
++	.open = simple_open
++};
++
+ static ssize_t ath11k_debug_dump_dbr_entries(struct file *file,
+ 					     char __user *user_buf,
+--- a/drivers/net/wireless/ath/ath11k/debugfs.c
++++ b/drivers/net/wireless/ath/ath11k/debugfs.c
+@@ -2,5 +2,9 @@
+ 			    ar->debug.debugfs_pdev, ar,
+ 			    &fops_fw_dbglog);
+ 
++	debugfs_create_file("send_unit_test", 0200,
++			    ar->debug.debugfs_pdev, ar,
++			    &fops_send_unit_test);
++
+ 	if (ar->hw->wiphy->bands[NL80211_BAND_5GHZ]) {
+ 		debugfs_create_file("dfs_simulate_radar", 0200,

@@ -1,0 +1,29 @@
+ath11k: size the Rx release ring for the NSS wifili offload on 256M
+
+With the NSS wifili offload the firmware reaps the Rx release ring
+itself, and the vendor sizes it 4096 for a 256 MB board. Upstream
+ath11k leaves it at 1024.
+
+999-942-ath11k-complete-256M-memory-profile.patch already switched the
+Tx completion, Rx buffer and monitor rings to the 256M values; it left
+the Rx release ring at 1024.  Because DP_RX_RELEASE_RING_SIZE is not
+behind an #ifdef, the value applies to every memory profile, and 4096
+is the size the vendor firmware reaps.
+
+Measured on IPQ5018 by the cmcc,pz-l8 NSS port, in its
+990-ath11k-shrink-dp-rings-for-256M-boards.patch: with the release
+ring left short the NSS core trapped under sustained traffic.
+
+Signed-off-by: mix1988 <44569027+mix1988@users.noreply.github.com>
+
+--- a/drivers/net/wireless/ath/ath11k/dp.h
++++ b/drivers/net/wireless/ath/ath11k/dp.h
+@@ -233,7 +233,7 @@
+ #define DP_REO_DST_RING_MAX		4
+ #define DP_REO_DST_RING_SIZE		2048
+ #define DP_REO_REINJECT_RING_SIZE	32
+-#define DP_RX_RELEASE_RING_SIZE		1024
++#define DP_RX_RELEASE_RING_SIZE		4096
+ #define DP_REO_EXCEPTION_RING_SIZE	128
+ #define DP_REO_CMD_RING_SIZE		256
+ #define DP_REO_STATUS_RING_SIZE		2048

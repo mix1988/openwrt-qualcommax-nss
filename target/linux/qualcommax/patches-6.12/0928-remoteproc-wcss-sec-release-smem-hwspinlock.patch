@@ -1,0 +1,102 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: CR880x coldboot investigation <noreply@localhost>
+Subject: [PATCH] remoteproc: qcom_wcss_sec: release the SMEM hwspinlock on stop/start
+
+A Q6 that died never gets the chance to drop the SMEM hwspinlock it took,
+and the lock outlives the firmware that acquired it.  While it is still
+held, the next instance of the root PD cannot use SMEM at all.
+
+On IPQ5018 + QCN6122 this shows up as cold boot calibration failing with
+
+    qcom-wcss-secure-pil cd00000.remoteproc: fatal error received: err_smem_ver.2.1
+    platform.c:717 Assertion 0 failed param0 :zero,param1 :zero,param2 :zero
+    Thread name : wlan_platform
+
+about 76 ms after the driver hands the firmware its memory segments, i.e.
+before FW_INIT_DONE is ever published, so the driver never even gets to
+send ATH11K_FIRMWARE_MODE_COLD_BOOT.
+
+The same fix exists downstream and in qcom_q6v5_pas.c:
+
+  qcom_q6v5_mpd.c: qcom_smem_bust_hwspin_lock_by_host(WCSS_SMEM_HOST)
+                   in q6_wcss_stop() and, when the root PD is kept up
+                   across a user PD stop, in wcss_pd_stop() as well.
+                   With that in place an IPQ5018 board completes cold boot
+                   calibration (cal_done=1) and survives the firmware
+                   restart; without it the restart never completes.
+
+  qcom_q6v5_pas.c: same call in qcom_pas_stop().
+
+This driver (the mainline qcom-wcss-secure-pil used by the multi-PD
+architecture) never wired it up: no include, no constant, no call, even
+though it performs exactly the same shutdown and restart sequence.
+
+Bursting a lock that is not held is a no-op, so the clean shutdown and the
+normal boot path are unaffected.
+
+Signed-off-by: CR880x coldboot investigation <noreply@localhost>
+---
+--- a/drivers/remoteproc/qcom_q6v5_wcss_sec.c
++++ b/drivers/remoteproc/qcom_q6v5_wcss_sec.c
+@@ -12,6 +12,7 @@
+ #include <linux/of_reserved_mem.h>
+ #include <linux/platform_device.h>
+ #include <linux/soc/qcom/mdt_loader.h>
++#include <linux/soc/qcom/smem.h>
+ 
+ #include "qcom_common.h"
+ #include "qcom_q6v5.h"
+@@ -22,6 +23,12 @@
+ 
+ #define WCSS_CRASH_REASON		421
+ 
++/*
++* SMEM host id used by the Q6 WCSS.  Same constant the downstream
++* q6-mpd driver uses (WCSS_SMEM_HOST in qcom_q6v5_mpd.c).
++*/
++#define WCSS_SMEM_HOST			1
++
+ #define WCSS_PAS_ID			0x6
+ #define MPD_WCSS_PAS_ID			0xd
+ 
+@@ -78,6 +85,15 @@
+ 	if (ret)
+ 		return ret;
+ 
++	/*
++	 * The Q6 is held in reset here, so nothing races this.  Clear any
++	 * SMEM hwspinlock left behind by a previous instance before it is
++	 * allowed to touch SMEM again; otherwise it spins on the stale lock
++	 * and loses the ready handshake (err_smem_ver.2.1).  Releasing an
++	 * unheld lock is a no-op.
++	 */
++	qcom_smem_bust_hwspin_lock_by_host(WCSS_SMEM_HOST);
++
+ 	if (wcss->desc->use_tmelcom) {
+ 		struct tmel_sec_auth tsa;
+ 		struct tmel_qmp_msg tqm;
+@@ -136,6 +152,24 @@
+ 
+ 	qcom_q6v5_unprepare(&wcss->q6);
+ 
++	/*
++	 * A Q6 that died (or was restarted for cold boot calibration) never
++	 * gets to drop the SMEM hwspinlock it took, and the lock outlives the
++	 * firmware that acquired it.  While it is held, the next instance of
++	 * the root PD cannot use SMEM: it comes back with
++	 *
++	 *   fatal error received: err_smem_ver.2.1
++	 *   platform.c:717 Assertion 0 failed
++	 *
++	 *   ~76 ms after the driver hands it the memory regions, i.e. before
++	 *   FW_INIT_DONE is ever published.
++	 *
++	 * qcom_pas_stop() and the downstream q6-mpd driver both bust the lock
++	 * here for exactly this reason; this driver never did.  Bursting a
++	 * lock that is not held is a no-op, so the clean path is unaffected.
++	 */
++	qcom_smem_bust_hwspin_lock_by_host(WCSS_SMEM_HOST);
++
+ 	return 0;
+ }
+ 

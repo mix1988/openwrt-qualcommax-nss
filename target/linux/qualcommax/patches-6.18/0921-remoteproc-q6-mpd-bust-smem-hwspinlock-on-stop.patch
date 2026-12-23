@@ -1,0 +1,43 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: CR880x coldboot investigation <noreply@localhost>
+Subject: [PATCH] remoteproc: q6-mpd: release the SMEM hwspinlock on stop
+
+A Q6 that crashed never gets to drop the SMEM hwspinlock it took, and
+q6_wcss_start() runs while the Q6 is still held in reset, so nothing
+releases it before the next start.  The next start can then spin on that
+lock and lose the ready handshake, which shows up as
+
+  qcom-q6-mpd cd00000.remoteproc: start timed out
+  remoteproc remoteproc0: can't start rproc cd00000.remoteproc: -110
+
+measured after a fatal error on an IPQ5018 + QCN6122 board.
+
+qcom_q6v5_pas.c already does exactly this in qcom_pas_stop(), using the
+smem_host_id of the remote.  The multipd driver has the same constant
+(WCSS_SMEM_HOST, already defined at the top of the file) but never wired
+it up.  include/linux/soc/qcom/smem.h is already included.
+
+Bursting a lock that is not held is a no-op, so the clean shutdown path is
+unaffected.
+
+--- a/drivers/remoteproc/qcom_q6v5_mpd.c
++++ b/drivers/remoteproc/qcom_q6v5_mpd.c
+@@ -222,6 +222,18 @@
+ 	}
+ 	qcom_q6v5_unprepare(&wcss->q6);
+ 
++	/*
++	 * A Q6 that died does not get the chance to drop the SMEM
++	 * hwspinlock it took, and the Q6 is held in reset when
++	 * q6_wcss_start() runs, so nothing else can release it in
++	 * between. Without this the next start may spin on the stale
++	 * lock and time out with -110.
++	 *
++	 * Bursting an unheld lock is a no-op, so this is safe on the
++	 * clean shutdown path too.
++	 */
++	qcom_smem_bust_hwspin_lock_by_host(WCSS_SMEM_HOST);
++
+ 	return 0;
+ }
+ 

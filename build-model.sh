@@ -1,0 +1,107 @@
+#!/bin/sh
+# build-model.sh —— 切机型 + 清产物 + 编译
+#
+# 用法：
+#   ./build-model.sh                              默认 cmcc_rax3000q，切完并编译
+#   ./build-model.sh xiaomi_cr881x                切到 CR881x 并编译
+#   ./build-model.sh xiaomi_cr881x nobuild        只切+清，不编译
+#   ./build-model.sh xiaomi_cr881x cleanwifi      切+清 + 强制重建 mac80211（改 ath11k 补丁后用）
+#   ./build-model.sh xiaomi_cr881x cleanwifi nobuild
+#
+# cleanwifi 说明：
+#   mac80211 的 build_dir 会被复用。补丁增删改（如 932 改名 .disabled）后，
+#   不加 cleanwifi 则 backports 不会重新解压，补丁改动不生效！
+
+set -e
+
+DEV=cmcc_rax3000q
+DOBUILD=build
+CLEANWIFI=0
+
+for a in "$@"; do
+        case "$a" in
+                nobuild)   DOBUILD=nobuild ;;
+                cleanwifi) CLEANWIFI=1 ;;
+                xiaomi_cr880x|xiaomi_cr881x|cmcc_rax3000q) DEV=$a ;;
+                *) ;;
+        esac
+done
+
+case "$DEV" in
+        xiaomi_cr880x) BOARD=ipq-wifi-redmi_ax3000 ;;
+        xiaomi_cr881x) BOARD=ipq-wifi-xiaomi_cr881x ;;
+        cmcc_rax3000q) BOARD=ipq-wifi-cmcc_rax3000q ;;
+        *) echo "用法: $0 {xiaomi_cr880x|xiaomi_cr881x|cmcc_rax3000q} [nobuild] [cleanwifi]"; exit 1 ;;
+esac
+
+cd "$(dirname "$0")"
+[ -f .config ] || cd "$HOME/openwrt-qosmio/openwrt-ipq" 2>/dev/null || true
+[ -f .config ] || { echo "错误：找不到 .config" >&2; exit 1; }
+
+cp -f .config .config.bak
+
+# ① 关掉所有 DEVICE
+sed -i -E 's/^(CONFIG_TARGET_[A-Za-z0-9_]*_DEVICE_[A-Za-z0-9_]+)=y/# \1 is not set/' .config
+
+# ② 打开目标 DEVICE + profile
+sed -i -E "s/^# (CONFIG_TARGET_[A-Za-z0-9_]*_DEVICE_${DEV}) is not set/\1=y/" .config
+grep -q "^CONFIG_TARGET_qualcommax_ipq50xx_DEVICE_${DEV}=y" .config || \
+        echo "CONFIG_TARGET_qualcommax_ipq50xx_DEVICE_${DEV}=y" >> .config
+sed -i -E "s|^CONFIG_TARGET_PROFILE=.*|CONFIG_TARGET_PROFILE=\"DEVICE_${DEV}\"|" .config
+
+# ③ 只留一个 ipq-wifi 包
+sed -i -E 's/^(CONFIG_PACKAGE_ipq-wifi-[A-Za-z0-9_]+)=y/# \1 is not set/' .config
+sed -i -E "s/^# (CONFIG_PACKAGE_${BOARD}) is not set/\1=y/" .config
+grep -q "^CONFIG_PACKAGE_${BOARD}=y" .config || echo "CONFIG_PACKAGE_${BOARD}=y" >> .config
+
+# ④ 校验
+echo "=== 当前配置 ==="
+grep -E "^CONFIG_TARGET_PROFILE=|^CONFIG_TARGET_[A-Za-z0-9_]*_DEVICE_[A-Za-z0-9_]+=y|^CONFIG_PACKAGE_ipq-wifi-.*=y" .config
+
+# ⑤ 清共用 rootfs
+rm -rf build_dir/target-aarch64_cortex-a53_musl/root-qualcommax
+rm -rf staging_dir/target-aarch64_cortex-a53_musl/root-qualcommax
+
+# ⑥ 清安装 stamp + 旧 image stamp
+rm -f  staging_dir/target-aarch64_cortex-a53_musl/stamp/.package_install
+rm -rf build_dir/target-aarch64_cortex-a53_musl/linux-qualcommax_ipq50xx/root.*
+rm -f  build_dir/target-aarch64_cortex-a53_musl/linux-qualcommax_ipq50xx/image-*.stamp
+
+# ⑦ 可选：强制重建 mac80211
+if [ "$CLEANWIFI" = "1" ]; then
+        echo "=== 强制清理 mac80211 / backports ==="
+        MACDIR=build_dir/target-aarch64_cortex-a53_musl/linux-qualcommax_ipq50xx
+        ls -d $MACDIR/mac80211-* 2>/dev/null || true
+        rm -rf $MACDIR/mac80211-*
+        rm -rf staging_dir/target-aarch64_cortex-a53_musl/usr/lib/opkg/info/kmod-ath11k*
+        rm -f  staging_dir/target-aarch64_cortex-a53_musl/stamp/.mac80211*_installed
+        rm -f  staging_dir/target-aarch64_cortex-a53_musl/stamp/.mac80211*_built
+        rm -f  staging_dir/target-aarch64_cortex-a53_musl/stamp/.kmod-ath11k*_installed
+        make package/kernel/mac80211/clean >/dev/null 2>&1 || true
+        echo "=== mac80211 已清空 ==="
+fi
+
+echo "=== 已切到 $DEV（ipq-wifi: $BOARD）==="
+[ "$DOBUILD" = "nobuild" ] && exit 0
+
+# ⑧ 编译
+make -j$(nproc) V=s 2>&1 | tee "/tmp/build-${DEV}.log" | tail -20
+
+# ⑨ 编译后自检（禁用 set -e，避免 grep 未命中中断）
+set +e
+SRC=$(ls -d build_dir/target-aarch64_cortex-a53_musl/linux-qualcommax_ipq50xx/mac80211-*/backports-*/drivers/net/wireless/ath/ath11k 2>/dev/null | head -1)
+if [ -n "$SRC" ]; then
+        echo ""
+        echo "=== ath11k 自检 ==="
+        if grep -rq "reo_status_poll" "$SRC"/*.c "$SRC"/*.h 2>/dev/null; then
+                echo "  ⚠️  reo_status_poll 仍存在（932 未清除，加 cleanwifi 重建）"
+        else
+                echo "  ✅ reo_status_poll 无（932 已除净）"
+        fi
+        printf "  998 碎片修复(0x5d8): %s\n" "$(grep -c '0x000005d8' "$SRC/hw.c" 2>/dev/null)"
+        printf "  TID 修复(rx_tid):    %s\n" "$(grep -c 'rx_tid\[params->tid\]' "$SRC/dp_rx.c" 2>/dev/null)"
+fi
+
+echo ""
+echo "=== 产物 ==="
+ls -l --time-style=+%m-%d\ %H:%M bin/targets/qualcommax/ipq50xx/*${DEV}*squashfs-factory.ubi 2>/dev/null

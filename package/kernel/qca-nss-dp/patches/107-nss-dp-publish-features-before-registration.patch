@@ -1,0 +1,48 @@
+From: zcop <zcop@users.noreply.github.com>
+Subject: [PATCH] qca-nss-dp: publish features before registration
+
+DSA copies the conduit's vlan_features when it creates the user ports, and
+it creates them before the conduit is opened. Publishing the feature mask
+only in nss_dp_open() therefore leaves every DSA user port without
+scatter-gather - and netdev_fix_features() then refuses software GSO as
+well - for the whole life of the port:
+
+    lan1: tx-checksum-ip-generic: off [fixed]
+          tx-scatter-gather: off [fixed]
+          tx-tcp-segmentation: off [fixed]
+          generic-segmentation-offload: off [requested on]
+    eth1: tx-checksum-ip-generic: on
+          tx-scatter-gather: on
+          tx-tcp-segmentation: on
+
+The native and NSS data planes support the same checksum, scatter-gather
+and fraglist features, so the mask published at probe is valid both before
+and after the NSS firmware takes the GMAC over.
+
+Publish it from nss_dp_probe(), before register_netdev(), where netdev,
+dp_priv->dpc (and dpc->dev) and dp_priv->data_plane_ops are already set up
+and the data plane has been initialised. Every data plane in this tree
+binds set_features (syn_gmac, edma v1 and v2).
+
+Based on zcop's commit 6b22be9406 ("qca-nss-dp: publish IPQ5018 features
+before registration") in zcop/immortalwrt, branch test/cr881x-issue-15.
+That version gates the call on dp_priv->ipq5018, a field this tree does
+not have; the call is unconditional here.
+
+--- a/nss_dp_main.c
++++ b/nss_dp_main.c
+@@ -993,7 +993,13 @@ static int32_t nss_dp_probe(struct platform_device *pdev)
+ 	}
+ #endif
+ 
+-	/* TODO: Features: CSUM, tx/rx offload... configure */
++	/*
++	 * DSA user ports inherit the conduit's vlan_features at port creation,
++	 * which happens before the conduit is opened. Publish the mask here so
++	 * they are created with scatter-gather and can use software GSO.
++	 * nss_dp_open() publishes it again; the flags are idempotent.
++	 */
++	dp_priv->data_plane_ops->set_features(dp_priv->dpc);
+ 
+ 	/* Register the network interface */
+ 	ret = register_netdev(netdev);

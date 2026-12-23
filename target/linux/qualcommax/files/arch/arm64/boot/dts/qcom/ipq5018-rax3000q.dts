@@ -1,0 +1,449 @@
+// SPDX-License-Identifier: GPL-2.0-or-later OR MIT
+//
+// CMCC RAX3000Q —— 以 Xiaomi CR8808 (M79) 为骨架移植
+//
+// 差异来源：用户 QSDK 11.5 的 ipq5018-rax3000q.dts（已实测可启动、有线正常）
+//
+// 【与 M79 的差异】
+//   LED   ：blue:system=gpio24 / yellow:system=gpio19 / blue:internet=gpio17（三颗）
+//   按键  ：reset=gpio23 / mesh=gpio38
+//   交换机：QCA8337，6 端口（WAN=port1/phy0，LAN1=port2/phy1，LAN2=port4/phy3，
+//           LAN3=port5/phy4；port3=phy2 接 IPQ GE PHY；port6=SGMII 上联 MAC1）
+//           cpu_bmp=0x48 lan_bmp=0x34 wan_bmp=0x02
+//   WiFi  ：2.4G board_id=0x24（M79 是 0x10）；5G board_id=0x60（与 M79 相同）
+//   校准  ：无 variant，按 BDF 内 qmi-board-id 匹配（2.4G=0x24 / 5G=0x60）
+//
+// 【沿用 M79 已验证的四项修复】
+//   1) NAND ECC：原为硬编码 8-bit；2026-11-27 起改为【不写】，由驱动按 OOB 自动选择
+//      （OOB>=80 -> 8-bit，OOB 64~79 -> 4-bit，OOB<64 -> 明确拒绝）
+//   2) qpic,io_macro_clk_rates
+//   3) dp1/dp2 的 fixed-link（否则 nss-dp probe -14，WAN 不工作）
+//   4) nss_region 8 MiB（256M 板给 Linux 多 8MB）
+//
+// 【与 M79 明确不同的一处，需实机确认】
+//   分区表：M79 用 fixed-partitions（因 Xiaomi U-Boot 注入的表不对），
+//   本机型改用 qcom,smem-part —— 跟随 U-Boot 自己的分区表（与 QSDK 11.5 做法一致）。
+//   因此 0:art 的 MAC 无法在 DTS 里用 nvmem-layout 声明，MAC 可能为随机值。
+
+/dts-v1/;
+
+#include "ipq5018.dtsi"
+#include "ipq5018-ess.dtsi"
+#include "ipq5018-qcn6122.dtsi"
+#include "ipq5018-nss.dtsi"
+
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/input/input.h>
+#include <dt-bindings/leds/common.h>
+
+/ {
+	model = "CMCC RAX3000Q";
+	compatible = "cmcc,rax3000q", "qcom,ipq5018";
+
+	aliases {
+		serial0 = &blsp1_uart1;
+		label-mac-device = <&dp2>;
+		led-boot = &led_system_blue;
+		led-failsafe = &led_system_yellow;
+		led-running = &led_system_blue;
+		led-upgrade = &led_internet_blue;
+	};
+
+	chosen {
+		bootargs-append = " ubi.mtd=rootfs root=/dev/ubiblock0_1 coherent_pool=2M earlycon keep_bootcon clk_ignore_unused pd_ignore_unused";
+		stdout-path = "serial0:115200n8";
+	};
+
+	keys {
+		compatible = "gpio-keys";
+		pinctrl-0 = <&button_pins>;
+		pinctrl-names = "default";
+
+		reset-button {
+			label = "reset";
+			gpios = <&tlmm 23 GPIO_ACTIVE_LOW>;
+			linux,code = <KEY_RESTART>;
+		};
+
+		mesh-button {
+			label = "mesh";
+			gpios = <&tlmm 38 GPIO_ACTIVE_LOW>;
+			linux,code = <KEY_WPS_BUTTON>;
+		};
+	};
+
+	leds {
+		compatible = "gpio-leds";
+		pinctrl-0 = <&led_pins>;
+		pinctrl-names = "default";
+
+		led_system_blue: led-0 {
+			label = "red:system";
+			gpios = <&tlmm 24 GPIO_ACTIVE_HIGH>;
+			default-state = "off";
+		};
+
+		led_system_yellow: led-1 {
+			label = "green:system";
+			gpios = <&tlmm 19 GPIO_ACTIVE_HIGH>;
+		};
+
+		led_internet_blue: led-2 {
+			label = "blue:system";
+			gpios = <&tlmm 17 GPIO_ACTIVE_HIGH>;
+		};
+	};
+};
+
+/* ==================== 基础时钟 / 串口 ==================== */
+
+&sleep_clk {
+	clock-frequency = <32000>;
+};
+
+&xo_board_clk {
+	clock-div = <4>;
+	clock-mult = <1>;
+};
+
+&blsp1_uart1 {
+	status = "okay";
+
+	pinctrl-0 = <&serial_0_pins>;
+	pinctrl-names = "default";
+};
+
+&qfprom {
+	status = "okay";
+};
+
+/* ==================== NAND + 分区表 ==================== */
+
+&qpic_bam {
+	status = "okay";
+};
+
+&qpic_nand {
+	status = "okay";
+
+	pinctrl-0 = <&qpic_pins>;
+	pinctrl-names = "default";
+
+	qpic,io_macro_clk_rates = <24000000 100000000>,
+				  <200000000 320000000>;
+
+	nand@0 {
+		compatible = "spi-nand";
+		reg = <0>;
+		nand-ecc-engine = <&qpic_nand>;
+		nand-bus-width = <8>;
+
+		/* 【2026-11-27 改为自适应】
+		 * 原先写死 nand-ecc-strength = <4>，但本文件头部注释写的是「沿用 M79 的 8-bit ECC」
+		 * ——注释与代码矛盾（git 提交 cb8ad1990c 引入时标注 untested）。
+		 * 现在不写 strength/step，由驱动按 OOB 大小自动选择：
+		 *   patches-6.12/0422: oobsize < 64 -> 拒绝；< 80 -> 4-bit；否则 8-bit
+		 * 与 U-Boot 的 min_oobsize_8bit_ecc(=80) 规则一致，两种 NAND 变体都能启动。
+		 */
+
+		#address-cells = <1>;
+		#size-cells = <1>;
+
+		/* 跟随 U-Boot 注入的分区表（与 QSDK 11.5 一致） */
+		partitions {
+			compatible = "qcom,smem-part";
+		};
+	};
+};
+
+/* ==================== WiFi ==================== */
+
+&q6v5_wcss {
+	status = "okay";
+};
+
+/* 2.4G（IPQ5018 内置） */
+&wifi {
+	qcom,rproc = <&q6_wcss_pd1>;
+	qcom,bdf-addr = <0x4c400000>;
+	qcom,m3-dump-addr = <0x4de00000>;
+	qcom,board_id = <0x24>;
+	qcom,ath11k-fw-memory-mode = <2>;
+
+	ieee80211-freq-limit = <2400000 2483000>;
+
+	status = "okay";
+};
+
+/* 5G（QCN6122 家族，参数与 M79 完全一致） */
+&wifi1 {
+	qcom,rproc = <&q6_wcss_pd2>;
+	qcom,userpd-subsys-name = "q6v5_wcss_userpd2";
+	qcom,bdf-addr = <0x4d100000>;
+	qcom,m3-dump-addr = <0x4df00000>;
+	qcom,board_id = <0x60>;
+	nss-radio-priority = <1>;
+	qcom,ath11k-fw-memory-mode = <2>;
+
+	ieee80211-freq-limit = <5150000 5850000>;
+
+	status = "okay";
+};
+
+/* ==================== crypto / PRNG ==================== */
+
+&crypto {
+	status = "okay";
+};
+
+&cryptobam {
+	status = "okay";
+};
+
+&prng {
+	status = "okay";
+};
+
+/* ==================== 以太网 ==================== */
+
+&switch {
+	status = "okay";
+
+	switch_mac_mode = <MAC_MODE_SGMII_CHANNEL0>;
+
+	qcom,port_phyinfo {
+		port@0 {
+			port_id = <1>;
+			mdiobus = <&mdio0>;
+			phy_address = <7>;
+		};
+
+		port@1 {
+			port_id = <2>;
+			forced-speed = <1000>;
+			forced-duplex = <1>;
+		};
+	};
+};
+
+/* MAC0 -> 内置 GE PHY（LAN 侧） */
+&dp1 {
+	status = "okay";
+};
+
+/* MAC1 -> Uniphy -> SGMII -> QCA8337 SerDes（WAN 侧）
+ * fixed-link 必须加，否则 nss-dp 报 "failed to connect to phy device"（error -14）
+ */
+&dp2 {
+	status = "okay";
+
+	fixed-link {
+		speed = <1000>;
+		full-duplex;
+	};
+};
+
+&mdio0 {
+	status = "okay";
+};
+
+&mdio1 {
+	status = "okay";
+
+	pinctrl-0 = <&mdio1_pins>;
+	pinctrl-names = "default";
+	reset-gpios = <&tlmm 26 GPIO_ACTIVE_LOW>;
+
+	qca8337_0: ethernet-phy@0 {
+		reg = <0>;
+	};
+
+	qca8337_1: ethernet-phy@1 {
+		reg = <1>;
+	};
+
+	qca8337_2: ethernet-phy@2 {
+		reg = <2>;
+	};
+
+	qca8337_3: ethernet-phy@3 {
+		reg = <3>;
+	};
+
+	qca8337_4: ethernet-phy@4 {
+		reg = <4>;
+	};
+};
+
+/* 外置 QCA8337 由 qca-ssdk 作为第二个 ESS 设备驱动（device_id 1 -> switch1）
+ * 端口映射（来自 QSDK DTS）：
+ *   port1 -> phy0 -> WAN
+ *   port2 -> phy1 -> LAN1
+ *   port3 -> phy2 -> IPQ5018 GE PHY
+ *   port4 -> phy3 -> LAN2
+ *   port5 -> phy4 -> LAN3
+ *   port6 --------SGMII------> MAC1
+ */
+&ess_instance {
+	num_devices = <2>;
+
+	ess_switch1: ess-switch1@1 {
+		device_id = <1>;
+		compatible = "qcom,ess-switch-qca83xx";
+		switch_access_mode = "mdio";
+		mdio-bus = <&mdio1>;
+
+		switch_cpu_bmp = <0x48>;
+		switch_lan_bmp = <0x34>;
+		switch_wan_bmp = <0x02>;
+
+		qca,ar8327-initvals = <
+			0x04 0x07600000
+			0x08 0x01000000
+			0x0c 0x00000080
+			0x10 0x002613a0
+			0xe4 0x000aa545
+			0xe0 0xc74164de
+			0x7c 0x0000004e
+			0x94 0x000010ce
+		>;
+
+		qcom,port_phyinfo {
+			port@0 { port_id = <1>; phy_address = <0>; };
+			port@1 { port_id = <2>; phy_address = <1>; };
+			port@2 { port_id = <3>; phy_address = <2>; };
+			port@3 { port_id = <4>; phy_address = <3>; };
+			port@4 { port_id = <5>; phy_address = <4>; };
+			port@5 { port_id = <6>; forced-speed = <1000>; forced-duplex = <1>; };
+		};
+	};
+};
+
+&ge_phy {
+	status = "okay";
+	qcom,dac-preset-short-cable;
+};
+
+
+/* ==================== CMN PLL / UNIPHY0 ==================== */
+
+/*
+ * 这两个节点必须启用，否则走 SGMII 的那条 MAC（GMAC1）拿不到 125MHz。
+ *
+ * 链路：
+ *   cmn_pll 出 IPQ5018_ETH_50MHZ_CLK（uniphy0 的 clocks 里要它）
+ *     -> uniphy0 的 qca-uniphy 驱动 probe 时注册 uniphy0_gcc_rx_clk/tx_clk
+ *     -> gcc 的 gmac1_rx/tx_clk_src 的父时钟 P_UNIPHY_RX/TX 才解析得到
+ *     -> qca-ssdk 的 clk_set_rate(125000000) 才成功
+ *     -> GMAC1 才能跑千兆 SGMII
+ *
+ * 父时钟缺失时的表现（CR880x 实机已验证）：clk_set_rate 失败，RCG 停在
+ * 24MHz(XO)，SGMII 能 link 但每帧都错（交换芯片 CPU 口 RxGoodByte=0 /
+ * RxBadByte 很大 / FcsErr>0），LAN 口收得到发不出，客户端拿不到 DHCP。
+ *
+ * cmn_pll 的 probe 会异步门控 CMN 块的 GCC AHB/SYS 时钟，在 IPQ5018 上
+ * 可能让 SoC 静默死机；patches-6.18 的 0195 正是该问题的上游修复
+ * （probe 里持 devres runtime PM 引用），已在树内，启用是安全的。
+ *
+ * ★ 这里刻意去掉 uniphy0 的 resets：GCC_UNIPHY_SOFT_RESET 必须由
+ *   qca-ssdk 独占（UNIPHY 的复位由它负责）。若 uniphy0 也声明，PCS 驱动
+ *   会用 devm_reset_control_get_exclusive() 先占住，ssdk 的
+ *   of_reset_control_get() 就会在 drivers/reset/core.c 的
+ *   WARN_ON(!rstc->shared || !shared) 处告警并拿到 -EBUSY。
+ *   配合 pcs-qca-uniphy.c 把 soft 复位改成 get_optional_exclusive()，
+ *   本节点不再请求复位，ssdk 得以独占。
+ */
+
+&cmn_pll {
+	status = "okay";
+};
+
+&uniphy0 {
+	status = "okay";
+	/delete-property/ resets;
+	/delete-property/ reset-names;
+};
+
+/* ==================== pinctrl ==================== */
+
+&tlmm {
+	button_pins: button-state {
+		button-pins {
+			pins = "gpio23", "gpio38";
+			function = "gpio";
+			drive-strength = <8>;
+			bias-pull-up;
+		};
+	};
+
+	led_pins: led-state {
+		pins = "gpio24", "gpio19", "gpio17";
+		function = "gpio";
+		drive-strength = <8>;
+		bias-pull-down;
+	};
+
+	mdio1_pins: mdio-state {
+		mdc-pins {
+			pins = "gpio36";
+			function = "mdc";
+			drive-strength = <8>;
+			bias-pull-up;
+		};
+
+		mdio-pins {
+			pins = "gpio37";
+			function = "mdio";
+			drive-strength = <8>;
+			bias-pull-up;
+		};
+	};
+
+	qpic_pins: qpic-state {
+		clock-pins {
+			pins = "gpio9";
+			function = "qspi_clk";
+			drive-strength = <8>;
+			bias-disable;
+		};
+
+		cs-pins {
+			pins = "gpio8";
+			function = "qspi_cs";
+			drive-strength = <8>;
+			bias-disable;
+		};
+
+		data-pins {
+			pins = "gpio4", "gpio5", "gpio6", "gpio7";
+			function = "qspi_data";
+			drive-strength = <8>;
+			bias-disable;
+		};
+	};
+
+	serial_0_pins: uart0-state {
+		pins = "gpio28", "gpio29";
+		function = "blsp0_uart1";
+		drive-strength = <8>;
+		bias-disable;
+	};
+
+	switch_reset_pins: switch-reset-state {
+		pins = "gpio26";
+		function = "gpio";
+		drive-strength = <8>;
+		bias-pull-down;
+	};
+};
+
+/* ==================== NSS 内存（256M 板）==================== */
+
+&nss_region {
+	reg = <0x0 0x40000000 0x0 0x800000>;
+};
+
+&{/memory@40000000} {
+reg = <0x0 0x40000000 0x0 0x10000000>;/* 256 MB，不依赖 U-Boot 修正 */
+};
+

@@ -1,0 +1,116 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Project-Id-Version: luci-app-gh-ipopt\n"
+"Language: zh_Hans\n"
+
+msgid "GitHub IP Optimizer"
+msgstr "GitHub IP 优选"
+
+msgid "Master switch"
+msgstr "总开关"
+
+msgid "Enable IP optimization"
+msgstr "启用 IP 优选"
+
+msgid "Current state"
+msgstr "当前状态"
+
+msgid "Enabled"
+msgstr "已启用"
+
+msgid "Disabled"
+msgstr "已关闭"
+
+msgid "Current pinned entries:"
+msgstr "当前固定条目："
+
+msgid "No pinned entries yet — click \"Probe & apply\" below."
+msgstr "尚无固定条目 —— 请点下方「探测并应用」。"
+
+msgid "Parameters"
+msgstr "参数"
+
+msgid "Re-probe interval"
+msgstr "定时重新探测"
+
+msgid "Disable"
+msgstr "不启用"
+
+msgid "Every 6 hours"
+msgstr "每 6 小时"
+
+msgid "Every 12 hours"
+msgstr "每 12 小时"
+
+msgid "Every 24 hours"
+msgstr "每 24 小时"
+
+msgid "Per-IP probe timeout (seconds)"
+msgstr "单 IP 探测超时（秒）"
+
+msgid "DoH dynamic discovery"
+msgstr "DoH 动态发现新 IP"
+
+msgid "Use default pool"
+msgstr "使用默认池"
+
+msgid "Custom IP"
+msgstr "自定义 IP"
+
+msgid "Extra IPs (parallel with the default pool)"
+msgstr "额外维护的 IP（与默认池平行参与择优）"
+
+msgid "Force specific IP"
+msgstr "强制使用（跳过择优）"
+
+msgid "Show current candidate pool (all sources)"
+msgstr "查看当前候选池（各路来源明细）"
+
+msgid "Current candidate pool"
+msgstr "当前候选池"
+
+msgid "Actions"
+msgstr "操作"
+
+msgid "Probe only (do not write config)"
+msgstr "仅探测（不写入配置）"
+
+msgid "Probe and apply (recommended)"
+msgstr "探测并应用（推荐）"
+
+msgid "Clear pinning (restore default DNS)"
+msgstr "清除固定（恢复默认 DNS）"
+
+msgid "Probe result"
+msgstr "探测结果"
+
+msgid "Probe and apply"
+msgstr "探测并应用"
+
+msgid "Clear result"
+msgstr "清除结果"
+
+msgid "Applied, refresh to see the new entries"
+msgstr "已应用，刷新页面可看到新的固定条目"
+
+msgid "Restored to follow upstream DNS"
+msgstr "已恢复为跟随上级 DNS"
+
+msgid "How it works & limits"
+msgstr "原理与限制"
+
+msgid "Description"
+msgstr "说明"
+
+msgid "Probing, this may take about a minute…"
+msgstr "正在探测，最多约 1 分钟…"
+
+msgid "(no output)"
+msgstr "（无输出）"
+
+msgid "Close"
+msgstr "关闭"
+
+msgid "Execution failed"
+msgstr "执行失败"

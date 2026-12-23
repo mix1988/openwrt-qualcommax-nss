@@ -1,0 +1,37 @@
+#!/bin/sh
+
+[ -e /lib/firmware/$FIRMWARE ] && exit 0
+
+set_board_id() {
+	echo "$1" >/lib/firmware/$FIRMWARE
+}
+
+board=$(board_name)
+
+case "$FIRMWARE" in
+	"ath11k/IPQ5018/hw1.0/board_id-ahb-c000000.wifi")
+		case "$board" in
+			xiaomi,cr881x)
+				# CR881x (CR8816/CR8818/CR8819, M79/M81):
+				# U-Boot 在 bootargs 里传 cnss2.bdf_integrated=
+				#   M79 = 0x23, M81 = 0x24
+				# 编程器备份实测: bootargs=... cnss2.bdf_integrated=0x23 ...
+				id=$(tr ' ' '\n' < /proc/cmdline | sed -n 's/^cnss2\.bdf_integrated=//p')
+				[ -n "$id" ] && set_board_id "$id"
+				;;
+			redmi,ax3000|xiaomi,cr880x)
+				# A 版：bdata 里的 wl_pa_type
+                                #   epa        = 外置 PA (M81) -> 0x24
+                                #   ipa / xpa  = 内置 PA (M79) -> 0x10
+                                # xpa 是"半 epa"，OEM 固件走 else 分支，等同 ipa。
+				case "$(strings /dev/mtdblock15 | grep wl_pa_type= | cut -d= -f2)" in
+					epa) set_board_id 0x24 ;;
+					ipa|*) set_board_id 0x10 ;;
+				esac
+				;;
+		esac
+		;;
+	*)
+		exit 1
+		;;
+esac

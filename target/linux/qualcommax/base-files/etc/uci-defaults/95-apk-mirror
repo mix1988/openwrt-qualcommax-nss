@@ -1,0 +1,21 @@
+#!/bin/sh
+# Switch the apk distfeeds to a Chinese mirror and drop the two feed lines that
+# are not published anywhere (nss_packages / sqm_scripts_nss are private qosmio
+# feeds: they 404 on downloads.openwrt.org as well).
+#
+# The version path is NOT touched -- it stays releases/25.12-SNAPSHOT, the same
+# one this image was built against.  Only the host changes.
+F=/etc/apk/repositories.d/distfeeds.list
+[ -f "$F" ] || exit 0
+
+T=$(mktemp)
+sed -e 's|https\?://downloads\.openwrt\.org|https://mirror.sjtu.edu.cn/openwrt|g' \
+    -e '/\/nss_packages\//d' \
+    -e '/\/sqm_scripts_nss\//d' "$F" > "$T"
+
+if grep -q '^https\?://' "$T"; then
+mv "$T" "$F"
+else
+rm -f "$T"
+fi
+exit 0

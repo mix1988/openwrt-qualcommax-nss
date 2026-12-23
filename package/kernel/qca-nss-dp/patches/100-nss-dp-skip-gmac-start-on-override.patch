@@ -1,0 +1,16 @@
+--- a/nss_dp_main.c
++++ b/nss_dp_main.c
+@@ -460,7 +460,12 @@
+ 	/*
+ 	 * Notify GMAC to start receive/transmit
+ 	 */
+-	if (dp_priv->gmac_hal_ops->start) {
++	/*
++	 * override 模式下 GMAC 由 NSS FW 驱动,host 不再启动它
++	 * (否则会在 native 环刚被拆掉之后又武装 host DMA)
++	 */
++	if (!(dp_priv->drv_flags & NSS_DP_PRIV_FLAG(INIT_OVERRIDE)) &&
++			dp_priv->gmac_hal_ops->start) {
+ 		if (dp_priv->gmac_hal_ops->start(dp_priv->gmac_hal_ctx)) {
+ 			netdev_dbg(netdev, "GMAC start failed\n");
+ 			return -EAGAIN;

@@ -1,0 +1,7 @@
+#!/bin/sh
+# ZeroTier 的 config_path 默认是 /etc/zerotier，但上游没人创建这个目录
+# ⇒ init 脚本发现目录不存在就直接 return ⇒ 服务不启动、身份不持久
+#   （/var/lib 是 tmpfs，必须靠 config_path 落到 flash）
+# 这里在首次启动时建好它，避免 LuCI 保存后启动失败。
+mkdir -p /etc/zerotier
+exit 0

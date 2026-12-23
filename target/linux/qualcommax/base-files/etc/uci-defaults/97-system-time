@@ -1,0 +1,15 @@
+#!/bin/sh
+# Local timezone + reachable NTP servers.  The clock itself cannot be right
+# until the router has WAN access; /etc/init.d/sysfixtime seeds it from the
+# newest file mtime in /etc (which is SOURCE_DATE_EPOCH), then ntpd corrects it.
+uci -q batch <<'EOF'
+set system.@system[0].zonename='Asia/Shanghai'
+set system.@system[0].timezone='CST-8'
+set system.ntp.enabled='1'
+delete system.ntp.server
+add_list system.ntp.server='ntp.aliyun.com'
+add_list system.ntp.server='cn.pool.ntp.org'
+add_list system.ntp.server='0.openwrt.pool.ntp.org'
+commit system
+EOF
+exit 0

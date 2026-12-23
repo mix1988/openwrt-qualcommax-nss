@@ -1,0 +1,27 @@
+From: mix1988 <44569027+mix1988@users.noreply.github.com>
+Subject: [PATCH] wifi: ath11k: advertise the TX A-MPDU window for HE peers
+
+mac80211's max_tx_aggregation_subframes is the number of subframes an
+HT/HE device aggregates. The HT AddBA path always advertises a fixed 64,
+but AddBA to an HE capable peer uses hw->max_tx_aggregation_subframes.
+
+ath11k sets only max_rx_aggregation_subframes, so the TX side keeps the
+zero default and an HE peer gets a BA window of essentially one frame.
+Every PPDU then carries a single MPDU, and on 2.4 GHz 2SS 40 MHz the
+per-PPDU preamble, SIFS and BlockAck cost swamps the 21 us an MPDU
+occupies, capping the downlink near 138 Mbit/s at a 574 Mbit/s PHY rate.
+
+Set the TX window to the HE buffer size the RX side already advertises.
+
+Signed-off-by: mix1988 <44569027+mix1988@users.noreply.github.com>
+---
+--- a/drivers/net/wireless/ath/ath11k/mac.c
++++ b/drivers/net/wireless/ath/ath11k/mac.c
+@@ -11145,6 +11145,7 @@
+ 	ar->hw->wiphy->tx_queue_len = ATH11K_QUEUE_LEN;
+ 	ar->hw->offchannel_tx_hw_queue = ATH11K_HW_MAX_QUEUES - 1;
+ 	ar->hw->max_rx_aggregation_subframes = IEEE80211_MAX_AMPDU_BUF_HE;
++	ar->hw->max_tx_aggregation_subframes = IEEE80211_MAX_AMPDU_BUF_HE;
+ 
+ 	ar->hw->vif_data_size = sizeof(struct ath11k_vif);
+ 	ar->hw->sta_data_size = sizeof(struct ath11k_sta);
