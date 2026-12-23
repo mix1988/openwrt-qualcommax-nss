@@ -70,7 +70,7 @@
 	};
 
 	chosen {
-		bootargs-append = " root=/dev/ubiblock0_1 coherent_pool=2M earlycon keep_bootcon clk_ignore_unused pd_ignore_unused";
+		bootargs-append = " root=/dev/ubiblock0_1 coherent_pool=2M earlycon keep_bootcon clk_ignore_unused pd_ignore_unused slab_max_order=1";
 		stdout-path = "serial0:115200n8";
 	};
 
@@ -583,117 +583,53 @@
 		eee-broken-1000t;
 	};
 
-	/*
-	 * QCA8337 作为 DSA 交换机（取代 SSDK 的 ess_switch1）。
-	 * CPU 口走 SGMII，tag 方式用 qca-8021q：链路上是标准 802.1Q，
-	 * 这样 NSS 固件才解析得了（Atheros 2 字节头它解析不了）。
-	 */
-	switch1: ethernet-switch@17 {
-		compatible = "qca,qca8337";
-		reg = <17>;
-		/* 与 swconfig/SSDK 一致：1518 不给 DSA tag 留余量，
-		 * tag_8021q 的 4 字节会让满帧超限被丢。
-		 */
-		qca,max-frame-size = <9216>;
-		/* 板级交换机寄存器初始化表：与 swconfig/SSDK 实机读到的
-		 * (qca,ar8327-initvals) 逐字节一致。qca8k 原本完全不套用它，
-		 * 其中 0x008 PORT5_PAD_CTRL 的 BIT(24) 是 QCA8337 所有端口
-		 * 都需要的 RX 延迟，只有 RGMII 分支才会写，而我们的 port5 是
-		 * GMII、port6 是 SGMII，永远进不了那个分支。
-		 */
-		qca,ar8327-initvals = <
-			0x004 0x07600000
-			0x008 0x01000000
-			0x00c 0x00000080
-			0x010 0x002613a0
-			0x0e4 0x000aa545
-			0x0e0 0xc74164de
-			0x07c 0x0000004e
-			0x094 0x000010ce
-		>;
-		#address-cells = <1>;
-		#size-cells = <0>;
-
-		ports {
-			#address-cells = <1>;
-			#size-cells = <0>;
-
-			port@1 {
-				reg = <1>;
-				label = "lan3";
-				phy-handle = <&qca8337_0>;
-			};
-
-			port@2 {
-				reg = <2>;
-				label = "lan2";
-				phy-handle = <&qca8337_1>;
-			};
-
-			port@3 {
-				reg = <3>;
-				label = "lan1";
-				phy-handle = <&qca8337_2>;
-			};
-
-			port@4 {
-				reg = <4>;
-				label = "wan";
-				phy-handle = <&qca8337_3>;
-			};
-
-			/*
-			 * 第二 CPU 口：port5 --MDI-- 内置 GE PHY -- GMAC0 -> eth0
-			 * 与 port6 构成双通路（对应 swconfig 的 vlan2="4 5"）。
-			 * 写法同树内 ipq5018-spnmx56.dts，phy-mode 取其 GMII。
-			 */
-			port@5 {
-				reg = <5>;
-				phy-handle = <&qca8337_4>;
-				phy-mode = "gmii";
-				ethernet = <&dp1>;
-				dsa-tag-protocol = "qca-8021q";
-			};
-
-			port@6 {
-				reg = <6>;
-				phy-mode = "sgmii";
-				ethernet = <&dp2>;
-				dsa-tag-protocol = "qca-8021q";
-				qca,sgmii-enable-pll;
-
-				fixed-link {
-					speed = <1000>;
-					full-duplex;
-				};
-			};
-		};
-	};
 
 };
 
 /* MAC0 -> GE Phy --- MDI --- QCA8337 Phy4(Port5) */
 /*
- * 外置 QCA8337 改由 qca-ssdk 作为第二个 ESS 设备驱动(device_id 1 ->
- * swconfig "switch1"),与厂商/QSDK 做法一致。
+ * 外置 QCA8337 由 qca-ssdk 作为第二个 ESS 设备驱动(device_id 1 ->
+ * swconfig "switch1")，与厂商/QSDK 做法一致。
  *
- * 刻意不再写成 mainline DSA 交换机:DSA 会在 CPU 链路的每帧 offset 12 处插
- * 2 字节 QCA tag,NSS 固件把 0x80xx 读成 ethertype、L3 解析失败并把 100% 流量
- * 例外给主机;且 DSA 用户端口没有 NSS 接口号,ECM 建不出加速表项。
+ * 刻意不用 mainline DSA 交换机：DSA 会在 CPU 链路上给每帧插 4 字节 802.1Q
+ * tag，且用户口没有 NSS 接口号。实测 DSA 少流上行比本方案慢约 6.8%
+ * （886 vs 951 Mbps），穷举 15 项后无可修点，详见 HANDOFF §246。
  *
- * ssdk 模式下两条 CPU 链路都是普通无 tag 以太网,一条一个 GMAC:
+ * ssdk 模式下两条 CPU 链路都是普通无 tag 以太网，一条一个 GMAC：
  *   port5 --MDI---- 内置 GE Phy -- GMAC0 -> eth0 -> br-lan
  *   port6 --SGMII-- uniphy        -- GMAC1 -> eth1 -> wan
  */
-/*
- * 外置 QCA8337 自本次改动起交给 DSA（qca8k）驱动，SSDK 只负责内部 ess-switch
- * （device 0）。两条 CPU 链路保持不变：
- *   port5 --MDI---- 内置 GE Phy -- GMAC0 -> eth0
- *   port6 --SGMII-- uniphy        -- GMAC1 -> eth1   ← DSA conduit
- * 原 SSDK 版配置（ess_switch1 + ar8327-initvals）见 git 历史。
- */
 &ess_instance {
-	num_devices = <1>;
+	num_devices = <2>;
+
+	ess_switch1: ess-switch1@1 {
+		device_id = <1>;
+		compatible = "qcom,ess-switch-qca83xx";
+		switch_access_mode = "mdio";
+		mdio-bus = <&mdio1>;
+
+		switch_cpu_bmp = <0x40>;
+		switch_lan_bmp = <0x0e>;
+		switch_wan_bmp = <0x30>;
+
+		qca,ar8327-initvals = <
+			0x04 0x07600000
+			0x08 0x01000000
+			0x0c 0x00000080
+			0x10 0x002613a0
+			0xe4 0x000aa545
+			0xe0 0xc74164de
+			0x7c 0x0000004e
+			0x94 0x000010ce
+		>;
+
+		qcom,port_phyinfo {
+			port@0 { port_id = <1>; phy_address = <0>; };
+			port@1 { port_id = <2>; phy_address = <1>; };
+			port@2 { port_id = <3>; phy_address = <2>; };
+			port@3 { port_id = <4>; phy_address = <3>; };
+		};
+	};
 };
 &ge_phy {
 	status = "okay";

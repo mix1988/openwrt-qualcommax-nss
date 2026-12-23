@@ -1,8 +1,17 @@
 #!/bin/sh
-# zram_size_mb defaults to half of RAM (~85 MiB on this 176 MB board); cap it.
+# zram_size_mb: 128 MiB.
+#   Kernel default would be RAM/2048 = ~85 MiB, but the stock cap of 64 MiB was
+#   too small once a proxy plugin (OpenClash/mihomo ~94 MB RSS, HomeProxy ~35 MB)
+#   is installed: plugin + a real traffic burst (NSS pbuf grows by ~26 MB) is more
+#   than 64 MiB of swap can absorb, and the box OOMs.
+#   Documentation/admin-guide/blockdev/zram.rst: "little point creating a zram of
+#   greater than twice the size of memory" (2:1 expected ratio) and "zram uses
+#   about 0.1% of the size of the disk when not in use" -- so declaring 128 MiB
+#   costs ~0.13 MB idle and only allocates RAM as pages are actually written.
+#   That is 128 MiB against a 322 MiB ceiling, i.e. still conservative.
 # lzo-rle: same speed as lzo, better ratio on zero pages, and it matches the
 # kernel default backend (KERNEL_ZRAM_DEF_COMP_LZORLE), so both layers agree.
-uci -q set system.@system[0].zram_size_mb='64'
+uci -q set system.@system[0].zram_size_mb='128'
 uci -q set system.@system[0].zram_comp_algo='lzo-rle'
 uci -q commit system
 exit 0
