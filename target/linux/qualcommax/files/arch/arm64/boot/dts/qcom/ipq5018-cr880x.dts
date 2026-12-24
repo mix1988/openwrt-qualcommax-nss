@@ -4,12 +4,13 @@
 //
 // ================= 已确认的两个问题与修复 =================
 //
-// 【修复1｜分区表：改回 qcom,smem-part 自适应（2026-12-24）】
-//   SMEM(MIBIB) 原始表 22 项，尾部 4 项 rootfs/rootfs_1/overlay/data 连续
-//   (0xa80000..0x7f00000 = 116.5MiB)。以前 qcom,smem-part 会把 rootfs 拆成
-//   36MiB 而 UBI 是按 116.5MiB 写的 → 挂不上；当时改成 fixed-partitions 19 项。
-//   现在内核补丁 0982 (qcomsmempart) 把连续 rootfs 链合并成一个 rootfs →
-//   用 qcom,smem-part + partition-0-art nvmem 子节点（同 cr881x 写法）。
+// 【修复1｜已验证成功】分区表来源
+//   uboot 会把「合并后的分区表」注入 DTB，但原来 DTS 自己写了
+//   partitions { compatible = "qcom,smem-part" } 把它顶掉了，内核改从 SMEM
+//   读到 22 个原始分区（rootfs 只有 36MB），而 UBI 是按 116.5MB 写入的。
+//   → 改成 fixed-partitions 显式定义 19 个分区（后 4 个合并）。
+//   ✅ 已验证：日志出现 "19 fixed-partitions partitions found"，
+//      "0x000000a80000-0x000007f00000 : rootfs" (116.5MB)
 //
 // 【修复2｜无效，保留无害】qpic,io_macro_clk_rates
 //   补上了能工作固件里的该属性，但没有解决 ECC 问题。保留。
@@ -183,15 +184,79 @@
 		#address-cells = <1>;
 		#size-cells = <1>;
 
-		/* 分区表自适应（同 cr881x / rax3000q）：不写死，qcomsmempart 从 SMEM(MIBIB) 读。
-		 * SMEM 表尾部 4 项 rootfs/rootfs_1/overlay/data 连续
-		 * (0xa80000..0x7f00000 = 116.5 MiB)；内核补丁 0982 会把它们并成一个 rootfs。
-		 */
+		/* 【修复1｜已验证成功】19 个分区，后 4 个合并为 116.5MB 的 rootfs */
 		partitions {
-			compatible = "qcom,smem-part";
+			compatible = "fixed-partitions";
+			#address-cells = <1>;
+			#size-cells = <1>;
 
-			partition-0-art {
+			partition@0 {
+				label = "0:sbl1";
+				reg = <0x0 0x80000>;
+				read-only;
+			};
+			partition@80000 {
+				label = "0:mibib";
+				reg = <0x80000 0x80000>;
+				read-only;
+			};
+			partition@100000 {
+				label = "0:bootconfig";
+				reg = <0x100000 0x40000>;
+				read-only;
+			};
+			partition@140000 {
+				label = "0:bootconfig1";
+				reg = <0x140000 0x40000>;
+				read-only;
+			};
+			partition@180000 {
+				label = "0:qsee";
+				reg = <0x180000 0x100000>;
+				read-only;
+			};
+			partition@280000 {
+				label = "0:qsee_1";
+				reg = <0x280000 0x100000>;
+				read-only;
+			};
+			partition@380000 {
+				label = "0:devcfg";
+				reg = <0x380000 0x40000>;
+				read-only;
+			};
+			partition@3c0000 {
+				label = "0:devcfg_1";
+				reg = <0x3c0000 0x40000>;
+				read-only;
+			};
+			partition@400000 {
+				label = "0:cdt";
+				reg = <0x400000 0x40000>;
+				read-only;
+			};
+			partition@440000 {
+				label = "0:cdt_1";
+				reg = <0x440000 0x40000>;
+				read-only;
+			};
+			partition@480000 {
+				label = "0:appsblenv";
+				reg = <0x480000 0x80000>;
+				read-only;
+			};
+			partition@500000 {
+				label = "0:appsbl";
+				reg = <0x500000 0x140000>;
+							};
+			partition@640000 {
+				label = "0:appsbl_1";
+				reg = <0x640000 0x140000>;
+				read-only;
+			};
+			partition@780000 {
 				label = "0:art";
+				reg = <0x780000 0x100000>;
 				read-only;
 
 				nvmem-layout {
@@ -201,13 +266,33 @@
 
 					hw_mac_addr: mac-address@0 {
 						compatible = "mac-base";
-						#nvmem-cell-cells = <1>;
 						reg = <0x0 0x6>;
+						#nvmem-cell-cells = <1>;
 					};
 				};
 			};
+			partition@880000 {
+				label = "0:training";
+				reg = <0x880000 0x80000>;
+				read-only;
+			};
+			partition@900000 {
+				label = "bdata";
+				reg = <0x900000 0x80000>;
+			};
+			partition@980000 {
+				label = "crash";
+				reg = <0x980000 0x80000>;
+			};
+			partition@a00000 {
+				label = "crash_log";
+				reg = <0xa00000 0x80000>;
+			};
+			partition@a80000 {
+				label = "rootfs";
+				reg = <0xa80000 0x7480000>;
+			};
 		};
-
 	};
 };
 
