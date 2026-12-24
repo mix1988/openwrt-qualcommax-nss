@@ -1,0 +1,84 @@
+From: CR880x port <noreply@localhost>
+Subject: [PATCH] mtd: parsers: qcomsmempart: merge the split rootfs partitions
+
+Some IPQ5018 boards (xiaomi,cr880x) have a SMEM partition table whose tail is split:
+  rootfs 36 MiB, rootfs_1 36 MiB, overlay 31 MiB, data 13.5 MiB (all contiguous,
+  0xa80000..0x7f00000 = 116.5 MiB).  OpenWrt flashes that span as one rootfs UBI,
+so using qcom,smem-part without merging leaves rootfs at 36 MiB and the UBI cannot
+attach (previously worked around by hard-coding a 19-entry fixed-partitions table).
+
+Merge a contiguous run rootfs[rootfs_1][overlay][data] back into the single rootfs
+partition after parsing.  Anything else is left untouched.
+
+--- a/drivers/mtd/parsers/qcomsmempart.c
++++ b/drivers/mtd/parsers/qcomsmempart.c
+@@ -6,6 +6,7 @@
+  */
+ 
+ #include <linux/ctype.h>
++#include <linux/string.h>
+ #include <linux/module.h>
+ #include <linux/mtd/mtd.h>
+ #include <linux/mtd/partitions.h>
+@@ -53,6 +54,52 @@
+ 	__le32 numparts;
+ 	struct smem_flash_pentry pentry[SMEM_FLASH_PTABLE_MAX_PARTS_V4];
+ } __packed __aligned(4);
++
++/*
++ * Some boards split the rootfs area over several consecutive SMEM entries:
++ * rootfs, rootfs_1, overlay[, data] - e.g. xiaomi,cr880x has
++ *   rootfs 36 MiB + rootfs_1 36 MiB + overlay 31 MiB + data 13.5 MiB
++ * = 116.5 MiB from 0xa80000 to 0x7f00000.
++ *
++ * OpenWrt flashes that whole span as one "rootfs" UBI, so exposing the
++ * split entries to the MTD layer breaks the boot (rootfs becomes 36 MiB
++ * and the UBI written for the merged partition cannot attach).
++ *
++ * Merge a rootfs run back into the single rootfs partition it used to be:
++ * only consecutive partitions with the known names rootfs_1, overlay and
++ * data that start exactly where the previous one ends take part.
++ */
++static void qcomsmem_merge_rootfs(struct mtd_partition *parts, int *nr_parts)
++{
++	int i, j, n = *nr_parts;
++
++	for (i = 0; i < n; i++) {
++		if (strcmp(parts[i].name, "rootfs"))
++			continue;
++
++		for (j = i + 1; j < n; j++) {
++			if (parts[j].offset != parts[j - 1].offset +
++						 parts[j - 1].size)
++				break;
++			if (strcmp(parts[j].name, "rootfs_1") &&
++			    strcmp(parts[j].name, "overlay") &&
++			    strcmp(parts[j].name, "data"))
++				break;
++			parts[i].size += parts[j].size;
++			kfree(parts[j].name);
++		}
++
++		if (j > i + 1) {
++			memmove(&parts[i + 1], &parts[j],
++				(n - j) * sizeof(*parts));
++			n -= j - i - 1;
++		}
++
++		break;
++	}
++
++	*nr_parts = n;
++}
+ 
+ static int parse_qcomsmem_part(struct mtd_info *mtd,
+ 			       const struct mtd_partition **pparts,
+@@ -152,6 +199,8 @@
+ 		j++;
+ 	}
+ 
++	qcomsmem_merge_rootfs(parts, &numparts);
++
+ 	pr_debug("SMEM partition table found: ver: %d len: %d\n",
+ 		 le32_to_cpu(ptable->version), tmpparts);
+ 	*pparts = parts;
