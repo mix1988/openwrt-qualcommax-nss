@@ -1,14 +1,17 @@
 From: CR880x port <noreply@localhost>
-Subject: [PATCH] mtd: parsers: qcomsmempart: merge the split rootfs partitions
+Subject: [PATCH] mtd: parsers: qcomsmempart: merge the split rootfs partitions on cr880x
 
-Some IPQ5018 boards (xiaomi,cr880x) have a SMEM partition table whose tail is split:
-  rootfs 36 MiB, rootfs_1 36 MiB, overlay 31 MiB, data 13.5 MiB (all contiguous,
-  0xa80000..0x7f00000 = 116.5 MiB).  OpenWrt flashes that span as one rootfs UBI,
-so using qcom,smem-part without merging leaves rootfs at 36 MiB and the UBI cannot
-attach (previously worked around by hard-coding a 19-entry fixed-partitions table).
+On xiaomi,cr880x the SMEM partition table tail is split into contiguous entries:
+  rootfs 36 MiB, rootfs_1 36 MiB, overlay 31 MiB, data 13.5 MiB
+  (0xa80000..0x7f00000 = 116.5 MiB).
+OpenWrt flashes that span as one rootfs UBI (the old hard-coded 19-partition
+fixed-partitions table had rootfs 0xa80000 0x7480000), so exposing only the
+36 MiB rootfs makes the UBI fail to attach.
 
-Merge a contiguous run rootfs[rootfs_1][overlay][data] back into the single rootfs
-partition after parsing.  Anything else is left untouched.
+Merge a contiguous run rootfs[rootfs_1][overlay][data] back into the single
+rootfs partition after parsing, but ONLY on xiaomi,cr880x: cr881x and
+rax3000q also use qcom,smem-part (they boot fine with their split table) and
+must not be changed by this patch.
 
 --- a/drivers/mtd/parsers/qcomsmempart.c
 +++ b/drivers/mtd/parsers/qcomsmempart.c
@@ -20,7 +23,7 @@ partition after parsing.  Anything else is left untouched.
  #include <linux/module.h>
  #include <linux/mtd/mtd.h>
  #include <linux/mtd/partitions.h>
-@@ -53,6 +54,52 @@
+@@ -53,6 +54,58 @@
  	__le32 numparts;
  	struct smem_flash_pentry pentry[SMEM_FLASH_PTABLE_MAX_PARTS_V4];
  } __packed __aligned(4);
@@ -42,6 +45,12 @@ partition after parsing.  Anything else is left untouched.
 +static void qcomsmem_merge_rootfs(struct mtd_partition *parts, int *nr_parts)
 +{
 +	int i, j, n = *nr_parts;
++
++	/* Only xiaomi,cr880x has the merged-rootfs UBI layout; leave
++	 * the other qcom,smem-part boards (cr881x, rax3000q) alone.
++	 */
++	if (!of_machine_is_compatible("xiaomi,cr880x"))
++		return;
 +
 +	for (i = 0; i < n; i++) {
 +		if (strcmp(parts[i].name, "rootfs"))
@@ -73,7 +82,7 @@ partition after parsing.  Anything else is left untouched.
  
  static int parse_qcomsmem_part(struct mtd_info *mtd,
  			       const struct mtd_partition **pparts,
-@@ -152,6 +199,8 @@
+@@ -152,6 +205,8 @@
  		j++;
  	}
  
