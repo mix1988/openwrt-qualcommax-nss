@@ -13,17 +13,19 @@ rootfs partition after parsing, but ONLY on xiaomi,cr880x: cr881x and
 rax3000q also use qcom,smem-part (they boot fine with their split table) and
 must not be changed by this patch.
 
+
 --- a/drivers/mtd/parsers/qcomsmempart.c
 +++ b/drivers/mtd/parsers/qcomsmempart.c
-@@ -6,6 +6,7 @@
+@@ -6,6 +6,8 @@
   */
  
  #include <linux/ctype.h>
 +#include <linux/string.h>
++#include <linux/of.h>
  #include <linux/module.h>
  #include <linux/mtd/mtd.h>
  #include <linux/mtd/partitions.h>
-@@ -53,6 +54,58 @@
+@@ -53,6 +55,58 @@
  	__le32 numparts;
  	struct smem_flash_pentry pentry[SMEM_FLASH_PTABLE_MAX_PARTS_V4];
  } __packed __aligned(4);
@@ -82,7 +84,7 @@ must not be changed by this patch.
  
  static int parse_qcomsmem_part(struct mtd_info *mtd,
  			       const struct mtd_partition **pparts,
-@@ -152,6 +205,8 @@
+@@ -152,6 +206,8 @@
  		j++;
  	}
  
