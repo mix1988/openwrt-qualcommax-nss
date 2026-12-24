@@ -42,6 +42,14 @@ ipq50xx_setup_interfaces()
 			"1:lan:1" "2:lan:2" "3:lan:3" \
 			"4:wan"
 		;;
+	xiaomi,cr881x)
+		# YT9215 swconfig（不是 DSA）: port4 (内置GE PHY->dp1/eth0) = WAN;
+		# port8 (SGMII->dp2/eth1) = LAN。DTS: port0..2=lan1..3, port3=wan。
+		ucidef_add_switch "switch0" \
+			"4u@eth0" "8u@eth1" \
+			"0:lan:1" "1:lan:2" "2:lan:3" \
+			"3:wan"
+		;;
 	cmcc,rax3000q|\
 	cmcc,rax3000qy)
 		ucidef_add_switch "switch1" \
