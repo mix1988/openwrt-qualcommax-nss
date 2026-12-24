@@ -1,0 +1,39 @@
+From: Julius Bairaktaris <julius@bairaktaris.de>
+Subject: [PATCH] wifi: ath11k: refill the RX buffers of a reap that completed no MSDU
+
+ath11k_dp_process_rx() returns early when a reap completed no MSDU. The
+buffers it took are then not replaced, and those of an MSDU the device has
+not finished writing stay on the on-stack list and leak.
+
+Process and refill whatever was taken.
+ath11k_dp_rx_process_received_packets() returns at once for an empty list,
+and frees an MSDU whose last buffer is missing.
+
+Fixes: a1775e732eb9 ("ath11k: avoid additional access to ath11k_hal_srng_dst_num_free")
+Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
+---
+ drivers/net/wireless/ath/ath11k/dp_rx.c | 5 +----
+ 1 file changed, 1 insertion(+), 4 deletions(-)
+
+[adapted to backports-6.18.67 + local patches: the early return is dropped and the now-unused exit: label is removed; the kfree(rx_buf_id[]) loop from 999-336-0002 is kept]
+
+--- a/drivers/net/wireless/ath/ath11k/dp_rx.c
++++ b/drivers/net/wireless/ath/ath11k/dp_rx.c
+@@ -3617,9 +3617,6 @@
+ 
+ 	spin_unlock_bh(&srng->lock);
+ 
+-	if (unlikely(!total_msdu_reaped))
+-		goto exit;
+-
+ 	for (i = 0; i < ab->num_radios; i++) {
+ 		if (!num_buffs_reaped[i])
+ 			continue;
+@@ -3632,7 +3629,6 @@
+ 		ath11k_dp_rxbufs_replenish(ab, i, rx_ring, num_buffs_reaped[i],
+ 					   ab->hw_params.hal_params->rx_buf_rbm, rx_buf_id[i]);
+ 	}
+-exit:
+ 	for (i = 0; i < MAX_RADIOS; i++)
+ 		kfree(rx_buf_id[i]);
+ 
