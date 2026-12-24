@@ -71,7 +71,7 @@ uci set wireless.default_radio1.network='lan'
 
 # ---------------------------------------------------------------------------
 # 射频参数（2026-11-27 归档：与设备实测配置 02_uci.txt 完全一致）
-#   2.4G : channel=auto / HE40 / noscan=1 / country=CN / txpower=20 / cell_density=0
+#   2.4G : channel=auto / HE40 / noscan=1 / country=CN / txpower=23 / cell_density=0
 #          ⇒ 不锁信道，让 ACS 自己选（实测 clean 信道吞吐最高）
 #   5G   : channel=36 / HE160 / noscan=0 / country=US / txpower=26
 # 只在「用户尚未改过」时写入，避免覆盖用户自己的调优。
@@ -126,8 +126,8 @@ case "$pa_type" in
 		uci -q set wireless.radio0.txpower='23'
 		;;
 	*)
-		# 内置 PA（M79）或未知：保守值
-		uci -q set wireless.radio0.txpower='20'
+		# 内置 PA（M79）或未知：用户要求 2.4G 统一 23 dBm（2026-12-24）
+		uci -q set wireless.radio0.txpower='23'
 		;;
 esac
 uci -q set wireless.radio1.txpower='26'
