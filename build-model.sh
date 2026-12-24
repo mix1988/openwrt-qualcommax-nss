@@ -67,6 +67,14 @@ rm -f  staging_dir/target-aarch64_cortex-a53_musl/stamp/.package_install
 rm -rf build_dir/target-aarch64_cortex-a53_musl/linux-qualcommax_ipq50xx/root.*
 rm -f  build_dir/target-aarch64_cortex-a53_musl/linux-qualcommax_ipq50xx/image-*.stamp
 
+
+# ⑥b 清旧镜像产物：输出文件名带版本码（VERSION_CODE），每次 build 不会覆盖旧文件
+#     → 必须手动清，否则 bin/targets/... 里会积十几版（曾积到 623MB / 10 版）
+rm -f bin/targets/qualcommax/ipq50xx/openwrt-*.bin
+rm -f bin/targets/qualcommax/ipq50xx/openwrt-*.ubi
+rm -f bin/targets/qualcommax/ipq50xx/openwrt-*.itb
+rm -f bin/targets/qualcommax/ipq50xx/openwrt-*.manifest
+
 # ⑦ 可选：强制重建 mac80211
 if [ "$CLEANWIFI" = "1" ]; then
         echo "=== 强制清理 mac80211 / backports ==="
