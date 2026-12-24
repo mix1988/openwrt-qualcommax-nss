@@ -9,23 +9,27 @@ fixed-partitions table had rootfs 0xa80000 0x7480000), so exposing only the
 36 MiB rootfs makes the UBI fail to attach.
 
 Merge a contiguous run rootfs[rootfs_1][overlay][data] back into the single
-rootfs partition after parsing, but ONLY on xiaomi,cr880x: cr881x and
-rax3000q also use qcom,smem-part (they boot fine with their split table) and
-must not be changed by this patch.
+rootfs partition after parsing, but ONLY when the whole table is exactly this
+22-entry expanded layout: n == 22, entries 18..21 are rootfs/rootfs_1/overlay/
+data and contiguous.  Other cr880x partition tables also exist without the
+expanded partition (19 entries rootfs 48 + rootfs_1 48 + TZPARAM + TZBAK, or
+16 entries rootfs 110 MiB), and other boards (cr881x: 30+30+57.5) use
+qcom,smem-part as well: they must stay untouched.
+
+
 
 
 --- a/drivers/mtd/parsers/qcomsmempart.c
 +++ b/drivers/mtd/parsers/qcomsmempart.c
-@@ -6,6 +6,8 @@
+@@ -6,6 +6,7 @@
   */
  
  #include <linux/ctype.h>
 +#include <linux/string.h>
-+#include <linux/of.h>
  #include <linux/module.h>
  #include <linux/mtd/mtd.h>
  #include <linux/mtd/partitions.h>
-@@ -53,6 +55,58 @@
+@@ -53,6 +54,77 @@
  	__le32 numparts;
  	struct smem_flash_pentry pentry[SMEM_FLASH_PTABLE_MAX_PARTS_V4];
  } __packed __aligned(4);
@@ -44,14 +48,33 @@ must not be changed by this patch.
 + * only consecutive partitions with the known names rootfs_1, overlay and
 + * data that start exactly where the previous one ends take part.
 + */
++/*
++ * The "expanded" xiaomi,cr880x SMEM layout (22 entries): the tail is
++ * rootfs, rootfs_1, overlay, data, contiguous, 36+36+31+13.5 MiB.
++ * Other cr880x partition tables exist (e.g. 19 entries rootfs 48 + rootfs_1 48
++ * + TZPARAM + TZBAK, or 16 entries rootfs 110 MiB) and must NOT be merged.
++ */
++static bool qcomsmem_is_expanded_cr880x(struct mtd_partition *parts, int n)
++{
++	if (n != 22)
++		return false;
++	if (strcmp(parts[18].name, "rootfs") ||
++	    strcmp(parts[19].name, "rootfs_1") ||
++	    strcmp(parts[20].name, "overlay") ||
++	    strcmp(parts[21].name, "data"))
++		return false;
++	if (parts[19].offset != parts[18].offset + parts[18].size ||
++	    parts[20].offset != parts[19].offset + parts[19].size ||
++	    parts[21].offset != parts[20].offset + parts[20].size)
++		return false;
++	return true;
++}
++
 +static void qcomsmem_merge_rootfs(struct mtd_partition *parts, int *nr_parts)
 +{
 +	int i, j, n = *nr_parts;
 +
-+	/* Only xiaomi,cr880x has the merged-rootfs UBI layout; leave
-+	 * the other qcom,smem-part boards (cr881x, rax3000q) alone.
-+	 */
-+	if (!of_machine_is_compatible("xiaomi,cr880x"))
++	if (!qcomsmem_is_expanded_cr880x(parts, n))
 +		return;
 +
 +	for (i = 0; i < n; i++) {
@@ -84,7 +107,7 @@ must not be changed by this patch.
  
  static int parse_qcomsmem_part(struct mtd_info *mtd,
  			       const struct mtd_partition **pparts,
-@@ -152,6 +206,8 @@
+@@ -152,6 +224,8 @@
  		j++;
  	}
  
