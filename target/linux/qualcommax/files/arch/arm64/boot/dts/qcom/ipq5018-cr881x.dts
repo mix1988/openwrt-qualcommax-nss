@@ -44,7 +44,7 @@
 	};
 
 	chosen {
-		bootargs-append = " ubi.mtd=rootfs root=/dev/ubiblock0_1 coherent_pool=2M slab_max_order=1";
+		bootargs-append = " ubi.mtd=rootfs root=/dev/ubiblock0_1 coherent_pool=2M earlycon keep_bootcon clk_ignore_unused pd_ignore_unused slab_max_order=1";
 		stdout-path = "serial0:115200n8";
 	};
 
@@ -180,12 +180,14 @@
 
 &wifi {
 	qcom,rproc = <&q6_wcss_pd1>;
+	qcom,userpd-subsys-name = "q6v5_wcss_userpd1";
 	qcom,bdf-addr = <0x4c400000>;
-	qcom,m3-dump-addr = <0x4de00000>;
+	qcom,caldb-addr = <0x4de00000>;
+	qcom,m3-dump-addr = <0x4e600000>;
 
 	/* B 版 2.4G BDF：board-xiaomi_cr881x.ipq5018 内 qmi-board-id=35 (0x23) */
 	qcom,board_id = <0x23>;
-	qcom,ath11k-fw-memory-mode = <2>;
+	qcom,ath11k-fw-memory-mode = <1>;
 
 	ieee80211-freq-limit = <2400000 2483000>;
 
@@ -196,11 +198,12 @@
 	qcom,rproc = <&q6_wcss_pd2>;
 	qcom,userpd-subsys-name = "q6v5_wcss_userpd2";
 	qcom,bdf-addr = <0x4d100000>;
-	qcom,m3-dump-addr = <0x4df00000>;
+	qcom,caldb-addr = <0x4e000000>;
+	qcom,m3-dump-addr = <0x4e500000>;
 
 	/* B 版 5G BDF：board-xiaomi_cr881x.qcn6122 内 qmi-board-id=96 (0x60) */
 	qcom,board_id = <0x60>;
-	qcom,ath11k-fw-memory-mode = <2>;
+	qcom,ath11k-fw-memory-mode = <1>;
 	nss-radio-priority = <1>;
 
 	ieee80211-freq-limit = <5150000 5850000>;
@@ -473,4 +476,27 @@
 	status = "okay";
 	/delete-property/ resets;
 	/delete-property/ reset-names;
+};
+
+
+/*
+ * Q6 multipd memory layout: copy of the 12-16 hzyitc 55 MiB map used by
+ * ipq5018-cr880x.dts (single QCN6122).  BDF/CalDB/M3 dump addresses below
+ * (wifi/wifi1) must stay in sync with this map.
+ */
+&{/reserved-memory} {
+	q6_region: wcss@4b000000 {
+		no-map;
+		reg = <0x0 0x4b000000 0x0 0x3700000>;
+	};
+
+	ramoops: ramoops@4f900000 {
+		compatible = "ramoops";
+		reg = <0x0 0x4f900000 0x0 0x100000>;
+		record-size = <0x10000>;
+		console-size = <0x40000>;
+		pmsg-size = <0x20000>;
+		ftrace-size = <0x0>;
+		ecc-size = <16>;
+	};
 };

@@ -165,10 +165,12 @@
 /* 2.4G（IPQ5018 内置） */
 &wifi {
 	qcom,rproc = <&q6_wcss_pd1>;
+	qcom,userpd-subsys-name = "q6v5_wcss_userpd1";
 	qcom,bdf-addr = <0x4c400000>;
-	qcom,m3-dump-addr = <0x4de00000>;
+	qcom,caldb-addr = <0x4de00000>;
+	qcom,m3-dump-addr = <0x4e600000>;
 	qcom,board_id = <0x24>;
-	qcom,ath11k-fw-memory-mode = <2>;
+	qcom,ath11k-fw-memory-mode = <1>;
 
 	ieee80211-freq-limit = <2400000 2483000>;
 
@@ -180,10 +182,11 @@
 	qcom,rproc = <&q6_wcss_pd2>;
 	qcom,userpd-subsys-name = "q6v5_wcss_userpd2";
 	qcom,bdf-addr = <0x4d100000>;
-	qcom,m3-dump-addr = <0x4df00000>;
+	qcom,caldb-addr = <0x4e000000>;
+	qcom,m3-dump-addr = <0x4e500000>;
 	qcom,board_id = <0x60>;
 	nss-radio-priority = <1>;
-	qcom,ath11k-fw-memory-mode = <2>;
+	qcom,ath11k-fw-memory-mode = <1>;
 
 	ieee80211-freq-limit = <5150000 5850000>;
 
@@ -447,3 +450,25 @@
 reg = <0x0 0x40000000 0x0 0x10000000>;/* 256 MB，不依赖 U-Boot 修正 */
 };
 
+
+/*
+ * Q6 multipd memory layout: copy of the 12-16 hzyitc 55 MiB map used by
+ * ipq5018-cr880x.dts (single QCN6122).  BDF/CalDB/M3 dump addresses below
+ * (wifi/wifi1) must stay in sync with this map.
+ */
+&{/reserved-memory} {
+	q6_region: wcss@4b000000 {
+		no-map;
+		reg = <0x0 0x4b000000 0x0 0x3700000>;
+	};
+
+	ramoops: ramoops@4f900000 {
+		compatible = "ramoops";
+		reg = <0x0 0x4f900000 0x0 0x100000>;
+		record-size = <0x10000>;
+		console-size = <0x40000>;
+		pmsg-size = <0x20000>;
+		ftrace-size = <0x0>;
+		ecc-size = <16>;
+	};
+};
