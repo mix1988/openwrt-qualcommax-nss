@@ -1,11 +1,13 @@
 # OpenWrt qualcommax NSS 基线（IPQ50xx / IPQ807x / IPQ60xx）
 
 **派生自** [qosmio/openwrt-ipq](https://github.com/qosmio/openwrt-ipq) 分支 `swconfig-6.18`，
-在其基础上完成安全加固、内存调优、IPQ50xx 实测验证与多个自研组件。
+在其基础上完成安全加固、内存调优、xiaomi_cr880x 实机验证与多个自研组件。
 
 **定位**：一份可用于多机型的共享基线。机型差异只体现在
 `target/linux/qualcommax/image/*.mk` 与 `.config`；安全补丁与内存调优属于通用 Linux 层，
 新增机型自动生效。
+
+> **验证状态（截至 2026-12-28）**：当前基线实机验证过的机型只有 **`xiaomi_cr880x`**（测试机 CR8808 M79/xpa；历史发布另有 Redmi AX3000 实机验证）。`xiaomi_cr881x` 已编译但未实机测试；`cmcc_rax3000q` 的历史版本已实机验证，但当前 6.18.68 基线未重新实测。其它 IPQ50xx 机型以及 **IPQ60xx、IPQ807x 全部未测试**。详见[第四节](#四机型范围与实测状态)。
 
 ---
 
@@ -14,7 +16,7 @@
 - [一、本仓库的原创工作](#一本仓库的原创工作)
 - [二、归属说明](#二归属说明)
 - [三、版本矩阵](#三版本矩阵)
-- [四、支持的机型](#四支持的机型)
+- [四、机型范围与实测状态](#四机型范围与实测状态)
 - [五、NSS 支持情况与性能基线](#五nss-支持情况与性能基线)
 - [六、coldboot（冷启动校准）](#六coldboot冷启动校准)
 - [七、内存与系统调优](#七内存与系统调优)
@@ -75,7 +77,7 @@ package/kernel/mac80211/patches/nss/
 | **DSA → SSDK/swconfig** | 移除 DSA qca8k / tag_8021q 相关补丁 17 个（generic/pending 13 + qualcommax 4）+ qca-nss-dp 1 个。因此 OpenWrt 25.12.6 引入的「ipq50xx QCA8337 DSA 固定链路」回归对本树不适用（DTS 中 DSA switch 节点为 0） |
 | **内存布局重排** | `reserved-memory` 按双 radio（IPQ5018 + QCN6122）重新划分，各自独立的 BDF / caldb / m3-dump / etr-dump 区段 |
 
-### 1.6 实测基线与方法论
+### 1.6 实测基线与方法论（xiaomi_cr880x）
 
 ```
 2.4G 下行（IPQ5018，HE40，2SS）
@@ -137,15 +139,22 @@ package/kernel/mac80211/patches/nss/
 
 ---
 
-## 四、支持的机型
+## 四、机型范围与实测状态
 
-### 4.1 IPQ50xx（主要验证平台）
+> **口径**：本仓库只把实际跑过硬件的机型标为“已实机验证”；未在本仓库 `build-model.sh` 编译/验证范围内的机型一律标“未测试”。`build-model.sh` 当前只提供 `xiaomi_cr880x`、`xiaomi_cr881x`、`cmcc_rax3000q` 三个目标；其它机型仅有上游 device 定义。
+
+### 4.1 IPQ50xx
+
+| 编译目标 | 实测状态 |
+|---|---|
+| `xiaomi_cr880x`（CR8806 / CR8808 / CR8809 / Redmi AX3000） | ✅ **已实机验证**：当前测试机 **CR8808 M79/xpa**；历史发布另有 **Redmi AX3000** 实机验证。**CR8806、CR8809 未实机测试。** |
+| `xiaomi_cr881x` | ⚠️ **已编译（2026-12-28），未实机测试。** |
+| `cmcc_rax3000q`（RAX3000Q / RAX3000QY） | ✅ **历史版本已实机验证（RAX3000Q/QY）**；⚠️ **当前 6.18.68 基线未重新实机验证。** |
+
+以下 IPQ50xx 机型**不在本仓库 `build-model.sh` 编译/验证范围**，仅有上游 device 定义，均 **未测试**：
 
 ```
-xiaomi_cr880x    ← CR8806 / CR8808 / CR8809 / Redmi AX3000（主要测试机）
-xiaomi_cr881x
 xiaomi_ax6000
-cmcc_rax3000q
 cmcc_pz-l8
 glinet_gl-b3000
 elecom_wrc-x3000gs2
@@ -157,7 +166,9 @@ zyxel_scr50axe
 
 硬件构成：IPQ5018（2.4G + 交换 + NSS） + QCN6122（5G）
 
-### 4.2 IPQ807x（含红米 AX6）
+### 4.2 IPQ807x（未测试）
+
+**❌ 未测试：本仓库未编译、未实机验证任何 IPQ807x 机型。** 以下仅是上游 `ipq807x.mk` 中的 device 定义：
 
 ```
 redmi_ax6          ← IPQ8071A
@@ -171,10 +182,11 @@ tplink_deco-x80-5g / eap620hd-v1 / eap660hd-v1
 yuncore_ax880 / zbtlink_zbt-z800ax / zte_mf269 / zyxel_nbg7815 / nwa210ax
 ```
 
-> **`Device/redmi_ax6` 定义已存在于 `ipq807x.mk`，无需新增。**
-> 但本基线**未在 AX6 实机验证**；安全补丁与内存调优属通用层，需实测确认。
+> `Device/redmi_ax6` 定义虽然在上游 `ipq807x.mk` 中存在，但本基线**未在 AX6 或其它 IPQ807x 机型上实机验证**；安全补丁与内存调优属通用层，仍需实测确认。
 
-### 4.3 IPQ60xx
+### 4.3 IPQ60xx（未测试）
+
+**❌ 未测试：本仓库未编译、未实机验证任何 IPQ60xx 机型。** 以下仅是上游 `ipq60xx.mk` 中的 device 定义：
 
 ```
 netgear_wax610 / wax610y / wax620 ...
@@ -184,7 +196,7 @@ netgear_wax610 / wax610y / wax620 ...
 
 ## 五、NSS 支持情况与性能基线
 
-### 5.1 IPQ5018 + QCN6122 实测结果
+### 5.1 xiaomi_cr880x（IPQ5018 + QCN6122）实测结果
 
 | 功能 | 状态 | 备注 |
 |---|---|---|
@@ -198,14 +210,14 @@ netgear_wax610 / wax610y / wax620 ...
 | Mesh 卸载 | ⚠️ | 有基础支持，未全面验证 |
 | IPsec / TLS / CAPWAP | ❌ | NSS FW 12.5 不提供（平台限制，与固件版本无关） |
 
-> 上表仅列**在 IPQ50xx 上实际验证过**的项目。
+> 上表仅列**在本仓库测试机 xiaomi_cr880x 上实际验证过**的项目。
 > 原仓库的 IPQ807x / IPQ60xx 矩阵（TUNIPIP6 / L2TPV2 / MAP_T / TUN6RD / GRE / PPTP /
 > IGS / VXLAN / MATCH / MIRROR 等）来自原作者在 IPQ807x 上的测试，**未在本基线复测**，
 > 因此不作断言。
 
 ### 5.2 性能数据
 
-见[§1.6](#16-实测基线与方法论)。
+见[§1.6](#16-实测基线与方法论xiaomi_cr880x)。
 
 ### 5.3 NSS 缓冲水位
 
@@ -223,6 +235,8 @@ n2h_high_water_core0 = 16336（小米原厂 stock 值，见 qca-nss-pbuf.init �
 ---
 
 ## 六、coldboot（冷启动校准）
+
+> 本节运行态实测来自本仓库测试机 xiaomi_cr880x；其它平台未实机验证。
 
 ### 6.1 各平台实际配置（源码级验证）
 
@@ -274,7 +288,7 @@ cbcal_restart_fw = true  ⇒ 收到该指示后驱动重启固件
                + qcom,caldb-addr = <0x4e800000>
   · ath11k/906：关闭 ipq6018 的 coldboot（该平台 remoteproc 重启不可用）
 
-现状：双 radio 正常启动，coldboot 保持启用
+现状（xiaomi_cr880x）：双 radio 正常启动，coldboot 保持启用
 ```
 
 ### 6.4 ⚠️ 已知项：注释与代码不一致（待核实）
@@ -293,7 +307,7 @@ Consequently the working combination on this board is
 
 ```
 ⇒ 注释与代码矛盾（自基线 1cbf36db6a 起即如此，非本次改动引入）
-⇒ 该组合实测正常工作（双 radio 启动、344 Mbps 无回退）
+⇒ 该组合在 xiaomi_cr880x 上实测正常工作（双 radio 启动、344 Mbps 无回退）
 ⇒ 暂不改动，列为待核实项：确认注释为陈旧描述，或代码需改回 false
 ```
 
@@ -309,7 +323,7 @@ OpenWrt commit b0422af：
    qmi responses, appearing to hang. Leave coldboot calibration disabled for now."
 
 ⇒ 上游对 ipq60xx / ipq50xx 家族仍持保守态度
-⇒ IPQ50xx 上该组合实测可用，但 multipd 下每个 user PD 各执行一次校准
+⇒ xiaomi_cr880x 上该组合实测可用，但 multipd 下每个 user PD 各执行一次校准
    会导致多次 root 重启；若要「仅 leader 执行 + 串行化」需修改驱动，当前未做
 ```
 
@@ -494,7 +508,7 @@ grep -nE 'error:' /tmp/build-<机型>.log      # 真实错误（不要只看 tai
 | **musl CVE-2026-107891** | ✅ 已加补丁（`toolchain/musl/patches/007-regex-avoid-int-overflow-in-regcomp.patch`，取自上游 7813e9119e）；待编译验证 |
 | **coldboot 注释与代码不一致** | 见 [§6.4](#64-️-已知项注释与代码不一致待核实) |
 | **cr881x / cmcc_rax3000q** | ✅ `slab_max_order=1` 已同步到两台机型的 DTS bootargs（三机型一致） |
-| **红米 AX6 实机验证** | `Device/redmi_ax6` 已定义，未实机测试 |
+| **IPQ807x / 红米 AX6 实机验证** | 全部 IPQ807x 机型（含 `Device/redmi_ax6`）均未编译、未实机测试 |
 
 ### 10.2 已知限制
 
