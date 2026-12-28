@@ -8,8 +8,12 @@
 #      与 ipq-wifi-redmi_ax3000 互相冲突。
 #
 # 数据来源：QSDK 11.5 官方工程 package/firmware/ipq-wifi/board-cmcc_rax3000q.*
+# 原始文件（QSDK）：
 #   board-cmcc_rax3000q.ipq5018  2.4G  board_id=36  md5 14171266eb42f9e6b765b0e2eefbe36e
 #   board-cmcc_rax3000q.qcn6122  5G    board_id=96  md5 9722ec830818059909c8e40a917995e9
+# 当前文件（2026-12-28 V-FIX：2.4G BDF 的 0x45C 03→00，对齐 cr880x 的 b36 世代位）：
+#   board-cmcc_rax3000q.ipq5018  2.4G  board_id=36  md5 31ce2bcfbbdf0b019cbebc48f2c17dd2
+#   board-cmcc_rax3000q.qcn6122  5G    board_id=96  md5 9722ec830818059909c8e40a917995e9（未改）
 
 include $(TOPDIR)/rules.mk
 

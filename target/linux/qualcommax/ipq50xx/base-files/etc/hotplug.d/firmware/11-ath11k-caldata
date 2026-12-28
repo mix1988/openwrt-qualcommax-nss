@@ -17,6 +17,24 @@ caldata_part() {
 
 . /lib/functions/caldata.sh
 
+# ⚠️ caldata_patch_data 的 xor() 按「大端 16 位字」计算校验和增量：
+#    · 传 2 字节（4 个 hex 字符）时正确 —— ath11k_patch_mac / ath11k_set_macflag 就是这么用的
+#    · 传 1 字节（2 个 hex 字符）时，xor() 把它当成 0x00NN，
+#      而该字节在文件里实际是某个 16 位字的高字节，增量应为 0xNN00
+#      => 校验和的高字节被改错，最终 XOR(全文件) != 0xFFFF，固件会拒绝 caldata
+#    => 单字节改动必须连同相邻字节组成完整 2 字节再传入
+caldata_patch_byte() {
+	local off=$1 val=$2 tgt=${3:-/lib/firmware/$FIRMWARE}
+	local nxt cur
+
+	nxt=$(hexdump -v -n 1 -s $((off + 1)) -e '1/1 "%02x"' "$tgt")
+	[ -n "$nxt" ] || { caldata_die "read byte after $off failed"; }
+	cur=$(hexdump -v -n 2 -s $off -e '1/1 "%02x"' "$tgt")
+	[ "$cur" = "${val}${nxt}" ] && return 0
+
+	caldata_patch_data "${val}${nxt}" $off 0xa "$tgt"
+}
+
 board=$(board_name)
 
 case "$FIRMWARE" in
@@ -29,6 +47,9 @@ caldata_extract "$(caldata_part)" 0x1000 0x20000
 else
 caldata_extract "$(caldata_part)" 0x1000 0x20000
 fi
+# 2.4G 世代字段对齐 cr880x 的 V-FIX 组合（RAX b36 BDF 已置 0x45C=00）
+caldata_patch_byte 0x45c 00
+caldata_patch_byte 0x212 01
 ;;
 	xiaomi,cr880x|\
 	xiaomi,cr881x|\
@@ -44,23 +65,6 @@ fi
 		#   0x212 : 2.7 世代标志，2.7 起为 0x01（原 0x00；官方 2.7 两个版本都是 0x01）
 		# 注意不要改：0x471（非世代标志）、0x11FD2（PA 类型 ipa=0）、0x3B（boarddata revision）
 		#
-		# ⚠️ caldata_patch_data 的 xor() 按「大端 16 位字」计算校验和增量：
-		#    · 传 2 字节（4 个 hex 字符）时正确 —— ath11k_patch_mac / ath11k_set_macflag 就是这么用的
-		#    · 传 1 字节（2 个 hex 字符）时，xor() 把它当成 0x00NN，
-		#      而该字节在文件里实际是某个 16 位字的高字节，增量应为 0xNN00
-		#      => 校验和的高字节被改错，最终 XOR(全文件) != 0xFFFF，固件会拒绝 caldata
-		#    => 单字节改动必须连同相邻字节组成完整 2 字节再传入
-		caldata_patch_byte() {
-			local off=$1 val=$2 tgt=${3:-/lib/firmware/$FIRMWARE}
-			local nxt cur
-
-			nxt=$(hexdump -v -n 1 -s $((off + 1)) -e '1/1 "%02x"' "$tgt")
-			[ -n "$nxt" ] || { caldata_die "read byte after $off failed"; }
-			cur=$(hexdump -v -n 2 -s $off -e '1/1 "%02x"' "$tgt")
-			[ "$cur" = "${val}${nxt}" ] && return 0
-
-			caldata_patch_data "${val}${nxt}" $off 0xa "$tgt"
-		}
 		caldata_patch_byte 0x45c 00
 		caldata_patch_byte 0x212 01
 		;;
