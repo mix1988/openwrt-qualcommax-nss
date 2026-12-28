@@ -11,7 +11,7 @@
 
 > **补丁与定制改动清单**：见 [PATCHES.md](PATCHES.md)。
 
-> **本版已知问题与排查结论（20261227-backports67-musl）**：见 [§10.3](#103-本版已知问题)。LuCI DHCP 选项缺失下一版修复；AX210 2.4G 重连的 OpenWrt 社区根因已定位（本版 IPQ5018 2.4G 射频固件已是 2.7.0.1）；本机 Windows 异常待复测。
+> **本版已知问题与排查结论（20261227-backports67-musl）**：见 [§10.3](#103-本版已知问题)。LuCI DHCP 选项缺失下一版修复；AX210 2.4G 社区根因已定位（本版已用 2.7.0.1 固件）；xiaomi_cr881x 现场反馈无线已正常但 WAN 口 DHCP 获取不到 IP（下一版修复）。
 
 ---
 
@@ -152,7 +152,7 @@ package/kernel/mac80211/patches/nss/
 | 编译目标 | 实测状态 |
 |---|---|
 | `xiaomi_cr880x`（CR8806 / CR8808 / CR8809 / Redmi AX3000） | ✅ **已实机验证**：当前测试机 **CR8808 M79/xpa**；历史发布另有 **Redmi AX3000** 实机验证。**CR8806、CR8809 未实机测试。** |
-| `xiaomi_cr881x` | ⚠️ **已编译（2026-12-28），未实机测试。** |
+| `xiaomi_cr881x` | ⚠️ **已编译（2026-12-28），本项目未实机测试。** 2026-12-28 第三方现场反馈：无线已正常，但 WAN 口 DHCP 获取不到 IP（见 §10.3.3；本项目尚未复现）。 |
 | `cmcc_rax3000q`（RAX3000Q / RAX3000QY） | ✅ **历史版本已实机验证（RAX3000Q/QY）**；⚠️ **当前 6.18.68 基线未重新实机验证。** |
 
 以下 IPQ50xx 机型**不在本仓库 `build-model.sh` 编译/验证范围**，仅有上游 device 定义，均 **未测试**：
@@ -548,6 +548,12 @@ grep -nE 'error:' /tmp/build-<机型>.log      # 真实错误（不要只看 tai
 - **LWN 6.18.42 线索**：[LWN 1087414](https://lwn.net/Articles/1087414/) 是一条 Framework 13 用户的 Linux 6.18.42 反馈，同时提到 AX210 和显示问题，但未说明 2.4G，也未给出 AP 信息或 dmesg。6.18.42 的 iwlwifi 改动是边界校验、TAS/WoWLAN 路径修复；后续 6.18.43–6.18.68 的变更日志中未发现针对 AX210 2.4G 的修复或回退。该反馈是客户端 Linux `iwlwifi`，而本版 AP 镜像没有 `iwlwifi`，不能作为本版 AP 根因。
 - **本机 Windows 未解现象（2026-12-23，6.18.68 基线）**：测试 PC 的 AX210 在把 Windows 无线模式改为 802.11n 后，2.4 GHz 持续报“特定的网络不可用”；AP 设置恢复默认、手机 2.4 GHz 正常、AX210 5 GHz 正常后，这台 PC 仍失败，hostapd 未收到关联帧。怀疑是客户端驱动状态，未最终定位；最终 20261227 镜像尚未重新复测。该现象与上述社区 WPA 握手失败不同。
 - **临时规避/下一步**：AX210 先用 5 GHz，或换用手机等其他客户端；把 Windows 的 `802.11n/ac/ax Wireless Mode` 恢复为默认 `802.11ax`，更新/重装客户端驱动后复测。若仍复现，先采集 PC 驱动信息与 AP 的 hostapd/ath11k 日志，再决定是否需要 AP 侧改动；不先承诺 AP 补丁。
+
+#### 10.3.3 xiaomi_cr881x WAN 口 DHCP 获取不到 IP（现场反馈；下一版修复）
+
+- **反馈**：2026-12-28 21:28 论坛反馈（用户转发截图）：CR881x 无线已正常，但“WAN口 DHCP不到IP地址”。同帖提到为 CR881x 补了脚本/构建分支；未提供 dmesg、日志、构建号或镜像文件名。
+- **当前代码状态**：当前 20261227 镜像的 xiaomi_cr881x rootfs 已包含 `02_network` 的 `xiaomi,cr881x` 分支（commit `3b402d19cc`，YT9215 swconfig：`4u@eth0`/`8u@eth1`，port0–2=lan、port3=wan）；此前缺失的无线 caldata 分支也已补齐，与“无线正常”的反馈方向一致。**如果反馈者刷的是未包含 `3b402d19cc` 的旧 CR881x 测试构建，WAN/LAN 对调仍可能存在；需先确认测试镜像版本。**
+- **影响/下一步**：目前只有现场反馈，缺日志，根因未定；**列为下一版修复项**。先复现并确认是端口映射（物理 WAN 口/VLAN/CPU 端口）、接口配置还是 YT9215/驱动问题，再改代码；不要无日志盲改端口表。建议采集 `/etc/openwrt_release`、`/etc/board.json`、`uci show network`、`ip -d link show`、`ip a`、`dmesg`、`logread`、`swconfig dev switch0 show`（若可用）。
 
 ---
 
