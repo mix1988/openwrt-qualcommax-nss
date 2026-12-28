@@ -11,7 +11,7 @@
 
 > **补丁与定制改动清单**：见 [PATCHES.md](PATCHES.md)。
 
-> **本版已知问题（20261227-backports67-musl）**：见 [§10.3](#103-本版已知问题)。其中 LuCI DHCP 选项缺失下一版修复；Intel AX210 2.4 GHz 连接问题下一版重点排查。
+> **本版已知问题与排查结论（20261227-backports67-musl）**：见 [§10.3](#103-本版已知问题)。LuCI DHCP 选项缺失下一版修复；AX210 2.4G 重连的 OpenWrt 社区根因已定位（本版 IPQ5018 2.4G 射频固件已是 2.7.0.1）；本机 Windows 异常待复测。
 
 ---
 
@@ -541,13 +541,13 @@ grep -nE 'error:' /tmp/build-<机型>.log      # 真实错误（不要只看 tai
   不要用取消“动态 DHCP”代替：它只停动态租约，配置了静态租约的客户端仍会得到服务；IPv6 RA/DHCPv6 需另行检查关闭。路由模式不要设 `ignore=1`，否则 LAN 客户端拿不到地址。
 - **下一版**：回移上游 LuCI 修复（`0529dca7` 特性探测 + `95a84c0c` getFeatures 崩溃修复）或更新到含修复的 LuCI feed，不改 DHCP 出厂默认。
 
-#### 10.3.2 Intel AX210 2.4 GHz 连接/重连问题（6.18.68；待定位，下一版重点排查）
+#### 10.3.2 Intel AX210 2.4 GHz 连接问题（OpenWrt 社区重连根因已定位；本机 Windows 现象待复测）
 
-- **现象**：部分 Intel AX210 客户端在本版 6.18.68 的 AP 上无法通过 2.4 GHz 关联，或断开后不能重连；5 GHz 以及手机等其他客户端正常。并非所有 AX210 都会出现。最终 20261227 镜像尚未由我们单独复测；本项登记的是 6.18.68 基线观察和公开报告。
-- **现场记录（2026-12-23，6.18.68 基线）**：测试 PC 的 AX210 在把 Windows 无线模式改为 802.11n 后，2.4 GHz 持续报“特定的网络不可用”；AP 设置恢复默认、手机 2.4 GHz 正常后，这台 PC 仍失败，hostapd 未收到关联帧。怀疑客户端驱动状态，但没有最终定位。
-- **公开线索**：OpenWrt IPQ5018 NSS + 6.18 的 GL-B3000 帖中有多起 AX210 2.4 GHz 初次能连、关闭 Wi-Fi 后无法重连的报告，日志显示关联完成但 WPA 握手无法结束；见 [GL-B3000 / IPQ5018 NSS 6.18 帖](https://forum.openwrt.org/t/ipq5018-nss-offload-on-kernel-6-18-with-the-upstream-ethernet-stack-gl-b3000/253014)。
-- **临时规避**：AX210 先用 5 GHz，或换用手机等其他客户端；尝试把 AX210 的 `802.11n/ac/ax Wireless Mode` 恢复为默认 `802.11ax` 并重启/重装驱动（未验证为完整修复）。
-- **下一版**：列为重点排查项。分开复现 Windows / Linux AX210，对照 AP NSS offload、ath11k/NSS 补丁和 radio firmware 版本，评估上游测试分支；根因确认后再决定是否回移，不先承诺具体补丁。
+- **OpenWrt/6.18 社区 2.4G 重连问题——根因已定位（不是内核 6.18）**：[论坛帖 #601](https://forum.openwrt.org/t/ipq5018-nss-offload-on-kernel-6-18-with-the-upstream-ethernet-stack-gl-b3000/253014/601) 在 GL-B3000 上复现并定位：IPQ5018 2.4 GHz 射频固件 **2.6.0.1** + NSS offload 时，客户端离开 2.4 GHz 后无法重连，WPA 握手无法完成；帖子说明这与 5 GHz、QCN9074、客户端型号以及 NSS 12.5 固件版本无关，换用 2.7.0.1 射频固件后不再出现。[#628](https://forum.openwrt.org/t/ipq5018-nss-offload-on-kernel-6-18-with-the-upstream-ethernet-stack-gl-b3000/253014/628) 的 AX210 测试在 2.7.0.1 上运行 30 小时、多次重连成功，[#633](https://forum.openwrt.org/t/ipq5018-nss-offload-on-kernel-6-18-with-the-upstream-ethernet-stack-gl-b3000/253014/633) 显示该修复已并入社区树 2026.10.08 版本。
+- **本版固件状态**：本发布（20261227）及 20261121 镜像的 IPQ5018 2.4 GHz 固件均为 `WLAN.HK.2.7.0.1-01744-QCAHKSWPL_SILICONZ-1`（包 `ath11k-firmware-ipq5018-qcn6122 2025.12.17-r1`）。因此上述社区重连根因在本版不适用；没有对应的 AP 内核补丁需要留到下一版。
+- **LWN 6.18.42 线索**：[LWN 1087414](https://lwn.net/Articles/1087414/) 是一条 Framework 13 用户的 Linux 6.18.42 反馈，同时提到 AX210 和显示问题，但未说明 2.4G，也未给出 AP 信息或 dmesg。6.18.42 的 iwlwifi 改动是边界校验、TAS/WoWLAN 路径修复；后续 6.18.43–6.18.68 的变更日志中未发现针对 AX210 2.4G 的修复或回退。该反馈是客户端 Linux `iwlwifi`，而本版 AP 镜像没有 `iwlwifi`，不能作为本版 AP 根因。
+- **本机 Windows 未解现象（2026-12-23，6.18.68 基线）**：测试 PC 的 AX210 在把 Windows 无线模式改为 802.11n 后，2.4 GHz 持续报“特定的网络不可用”；AP 设置恢复默认、手机 2.4 GHz 正常、AX210 5 GHz 正常后，这台 PC 仍失败，hostapd 未收到关联帧。怀疑是客户端驱动状态，未最终定位；最终 20261227 镜像尚未重新复测。该现象与上述社区 WPA 握手失败不同。
+- **临时规避/下一步**：AX210 先用 5 GHz，或换用手机等其他客户端；把 Windows 的 `802.11n/ac/ax Wireless Mode` 恢复为默认 `802.11ax`，更新/重装客户端驱动后复测。若仍复现，先采集 PC 驱动信息与 AP 的 hostapd/ath11k 日志，再决定是否需要 AP 侧改动；不先承诺 AP 补丁。
 
 ---
 
