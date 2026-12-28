@@ -9,6 +9,8 @@
 
 > **验证状态（截至 2026-12-28）**：当前基线实机验证过的机型只有 **`xiaomi_cr880x`**（测试机 CR8808 M79/xpa；历史发布另有 Redmi AX3000 实机验证）。`xiaomi_cr881x` 已编译但未实机测试；`cmcc_rax3000q` 的历史版本已实机验证，但当前 6.18.68 基线未重新实测。其它 IPQ50xx 机型以及 **IPQ60xx、IPQ807x 全部未测试**。详见[第四节](#四机型范围与实测状态)。
 
+> **补丁与定制改动清单**：见 [PATCHES.md](PATCHES.md)。
+
 ---
 
 ## 目录
@@ -56,8 +58,8 @@
 ```
 package/kernel/mac80211/patches/nss/
   上游 qosmio（main-nss / 25.12-nss）   98 个
-  本仓库                                121 个
-  ⇒ 净增 23 个（IPQ50xx 双 radio、AP_VLAN、WDS、mesh offload 等）
+  本仓库                                125 个
+  ⇒ 净增 27 个（IPQ50xx 双 radio、AP_VLAN、WDS、mesh offload 等）
 ```
 
 ### 1.4 安全加固（一次性完成，覆盖 25 个组件）
@@ -131,7 +133,7 @@ package/kernel/mac80211/patches/nss/
 | 组件 | 版本 | 说明 |
 |---|---|---|
 | **内核** | **6.18.68** | + 7 条 cherry-pick 自 6.18.69 stable |
-| **backports / mac80211** | **6.18.67** | 含 278 个补丁（`nss/` 子目录 119 个） |
+| **backports / mac80211** | **6.18.67** | 含 284 个补丁（`nss/` 子目录 125 个） |
 | **NSS 驱动** | 12.5 | qca-nss-drv（62 个补丁）/ qca-nss-dp / qca-nss-ecm |
 | **ath11k 固件** | WLAN.HK.2.7.0.1-01744 | `ath11k-firmware-ipq5018-qcn6122` |
 | **交换方案** | SSDK / swconfig | **非 DSA** |

@@ -1,0 +1,293 @@
+# 补丁与定制改动说明（PATCHES）
+
+本文件对应 **2026-12-28 重建** 的三机型固件，版本码为 **`20261227-backports67-musl`**，源码构建提交为 `a88cd15e80`。固件文件在 [GitHub Releases](https://github.com/mix1988/openwrt-qualcommax-nss/releases) 发布，本仓库保存源码、补丁和本说明。
+
+- 目标机型：`xiaomi_cr880x`、`xiaomi_cr881x`、`cmcc_rax3000q`
+- 上游基础：[qosmio/openwrt-ipq](https://github.com/qosmio/openwrt-ipq) 的 `swconfig-6.18` 分支，以及 OpenWrt `25.12-nss`
+- 内核：6.18.68，加 7 条 Linux 6.18.69 稳定补丁
+- backports / mac80211：6.18.67
+- NSS 驱动：12.5（`qca-nss-drv` / `qca-nss-dp` / `qca-nss-ecm`）
+- ath11k 固件：WLAN.HK.2.7.0.1-01744
+
+**实机验证状态（截至 2026-12-28）**：当前基线只有 `xiaomi_cr880x` 已实机验证；`xiaomi_cr881x` 未实机测试；`cmcc_rax3000q` 的当前 6.18.68 基线未重新实机验证。更详细的状态、原理分析和已知限制见 [README.md](README.md) 第四节、第六节和第十节。本次 2026-12-28 的 rebuild 没有刷机。
+
+> 范围说明：本文件整理的是本仓库实际包含的定制/新增/关键补丁，以及本地构建所用外部 NSS feed 的增量。上游 OpenWrt / qosmio 自带的通用补丁系列仍保留在各包的 `patches/` 目录，不在这里逐条重复。
+> 历史文档：`PATCHES-APPLIED-2026-11-06.md` 与 `RELEASE-2026-11-06.md` 对应 2026-11-06 的旧构建，仅作历史参考；当前版本以本文件为准。
+
+## 一、三机型适配、BDF / caldata 与 coldboot
+
+三台机型共用同一套源码和 `build-model.sh` 流程，差异集中在 DTS、设备镜像定义、BDF、board_id/caldata、网络与升级脚本。
+
+- 设备树：
+  - [ipq5018-cr880x.dts](target/linux/qualcommax/files/arch/arm64/boot/dts/qcom/ipq5018-cr880x.dts)
+  - [ipq5018-cr881x.dts](target/linux/qualcommax/files/arch/arm64/boot/dts/qcom/ipq5018-cr881x.dts)
+  - [ipq5018-rax3000q.dts](target/linux/qualcommax/files/arch/arm64/boot/dts/qcom/ipq5018-rax3000q.dts)
+- 镜像与设备定义：[target/linux/qualcommax/image/ipq50xx.mk](target/linux/qualcommax/image/ipq50xx.mk)
+- BDF 与 board_id/caldata：
+  - [10-ath11k-board_id](target/linux/qualcommax/ipq50xx/base-files/etc/hotplug.d/firmware/10-ath11k-board_id)
+  - [11-ath11k-caldata](target/linux/qualcommax/ipq50xx/base-files/etc/hotplug.d/firmware/11-ath11k-caldata)
+  - [platform.sh](target/linux/qualcommax/ipq50xx/base-files/lib/upgrade/platform.sh)
+  - [02_network](target/linux/qualcommax/ipq50xx/base-files/etc/board.d/02_network)
+- BDF 源文件：
+  - `xiaomi_cr880x`：[board-redmi_ax3000.ipq5018](package/firmware/ipq-wifi/src/board-redmi_ax3000.ipq5018)、`board-redmi_ax3000.qcn6122`
+  - `xiaomi_cr881x`：[board-xiaomi_cr881x.ipq5018](package/firmware/ipq-wifi/src/board-xiaomi_cr881x.ipq5018)、`board-xiaomi_cr881x.qcn6122`
+  - `cmcc_rax3000q`：[board-cmcc_rax3000q.ipq5018](package/firmware/ipq-wifi-cmcc_rax3000q/src/board-cmcc_rax3000q.ipq5018)、`board-cmcc_rax3000q.qcn6122`
+
+### 1. 2.4G BDF 的板号与 PA 类型
+
+| 目标机型 | 2.4G BDF | 板号与 PA 类型 |
+|---|---|---|
+| `xiaomi_cr880x` | `board-redmi_ax3000.ipq5018` | 板 16：M79，片内 PA（`0x11FD2 = 00`）；板 36：M81，片外 PA（`01`） |
+| `xiaomi_cr881x` | `board-xiaomi_cr881x.ipq5018` | 板 35：M79，片内 PA（`00`）；板 36：M81，片外 PA（`01`） |
+| `cmcc_rax3000q` | `board-cmcc_rax3000q.ipq5018` | 板 36：片外 PA（`01`） |
+
+- **PA 类型没有因本次适配被改写**：M79 仍为片内 PA，M81 和 RAX3000Q 仍为片外 PA；`0x11FD2` 未改动，不存在把片外 PA 改成片内 PA 的情况。
+- 2.4G BDF 的代数/生成标志已对齐：M79 使用 `0x212 = 01`，M81 / RAX3000Q 保持 `0x212 = 00`；`0x45C` 按对应世代设置为 `00`。RAX3000Q BDF 的本次修改只有校验字和 `0x45C`，`0x212` 与 PA 字段均未动。
+- 5G 使用对应的 QCN6122 BDF，三机型各自独立，未与 2.4G BDF 混用。
+- board_id 运行链路：CR880x 由 bdata 的 `wl_pa_type` 选择板 16/36，CR881x 由 U-Boot `cnss2.bdf_integrated` 选择板 35/36，RAX3000Q 在 DTS 固定 `qcom,board_id = 0x24`（板 36）。M81 的实际运行时取值依赖各自 bootloader/bdata，本轮未做硬件复测。
+
+### 2. coldboot 与 Q6 内存布局
+
+- IPQ5018（2.4G）与 QCN6122（5G）的 `coldboot_cal_mm`、`coldboot_cal_ftm`、`cbcal_restart_fw` 均为 `true`，构建后模块参数为：
+
+  ```text
+  ath11k nss_offload=1 frame_mode=2 cold_boot_cal=1
+  ```
+
+- 相关 ath11k 补丁见 `package/kernel/mac80211/patches/ath11k/`：201、202、203、213 等；其中 201/202/203 与 caldb 地址/大小处理有关，213 为 `board_id` 的 DT/fs/qmi 支持。
+- 原先用于关闭 IPQ5018 coldboot 的 `907-wifi-ath11k-disable-coldboot-calibration-for-ipq5018.patch` **未包含在本树中**（相对 qosmio `25.12-nss` 比较时少这一条）。
+- 之前的源码审计已核对双 radio 的 reserved-memory / BDF / caldb / m3-dump 内存区间；相关说明、注释与代码不一致项见 README §6.4。
+
+## 二、mac80211 / ath11k / NSS 补丁栈
+
+当前树实际应用 **284 个 mac80211 补丁**，其中 `nss/` 子目录 **125 个**、`nss/ath11k/` 子目录 97 个、`ath11k/` 子目录 27 个。本次 `cleanwifi` 重建日志中的应用数量与仓库文件数量一致。
+
+以 qosmio/openwrt-ipq 的 `25.12-nss` 分支为参考，按补丁文件名比较（只反映文件集合差异，不表示逐文件内容相同）：
+
+| 目录 | 参考分支文件数 | 本树多出 | 本树未包含 | 本树当前 |
+|---|---:|---:|---:|---:|
+| `package/kernel/mac80211/patches/nss/` | 98 | 28 | 1（`342-mac80211-fix-unconditional-sta-usage.patch`） | 125 |
+| `package/kernel/mac80211/patches/ath11k/` | 19 | 9 | 1（`907-wifi-ath11k-disable-coldboot-calibration-for-ipq5018.patch`） | 27 |
+
+完整的新增文件清单见附录 A（`nss/`）和附录 B（`ath11k/`）。测试状态仍按 README 第四节的真实口径：只有 `xiaomi_cr880x` 当前基线做过实机验证。
+
+重点方向：
+
+- **coldboot / caldb**：`ath11k/` 中的 201、202、203、213；不再包含 907。
+- **NSS 数据面与卸载**：`nss/ath11k/` 中的 999-909（NSS wifili ring depths）、999-994（不再把固件丢弃的 TX 报为失败）、999-995（REO cache flush 竞态）、999-996（AHB IRQ affinity）、999-997（firmware airtime fairness）、999-999（channel switch 前停止 vdev）、999-9999（pairwise key 原位替换）等。
+- **稳定性 / 内存 / 固件交互**：999-942、999-952、999-957、999-960、999-985、999-986、999-987、999-9970、999-1000、999-1003，以及 999-99990~999-99993 的 RX 缓冲/REO 异常修复。
+- **统计、监控与调试**：999-952（噪声底上报）、999-966（host peer RX 统计）、999-967（host monitor 元数据）、999-974/999-977、999-998、999-1000 等。
+- 以上名称均来自实际补丁文件；完整路径与列表见附录和仓库目录。
+
+## 三、NSS 驱动 / ECM / 数据面补丁
+
+NSS 驱动源码和大部分补丁来自外部 feed `qosmio/nss-packages`（`feeds.conf` 使用 `NSS-12.5-K6.x` 分支；本次本地基线 HEAD 为 `0d970dbf0185e3f53709bd803e8a466598023c57`）。主仓库 `.gitignore` 排除了 `feeds/`，只单独跟踪了部分本地补丁，因此这里分两类列出：
+
+### 1. 主仓库单独跟踪的 NSS 驱动补丁
+
+- `feeds/nss_packages/qca-nss-drv/patches/`：10 个（0103、0105、0109、0110、0111、0113、0114、0116、0122、0150）。
+- `feeds/nss_packages/qca-nss-ecm/patches/`：`0025-ecm-ppp-lockless-all.patch`。
+- `package/kernel/qca-nss-dp/patches/`：4 个（`090-nss-dp-makefile-extra-cflags.patch`、`100-nss-dp-6.18-compat.patch`、`100-nss-dp-skip-gmac-start-on-override.patch`、`999-nss-dp-reassert-gmac-start-on-link-up.patch`）。
+
+这些文件的完整名单见附录 F。
+
+### 2. 本地 NSS feed 工作区增量（构建时实际使用）
+
+本次构建使用的 `feeds/nss_packages` 还包含以下本地增量（其中一部分也由主仓库单独跟踪，见附录 F）：
+
+- `qca-nss-drv/patches/`：32 个本地新增补丁（见附录 C；其中 10 个同时由主仓库跟踪）。
+- `qca-nss-ecm/patches/`：4 个本地新增补丁（见附录 D；其中 `0025-ecm-ppp-lockless-all.patch` 同时由主仓库跟踪），并删除了旧的 `0025-ecm_interface-fix-ppp-deadlock-use-lockless-functions.patch`。
+- `qca-nss-clients/patches/`：1 个本地新增补丁（见附录 E）。
+- 此外还有 feed 内若干 `Makefile` 修改以及 `qca-nss-drv/scripts/` 等本地改动，不在此列为补丁文件。
+
+> **可复现性提示**：附录 C/D/E 的补丁文件和上面的 feed 修改在本次构建中确实被使用，但当前 GitHub 主仓库并不包含全部这些文件；主仓库只跟踪了本节第 1 点列出的子集。若要从 GitHub 单独完整复现本版本，还需要补齐 NSS feed 本地状态。
+
+NSS 驱动侧的重点本地修复（位于附录 C 和 F 中）包括：
+
+- 0136 / 0139：复制固件前先 park core，以及 IPQ50xx 复位释放后的等待时序；
+- 0138：先配置 core 时钟再 `set_rate`，并先使能再设置；
+- 0150：TX skb 复用为 RX 缓冲时重置 truesize；
+- 0103 / 0105 / 0109 / 0110 / 0111 / 0113 / 0114 / 0115 / 0116 / 0121 / 0122：N2H 几何边界、固件空 buffer、同步消息串行化、netdev 生命周期、命令缓冲大小、coredump 触发等加固；
+- 0194 / 0195 / 0196 等：coredump、额外编译 flags、dummy netdev 等适配。
+
+## 四、内核与安全补丁
+
+### 1. 内核安全补丁（7 条）
+
+文件位于 [target/linux/generic/backport-6.18/](target/linux/generic/backport-6.18)，来自 Linux 6.18.69 stable：
+
+| 编号 | 文件 | 修复 |
+|---|---|---|
+| 900 | `900-net-ipv6-fix-potential-UAF-caused-by-ip6_forward_proxy_check.patch` | IPv6 转发代理路径 UAF |
+| 901 | `901-netfilter-nf_conntrack_reasm-limit-extension-header-parsing.patch` | `nf_conntrack_reasm` 扩展头解析无迭代上限 |
+| 902 | `902-netfilter-nf_conntrack_reasm-dont-set-transport-header-to-frag.patch` | 不把 transport header 重置为 fragment header |
+| 903 | `903-netfilter-conntrack-limit-master-chain-depth.patch` | conntrack master 链深度无限制 |
+| 950 | `950-net-make-skb_ext_put_sp-idempotent.patch` | `skb_ext_put_sp()` 幂等化 |
+| 951 | `951-net-make-skb_ext_put_mctp-idempotent.patch` | `skb_ext_put_mctp()` 幂等化 |
+| 952 | `952-net-fix-xfrm_state-refcount-underflow-and-leak-in-skb_ext-COW.patch` | `skb_ext` COW 的 `xfrm_state` 引用计数下溢 |
+
+### 2. 包安全补丁与版本升级
+
+- OpenWrt v25.12.7 的 **62 个包补丁**：procd 4、ustream-ssl 2、hostapd 6、busybox 14、dnsmasq 36；文件位于各自包的 `patches/` 目录。
+- 安全版本升级包括：uhttpd、mbedtls、dropbear、odhcpd、iwinfo、zlib、libubox、ucode、ca-certificates、curl；另有 procd、hostapd/wpad、busybox、dnsmasq 以补丁形式跟进。具体版本、CVE 与判定见 README §8.1 和 §8.3。
+- musl CVE 补丁：[`007-regex-avoid-int-overflow-in-regcomp.patch`](toolchain/musl/patches/007-regex-avoid-int-overflow-in-regcomp.patch)。
+
+### 3. 全锥形 NAT（fullcone）
+
+- [`984-add-sonic-fullcone-support.patch`](target/linux/generic/hack-6.18/984-add-sonic-fullcone-support.patch)
+- [`986-add-sonic-fullcone-to-nft.patch`](target/linux/generic/hack-6.18/986-add-sonic-fullcone-to-nft.patch)
+- 配套说明与上游参考代码见 README §1.1。
+
+## 五、其他定制组件与构建脚本
+
+这些项目不是单纯的 `.patch` 文件，但属于本仓库相对上游的定制，随源码一同维护：
+
+- `package/gh-ipopt` 与 `package/luci-app-gh-ipopt`：GitHub IP 优选守护及 LuCI 界面。
+- `q6dumpd`：Q6 固件崩溃转储守护（`target/linux/qualcommax/base-files/usr/sbin/q6dumpd`）。
+- `build-model.sh`：按机型切换配置和编译；每次会清 `ipq-wifi` / `ipq-wifi-cmcc_rax3000q` 缓存、清旧的 `openwrt-*.bin/.ubi/.itb/.manifest` 产物，`cleanwifi` 还会强制重建 mac80211/backports。
+- 内存/系统调优：`slab_max_order=1`、`zram_size_mb=128`、`vm.panic_on_oom=0` 等，见 README §7。
+
+## 六、本次构建与镜像核对
+
+2026-12-28 对三台机型的源码提交 `a88cd15e80` 使用 `./build-model.sh <机型> cleanwifi` 重新构建（每次都会清 mac80211 和 BDF 缓存），三份产物均 `build_rc=0`。
+
+- 三份 manifest 均显示 `base-files - 2~a88cd15e80`、`kernel - 6.18.68~...-r1`、`kmod-ath11k - 6.18.68.6.18.67-r1`、`uhttpd - 2026.11.05~93b05e0b-r3`。
+- 从三份最终 sysupgrade 镜像中解出 rootfs 后逐项比较：
+  - IPQ5018 与 QCN6122 的 `board-2.bin` 与对应源码 BDF **逐字节一致**；
+  - 从镜像 BDF 提取的 2.4G 板号/PA 字段与上表一致，且 M79/M81/RAX 的 PA 类型未被改写；
+  - `11-ath11k-caldata`、`10-ath11k-board_id`、`platform.sh`、`02_network` 均与源码一致；
+  - 三个镜像的 `/etc/modules.d/ath11k` 均为 `ath11k nss_offload=1 frame_mode=2 cold_boot_cal=1`；
+  - 三份镜像内 `/etc/openwrt_version` 均为 `20261227-backports67-musl`；
+  - 最终编译源码中 IPQ5018 与 QCN6122 的 `coldboot_cal_mm`、`coldboot_cal_ftm`、`cbcal_restart_fw` 均为 `true`。
+- 所有固件及 manifest 的 SHA256 见发布资产中的 `SHA256SUMS.txt`。本说明所在的文档提交只增加说明，不改变固件代码。
+
+**未进行**：本轮没有刷机，也没有新增三机型的实机无线测试记录；不能把这次 rebuild 记成三机型均已实机验证。
+
+## 附录 A：相对于 `qosmio/openwrt-ipq` `25.12-nss` 多出的 `nss/` 补丁（28 个）
+
+以下为 `package/kernel/mac80211/patches/nss/` 中按文件名比较多出的文件（未包含上游的 `342-mac80211-fix-unconditional-sta-usage.patch`）：
+
+- 999-1000-ath11k-add-wmi-param-debugfs.patch
+- 999-1003-ath11k-disable-ul-ofdma-on-ipq5018-ap.patch
+- 999-803-ath11k-dev-set-threaded-enum.patch
+- 999-804-ath11k-iommu-api-and-errcheck.patch
+- 999-909-ath11k-ring-depths-for-nss-wifili.patch
+- 999-942-ath11k-complete-256M-memory-profile.patch
+- 999-952-wifi-ath11k-report-the-calibrated-noise-floor-on-IPQ5018-QCN6122.patch
+- 999-957-ath11k-nss-give-the-hybrid-bus-radio-its-BAR.patch
+- 999-960-ath11k-halve-link-desc-pool-on-256M.patch
+- 999-964-wifi-ath11k-add-the-UK-5.8-GHz-band-missing-from-the-fw-regdb.patch
+- 999-966-wifi-ath11k-request-host-peer-rx-statistics.patch
+- 999-967-wifi-ath11k-complete-host-monitor-metadata.patch
+- 999-974-wifi-ath11k-report-in-flight-tx-frames-when-the-datapath-is-freed.patch
+- 999-977-wifi-ath11k-log-a-recovered-radio-without-the-warning-rate-limit.patch
+- 999-985-wifi-ath11k-move-rx_channel-with-a-channel-switch.patch
+- 999-986-wifi-ath11k-refuse-a-mesh-vif-under-nss-offload.patch
+- 999-987-wifi-ath11k-fill-the-802.11-header-rx-descriptor-ops-for-IPQ5018.patch
+- 999-994-ath11k-do-not-report-fw-dropped-tx-as-failed.patch
+- 999-996-ath11k-hint-ahb-irq-affinity.patch
+- 999-997-ath11k-support-firmware-airtime-fairness.patch
+- 999-9970-ath11k-report-the-tx-rate-that-rate-control-chose.patch
+- 999-998-ath11k-add-wmi-services-debugfs.patch
+- 999-999-wifi-ath11k-stop-every-vdev-before-channel-switch.patch
+- 999-9999-wifi-ath11k-replace-a-pairwise-key-in-place.patch
+- 999-99990-wifi-ath11k-refill-the-rx-buffers-of-a-reap-that-completed-no-msdu.patch
+- 999-99991-wifi-ath11k-decide-for-each-reo-exception-entry-whether-it-is-dropped.patch
+- 999-99992-wifi-ath11k-return-the-link-descriptor-of-a-dropped-rx-fragment.patch
+- 999-99993-wifi-ath11k-free-the-rest-of-an-msdu-whose-length-ends-early.patch
+
+## 附录 B：相对于 `qosmio/openwrt-ipq` `25.12-nss` 多出的 `ath11k/` 补丁（9 个）
+
+- 202-wifi-ath11k-honour-caldb-addr-when-coldboot-disabled.patch
+- 203-wifi-ath11k-clamp-caldb-size-from-dt.patch
+- 213-ath11k-board_id-from-fs.dt.qmi.patch
+- 991-ath11k-stop-CE-RX-replenish-timer.patch
+- 993-ath11k-reg-tolerates-a-radioless-pdev.patch
+- 995-ath11k-copy-first-frag-desc-before-queuing.patch
+- 998-ath11k-program-REO-MISC_CTL-on-IPQ5018.patch
+- 999-ath11k-add-unit-test-cmd-debugfs.patch
+- 999-ath11k-amsdu.patch
+
+> 参考分支包含 `907-wifi-ath11k-disable-coldboot-calibration-for-ipq5018.patch`，本树则不包含它（见上表）；因此 IPQ5018 的 coldboot 保持启用。
+
+## 附录 C：本地 NSS feed 的 `qca-nss-drv` 新增补丁（32 个，未全部进入主仓库）
+
+以下路径相对于 `feeds/nss_packages/`：
+
+- qca-nss-drv/patches/0034-nss_init-terminate-nss_dt_ids.patch
+- qca-nss-drv/patches/0036-nss-drv-bound-the-conn-sync-many-count-by-the-message-length.patch
+- qca-nss-drv/patches/0037-nss-drv-bound-conn-sync-many-by-the-validated-receive-buffer.patch
+- qca-nss-drv/patches/0101-nss_data_plane-fix-rmmod-panic-on-double-unregister.patch
+- qca-nss-drv/patches/0103-nss_core-fix-fraglist-skb-truesize-underaccounting.patch
+- qca-nss-drv/patches/0104-nss_shaper-add-the-11.4-per-node-stats-wire-format.patch
+- qca-nss-drv/patches/0105-nss_core-back-fw-empty-buffer-payloads-with-kmalloc.patch
+- qca-nss-drv/patches/0106-nss_init-tear-down-module-global-registrations-on-exit.patch
+- qca-nss-drv/patches/0107-nss_hal-hold-the-core-in-reset-on-device-remove.patch
+- qca-nss-drv/patches/0108-nss_coredump-dump-the-whole-firmware-log-ring.patch
+- qca-nss-drv/patches/0109-nss_phys_if-serialise-sync-message-responses.patch
+- qca-nss-drv/patches/0110-nss_data_plane-do-not-skip-open-after-a-failed-close.patch
+- qca-nss-drv/patches/0111-nss_core-bound-the-N2H-descriptor-geometry.patch
+- qca-nss-drv/patches/0113-nss-drv-bound-firmware-supplied-indices-in-two-stats-paths.patch
+- qca-nss-drv/patches/0114-nss_core-close-the-N2H-netdev-lifetime-race.patch
+- qca-nss-drv/patches/0115-nss_shaper-drain-the-interface-bounce-callback-on-unregister.patch
+- qca-nss-drv/patches/0116-nss_core-size-the-command-buffer-to-the-message.patch
+- qca-nss-drv/patches/0120-nss_hal-ipq50xx-deassert-all-ubi0-reset-lines.patch
+- qca-nss-drv/patches/0121-nss_vlan-refuse-messages-until-the-handler-is-registered.patch
+- qca-nss-drv/patches/0122-nss_init-allow-triggering-the-coredump-without-the-debug-sysctl.patch
+- qca-nss-drv/patches/0123-nss_coredump-allow-dumping-the-firmware-log-ring-on-demand.patch
+- qca-nss-drv/patches/0136-nss_hal-park-the-core-before-copying-the-firmware-over-it.patch
+- qca-nss-drv/patches/0137-nss_meminfo-map-the-block-table-non-cacheable.patch
+- qca-nss-drv/patches/0138-nss_hal-ipq50xx-configure-the-core-clock-first-and-enable-before-set_rate.patch
+- qca-nss-drv/patches/0139-nss_hal-ipq50xx-wait-for-the-reset-deassert-to-settle.patch
+- qca-nss-drv/patches/0141-nss_freq-count-idle-samples-in-the-cpu-utilization-average.patch
+- qca-nss-drv/patches/0142-nss_n2h-refuse-the-pbuf-sysctls-before-the-core-is-up.patch
+- qca-nss-drv/patches/0150-nss_core-reset-truesize-when-reusing-a-tx-skb-as-a-receive-buffer.patch
+- qca-nss-drv/patches/0194-nss_coredump-do-not-panic-on-firmware-coredump-by-default.patch
+- qca-nss-drv/patches/0195-nss-drv-append-extra-cflags.patch
+- qca-nss-drv/patches/0196-nss-drv-init-dummy-netdev-static.patch
+- qca-nss-drv/patches/100-nss-data-plane-no-override.patch
+
+## 附录 D：本地 NSS feed 的 `qca-nss-ecm` 新增补丁（4 个）
+
+以下路径相对于 `feeds/nss_packages/`：
+
+- qca-nss-ecm/patches/0025-ecm-ppp-lockless-all.patch
+- qca-nss-ecm/patches/0026-ecm-append-extra-cflags.patch
+- qca-nss-ecm/patches/0027-ecm-timer-delete-sync.patch
+- qca-nss-ecm/patches/0028-ecm-age-idle-udp-at-the-conntrack-rate.patch
+
+## 附录 E：本地 NSS feed 的 `qca-nss-clients` 新增补丁（1 个）
+
+以下路径相对于 `feeds/nss_packages/`：
+
+- qca-nss-clients/patches/0034-nss-clients-no-bonding-on-6.18.patch
+
+## 附录 F：主仓库单独跟踪的 NSS 驱动补丁
+
+`qca-nss-drv`（`feeds/nss_packages/qca-nss-drv/patches/`）：
+
+- 0103-nss_core-fix-fraglist-skb-truesize-underaccounting.patch
+- 0105-nss_core-back-fw-empty-buffer-payloads-with-kmalloc.patch
+- 0109-nss_phys_if-serialise-sync-message-responses.patch
+- 0110-nss_data_plane-do-not-skip-open-after-a-failed-close.patch
+- 0111-nss_core-bound-the-N2H-descriptor-geometry.patch
+- 0113-nss-drv-bound-firmware-supplied-indices-in-two-stats-paths.patch
+- 0114-nss_core-close-the-N2H-netdev-lifetime-race.patch
+- 0116-nss_core-size-the-command-buffer-to-the-message.patch
+- 0122-nss_init-allow-triggering-the-coredump-without-the-debug-sysctl.patch
+- 0150-nss_core-reset-truesize-when-reusing-a-tx-skb-as-a-receive-buffer.patch
+
+`qca-nss-ecm`（`feeds/nss_packages/qca-nss-ecm/patches/`）：
+
+- 0025-ecm-ppp-lockless-all.patch
+
+`qca-nss-dp`（`package/kernel/qca-nss-dp/patches/`）：
+
+- 090-nss-dp-makefile-extra-cflags.patch
+- 100-nss-dp-6.18-compat.patch
+- 100-nss-dp-skip-gmac-start-on-override.patch
+- 999-nss-dp-reassert-gmac-start-on-link-up.patch
+
+---
+
+各补丁的原始作者、上游来源、测试记录和许可信息见 [README.md](README.md) 及对应补丁文件头；本文件只按当前树整理应用清单。
