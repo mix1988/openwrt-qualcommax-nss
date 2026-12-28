@@ -8,9 +8,13 @@
 #   ./build-model.sh xiaomi_cr881x cleanwifi      切+清 + 强制重建 mac80211（改 ath11k 补丁后用）
 #   ./build-model.sh xiaomi_cr881x cleanwifi nobuild
 #
-# cleanwifi 说明：
+# cleanwifi 说明（仅 mac80211 / backports）：
 #   mac80211 的 build_dir 会被复用。补丁增删改（如 932 改名 .disabled）后，
 #   不加 cleanwifi 则 backports 不会重新解压，补丁改动不生效！
+#
+# BDF / ipq-wifi 缓存说明（每次必经，无需额外参数）：
+#   本脚本每次都会在编译前清 ipq-wifi 及本地 BDF 包的缓存，
+#   确保 package/firmware/.../src/ 里的 board-2.bin 重新进入 Build/Prepare。
 
 set -e
 
@@ -74,6 +78,16 @@ rm -f bin/targets/qualcommax/ipq50xx/openwrt-*.bin
 rm -f bin/targets/qualcommax/ipq50xx/openwrt-*.ubi
 rm -f bin/targets/qualcommax/ipq50xx/openwrt-*.itb
 rm -f bin/targets/qualcommax/ipq50xx/openwrt-*.manifest
+
+# ⑥c 清 ipq-wifi / BDF 包缓存（每次必经）
+#     board-2.bin 在 package/.../src 修改后，Build/Prepare 不会自动重跑；
+#     必须清包缓存，否则镜像会使用旧的 BDF。
+echo "=== 清理 ipq-wifi / BDF 包缓存 ==="
+for pkg in ipq-wifi ipq-wifi-cmcc_rax3000q; do
+        [ -d "package/firmware/$pkg" ] || continue
+        echo "  clean package/firmware/$pkg"
+        make "package/firmware/$pkg/clean" >/dev/null
+done
 
 # ⑦ 可选：强制重建 mac80211
 if [ "$CLEANWIFI" = "1" ]; then
