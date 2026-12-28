@@ -13,6 +13,8 @@
 
 > **本版已知问题与排查结论（20261227-backports67-musl）**：见 [§10.3](#103-本版已知问题)。LuCI DHCP 选项缺失下一版修复；AX210 2.4G 社区根因已定位（本版已用 2.7.0.1 固件）；xiaomi_cr881x 现场反馈无线已正常但 WAN 口 DHCP 获取不到 IP（下一版修复）。
 
+> **已知限制**：eDPD / DPD 双频（2.4 GHz、5 GHz）尚未解决；详见 [§10.2](#102-已知限制)。
+
 ---
 
 ## 目录
@@ -521,6 +523,8 @@ grep -nE 'error:' /tmp/build-<机型>.log      # 真实错误（不要只看 tai
 · IPsec / TLS / CAPWAP 类 NSS 卸载：NSS FW 12.5 不提供（平台限制）
 · NSS 卸载下 mac80211 的 airtime 统计全为 0（数据面不经 host）
   ⇒ ATF 只能依赖固件侧；station dump 的速率 / 重试为假值
+· eDPD / DPD 双频（2.4 GHz、5 GHz）尚未解决：2.4G eDPD 未启用；
+  5G DPD 的使能仅按 BDF 默认值推断、未实测确认；双频 coldboot 已开不等于 DPD 已解决
 · 启用 memcg 限制插件内存时须保持 panic_on_oom=0
 ```
 
