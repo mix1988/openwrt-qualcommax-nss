@@ -31,6 +31,7 @@ caldata_extract "$(caldata_part)" 0x1000 0x20000
 fi
 ;;
 	xiaomi,cr880x|\
+	xiaomi,cr881x|\
 	redmi,ax3000-m79|\
 	redmi,ax3000-m81|\
 	xiaomi,cr8808)
@@ -117,6 +118,7 @@ caldata_extract "$(caldata_part)" 0x26800 0x20000
 fi
 ;;
 	xiaomi,cr880x|\
+	xiaomi,cr881x|\
 	redmi,ax3000-m79|\
 	redmi,ax3000-m81|\
 	xiaomi,cr8808)

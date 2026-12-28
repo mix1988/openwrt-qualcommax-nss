@@ -244,6 +244,7 @@ platform_do_upgrade() {
             nand_do_upgrade "$1"
             ;;
 	xiaomi,cr880x|\
+	xiaomi,cr881x|\
 	redmi,ax3000-m79|\
 	xiaomi,cr8808-m79|\
 	redmi,ax3000-m81|\
