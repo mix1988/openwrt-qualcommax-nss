@@ -11,6 +11,8 @@
 
 > **补丁与定制改动清单**：见 [PATCHES.md](PATCHES.md)。
 
+> **本版已知问题（20261227-backports67-musl）**：见 [§10.3](#103-本版已知问题)。其中 LuCI DHCP 选项缺失下一版修复；Intel AX210 2.4 GHz 连接问题下一版重点排查。
+
 ---
 
 ## 目录
@@ -521,6 +523,31 @@ grep -nE 'error:' /tmp/build-<机型>.log      # 真实错误（不要只看 tai
   ⇒ ATF 只能依赖固件侧；station dump 的速率 / 重试为假值
 · 启用 memcg 限制插件内存时须保持 panic_on_oom=0
 ```
+
+### 10.3 本版已知问题
+
+> 适用版本：`20261227-backports67-musl`（2026-12-28 重建）。
+
+#### 10.3.1 LuCI DHCP 服务器选项缺失（确认；下一版修复）
+
+- **现象**：`网络 → 接口 → LAN → 编辑 → DHCP 服务器 → 常规设置` 缺少“忽略接口”，同时缺少“强制”“DHCP 选项”“DHCPv4 服务”等 dnsmasq 专属项，只剩“动态 DHCP”“租约时间”等基础项。三机型共用同一套 LuCI/ucode，均受影响。dnsmasq 实际已安装并运行，已有配置不受影响。
+- **根因**：本版 ucode 为 `2026.07.09~b885dd0f-r5`，其 `/s` 正则语义已变化；LuCI `26.284.22350` 的 `getFeatures` 仍用 `^Compile time options:`、`^Features:` 旧写法，匹配失败后 `dnsmasq` 特性被误判为 false。上游已确认：[openwrt/luci#9250](https://github.com/openwrt/luci/issues/9250)。
+- **临时绕过（仅 AP 模式）**：
+  ```sh
+  uci set dhcp.lan.ignore='1'
+  uci commit dhcp
+  /etc/init.d/dnsmasq restart
+  ```
+  不要用取消“动态 DHCP”代替：它只停动态租约，配置了静态租约的客户端仍会得到服务；IPv6 RA/DHCPv6 需另行检查关闭。路由模式不要设 `ignore=1`，否则 LAN 客户端拿不到地址。
+- **下一版**：回移上游 LuCI 修复（`0529dca7` 特性探测 + `95a84c0c` getFeatures 崩溃修复）或更新到含修复的 LuCI feed，不改 DHCP 出厂默认。
+
+#### 10.3.2 Intel AX210 2.4 GHz 连接/重连问题（6.18.68；待定位，下一版重点排查）
+
+- **现象**：部分 Intel AX210 客户端在本版 6.18.68 的 AP 上无法通过 2.4 GHz 关联，或断开后不能重连；5 GHz 以及手机等其他客户端正常。并非所有 AX210 都会出现。最终 20261227 镜像尚未由我们单独复测；本项登记的是 6.18.68 基线观察和公开报告。
+- **现场记录（2026-12-23，6.18.68 基线）**：测试 PC 的 AX210 在把 Windows 无线模式改为 802.11n 后，2.4 GHz 持续报“特定的网络不可用”；AP 设置恢复默认、手机 2.4 GHz 正常后，这台 PC 仍失败，hostapd 未收到关联帧。怀疑客户端驱动状态，但没有最终定位。
+- **公开线索**：OpenWrt IPQ5018 NSS + 6.18 的 GL-B3000 帖中有多起 AX210 2.4 GHz 初次能连、关闭 Wi-Fi 后无法重连的报告，日志显示关联完成但 WPA 握手无法结束；见 [GL-B3000 / IPQ5018 NSS 6.18 帖](https://forum.openwrt.org/t/ipq5018-nss-offload-on-kernel-6-18-with-the-upstream-ethernet-stack-gl-b3000/253014)。
+- **临时规避**：AX210 先用 5 GHz，或换用手机等其他客户端；尝试把 AX210 的 `802.11n/ac/ax Wireless Mode` 恢复为默认 `802.11ax` 并重启/重装驱动（未验证为完整修复）。
+- **下一版**：列为重点排查项。分开复现 Windows / Linux AX210，对照 AP NSS offload、ath11k/NSS 补丁和 radio firmware 版本，评估上游测试分支；根因确认后再决定是否回移，不先承诺具体补丁。
 
 ---
 
