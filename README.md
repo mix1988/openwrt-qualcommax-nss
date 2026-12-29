@@ -11,7 +11,7 @@
 
 > **补丁与定制改动清单**：见 [PATCHES.md](PATCHES.md)。
 
-> **本版已知问题与排查结论（20261227-backports67-musl）**：见 [§10.3](#103-本版已知问题)。LuCI DHCP 选项缺失下一版修复；AX210 2.4G 社区根因已定位（本版已用 2.7.0.1 固件），本机 Windows 2.4G 异常确认在客户端、完整冷启动后恢复（复现条件未定位）；xiaomi_cr881x 现场反馈无线已正常但 WAN 口 DHCP 获取不到 IP（下一版修复）。
+> **本版已知问题与排查结论（20261227-backports67-musl）**：见 [§10.3](#103-本版已知问题)。LuCI DHCP 选项缺失下一版修复；AX210 2.4G 社区根因已定位（本版已用 2.7.0.1 固件）；本机 Windows 2.4G 异常与客户端 USB 2.5GbE 网卡（Realtek 8156）高度相关，拔掉后恢复（冷启动是否必要、具体机理待 A/B 复测）；xiaomi_cr881x 现场反馈无线已正常但 WAN 口 DHCP 获取不到 IP（下一版修复）。
 
 > **已知限制**：eDPD / DPD 双频（2.4 GHz、5 GHz）尚未解决；详见 [§10.2](#102-已知限制)。
 
@@ -545,14 +545,14 @@ grep -nE 'error:' /tmp/build-<机型>.log      # 真实错误（不要只看 tai
   不要用取消“动态 DHCP”代替：它只停动态租约，配置了静态租约的客户端仍会得到服务；IPv6 RA/DHCPv6 需另行检查关闭。路由模式不要设 `ignore=1`，否则 LAN 客户端拿不到地址。
 - **下一版**：回移上游 LuCI 修复（`0529dca7` 特性探测 + `95a84c0c` getFeatures 崩溃修复）或更新到含修复的 LuCI feed，不改 DHCP 出厂默认。
 
-#### 10.3.2 Intel AX210 2.4 GHz 连接问题（OpenWrt 社区重连根因已定位；本机 Windows 为客户端状态异常，冷启动后恢复）
+#### 10.3.2 Intel AX210 2.4 GHz 连接问题（OpenWrt 社区重连根因已定位；本机指向客户端 USB 2.5GbE 网卡干扰，拔掉后恢复、待 A/B 复测）
 
 - **OpenWrt/6.18 社区 2.4G 重连问题——根因已定位（不是内核 6.18）**：[论坛帖 #601](https://forum.openwrt.org/t/ipq5018-nss-offload-on-kernel-6-18-with-the-upstream-ethernet-stack-gl-b3000/253014/601) 在 GL-B3000 上复现并定位：IPQ5018 2.4 GHz 射频固件 **2.6.0.1** + NSS offload 时，客户端离开 2.4 GHz 后无法重连，WPA 握手无法完成；帖子说明这与 5 GHz、QCN9074、客户端型号以及 NSS 12.5 固件版本无关，换用 2.7.0.1 射频固件后不再出现。[#628](https://forum.openwrt.org/t/ipq5018-nss-offload-on-kernel-6-18-with-the-upstream-ethernet-stack-gl-b3000/253014/628) 的 AX210 测试在 2.7.0.1 上运行 30 小时、多次重连成功，[#633](https://forum.openwrt.org/t/ipq5018-nss-offload-on-kernel-6-18-with-the-upstream-ethernet-stack-gl-b3000/253014/633) 显示该修复已并入社区树 2026.10.08 版本。
 - **本版固件状态**：本发布（20261227）及 20261121 镜像的 IPQ5018 2.4 GHz 固件均为 `WLAN.HK.2.7.0.1-01744-QCAHKSWPL_SILICONZ-1`（包 `ath11k-firmware-ipq5018-qcn6122 2025.12.17-r1`）。因此上述社区重连根因在本版不适用；没有对应的 AP 内核补丁需要留到下一版。
 - **LWN 6.18.42 线索**：[LWN 1087414](https://lwn.net/Articles/1087414/) 是一条 Framework 13 用户的 Linux 6.18.42 反馈，同时提到 AX210 和显示问题，但未说明 2.4G，也未给出 AP 信息或 dmesg。6.18.42 的 iwlwifi 改动是边界校验、TAS/WoWLAN 路径修复；后续 6.18.43–6.18.68 的变更日志中未发现针对 AX210 2.4G 的修复或回退。该反馈是客户端 Linux `iwlwifi`，而本版 AP 镜像没有 `iwlwifi`，不能作为本版 AP 根因。
-- **本机 Windows 实测（2026-12-28，20261227 镜像）**：测试 PC 的 AX210（驱动 24.90.0.3）2.4 GHz 反复报“特定的网络不可用 / RSSI 255”，hostapd 无认证/关联记录。手机可连 `OpenWrt-2.4G`，同一 PC 的 5G 正常；PC 连手机 2.4 GHz 热点也失败。AP 2.4 GHz 因此可排除，问题在 AX210 客户端侧。
-- **恢复验证（2026-12-28）**：将 AX210 设为 `2.4GHz-only` 后完整关机再开机，2.4G 成功连接 `OpenWrt-2.4G`（PHY 802.11ax、WPA 握手、DHCP 192.168.20.244）；恢复双频后 2.4G 正常，手动连接 OpenWrt-5G（802.11ax，2402 Mbps）并保持约 32 秒后切回 2.4G 仍成功。**仅禁用/启用 WLAN 适配器不能清除该异常；根因和触发条件未定位，完整关机已成功恢复一次。手机 2.4 GHz 热点（`荣耀WIN RT`，ch4、802.11ax）在冷启动后也已验证可成功连接。**
-- **建议**：再次出现时先完整关机（不是仅禁用/启用网卡）；若频繁复发，做 Linux Live/另一台 PC 测试、尝试其他驱动版本或更换 AX210/USB 网卡。属客户端现象，不建议为此继续改 AP 2.4 GHz 参数或等待 AP 固件修复。
+- **本机 Windows 实测（2026-12-28，20261227 镜像）**：测试 PC 的 AX210（驱动 24.90.0.3）2.4 GHz 反复报“特定的网络不可用 / RSSI 255”，hostapd 无认证/关联记录。手机可连 `OpenWrt-2.4G`，同一 PC 的 5G 正常；PC 连手机 2.4 GHz 热点也失败。AP 2.4 GHz 因此可排除，问题在 AX210 客户端侧。（本次测试时 Realtek Gaming USB 2.5GbE / 以太网2 / 8156 在线。）
+- **恢复验证与勘误（2026-12-29 更新）**：用户补充 2026-12-28 晚已拔掉 **Realtek Gaming USB 2.5GbE（以太网2，`USB\VID_0BDA&PID_8156`）**。日志核对：8156 最后到达 12-28 19:25:46；23:14 冷启动时只有以太网3（8153）在 23:14:31 重新到达，23:13—23:18 的 DHCP/网络配置日志中无 8156；而 23:00 的 2.4G-only 失败测试时 WLAN 已断开、SSH 仍可走以太网2，说明 8156 当时仍在 ⇒ **8156 在冷启动前已被拔掉**。此后 2.4G 成功连接 `OpenWrt-2.4G`（PHY 802.11ax、WPA、DHCP 192.168.20.244）；恢复双频后 5G→2.4G 切换成功，手机 2.4G 热点（`荣耀WIN RT`，ch4、802.11ax）也已验证可连接。**因此，之前把恢复归因于“完整冷启动”应勘误为：恢复与拔掉 8156 高度相关，首要怀疑该 USB 2.5GbE 网卡干扰 2.4 GHz；冷启动是否单独必要及具体机理待 A/B 插回验证。** USB 3.x 对 2.4 GHz 的干扰是已知现象，见 [Intel 白皮书 ID 841692](https://www.intel.com/content/www/us/en/content-details/841692/usb-3-0-radio-frequency-interference-impact-on-2-4-ghz-wireless-devices-white-paper.html)。
+- **建议**：先保持这块 8156 不插；如果确实需要 2.5GbE 有线，优先尝试更换 USB 端口、带屏蔽的延长线或更换网卡，并观察 2.4 GHz 是否稳定。严格确认因果需要做 A/B：在 2.4G 连接正常时插回 8156（先不接网线，再试接网线）→ 观察 2.4G 是否失效/断开 → 拔掉确认是否恢复。AP 2.4 GHz 与固件无异常，不建议继续改 AP 参数或等 AP 更新；普通冷启动不是已验证的修复方法。
 
 #### 10.3.3 xiaomi_cr881x WAN 口 DHCP 获取不到 IP（现场反馈；下一版修复）
 
