@@ -516,6 +516,7 @@ grep -nE 'error:' /tmp/build-<机型>.log      # 真实错误（不要只看 tai
 | **cr881x / cmcc_rax3000q** | ✅ `slab_max_order=1` 已同步到两台机型的 DTS bootargs（三机型一致） |
 | **IPQ807x / 红米 AX6 实机验证** | 全部 IPQ807x 机型（含 `Device/redmi_ax6`）均未编译、未实机测试 |
 | **Mesh NSS offload（12.5 固件补丁）** | ⏳ **待评估移植**：本树已有基础 `ath11k` mesh offload 补丁，但当前 `.config` 中 `CONFIG_ATH11K_NSS_MESH_SUPPORT` 未设置、`ath.mk` 仍绑 `NSS_FIRMWARE_VERSION_11_4`；kuncy7 当前 std（12.5）/256m（12.2）镜像均已启用 mesh offload，并已有崩溃恢复与多跳修复补丁。先评估/移植其 12.x 依赖修正、相关补丁及内存成本，详见 HANDOFF §375.0。 |
+| **内核安全基线（6.18.68+7 → 6.18.71）** | ⏳ **待评估升级**：2026-12-22 单日 548 个内核 CVE 中，初步 453 条对应 6.18.69、11 条对应 6.18.71；本树 7 条 cherry-pick 按标题仅识别出覆盖 CVE-2026-157642，当前基线为 6.18.68+7，最新 stable 为 6.18.71。先确认 6.18.71 覆盖全部适用 CVE，并完成逐文件影响审计，再决定升级/回移；详见 HANDOFF §376.0。 |
 
 ### 10.2 已知限制
 
