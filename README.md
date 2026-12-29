@@ -540,14 +540,21 @@ git -C feeds/packages apply feeds-state/packages-local-changes.diff
 ### 9.2 编译
 
 ```sh
+# 版本码必须为 8 位日期 YYYYMMDD（如 20261229）；LuCI「固件版本」只显示日期，
+# 禁止追加 -luci-... 等描述后缀。build-ver.sh / build-model.sh 会校验。
 # 修改 mac80211 / hostapd / dnsmasq / busybox 补丁后必须加 cleanwifi，
 # 否则复用 build_dir，补丁改动不生效
-./build-model.sh xiaomi_cr880x <版本码> slub cleanwifi
+./build-ver.sh xiaomi_cr880x <YYYYMMDD> cleanwifi
 
-# 仅修改 board file（ipq-wifi）时无需 cleanwifi：
+# SLUB_DEBUG 调试版：
+./build-ver.sh xiaomi_cr880x <YYYYMMDD> slub cleanwifi
+
+# 仅修改 board file（ipq-wifi）时无需 cleanwifi（版本码已在 .config 中）：
 make package/firmware/ipq-wifi/clean
-./build-model.sh xiaomi_cr880x <版本码>
+./build-model.sh xiaomi_cr880x
 ```
+
+> **版本码规则（2026-12-29 起）**：`CONFIG_VERSION_CODE` 只接受且只显示 8 位日期 `YYYYMMDD`。`build-ver.sh` 传入带后缀的版本码、或 `.config` 中的版本码不是纯日期，都会直接拒绝构建。已构建的历史镜像（如 `20261229-luci-dhcp-cr881x`）保留原名；后续新构建不再带描述后缀。
 
 ### 9.3 编译后检查
 

@@ -1,15 +1,15 @@
 #!/bin/sh
-# build-ver.sh —— 带版本号的构建脚本（可出多版：常版 / SLUB_DEBUG 调试版）
+# build-ver.sh —— 带日期版本码的构建脚本（可切换 SLUB_DEBUG 调试版）
 #
 # 用法：
-#   ./build-ver.sh <DEV> <版本码> [slub] [nobuild] [cleanwifi]
+#   ./build-ver.sh <DEV> <YYYYMMDD> [slub] [nobuild] [cleanwifi]
 #
 #   DEV      xiaomi_cr880x | xiaomi_cr881x | cmcc_rax3000q
-#   版本码   同时决定两处：
-#             ① LuCI 首页「固件版本」显示的文本（DISTRIB_DESCRIPTION 的 %C 段）
+#   版本码   必须为 8 位日期 YYYYMMDD（如 20261229），不允许任何描述后缀。
+#            同时决定两处：
+#             ① LuCI 首页「固件版本」显示的日期段（DISTRIB_DESCRIPTION 的 %C 段）
 #             ② 镜像文件名（CONFIG_VERSION_CODE_FILENAMES 默认 y）
-#            建议格式：YYYYMMDD-短描述
-#            两版用不同版本码，文件名自然不冲突
+#            修复说明/构建差异写入 README 或 HANDOFF，不再写入版本栏。
 #
 # 选项：
 #   slub      开 CONFIG_KERNEL_SLUB_DEBUG（可读 /proc/slabinfo，用于内存调试）
@@ -21,8 +21,8 @@
 #   否则 make defconfig 会把 VERSION_CODE 丢掉（已实测：缺任一个都丢）
 #
 # 例：
-#   ./build-ver.sh xiaomi_cr880x 20261217-wcss55                 # 常版
-#   ./build-ver.sh xiaomi_cr880x 20261217-wcss55-slubdbg slub    # SLUB 调试版
+#   ./build-ver.sh xiaomi_cr880x 20261217                       # 常版
+#   ./build-ver.sh xiaomi_cr880x 20261217 slub                  # SLUB 调试版
 #
 # 产物：
 #   openwrt-<ver>-<版本码>-qualcommax-ipq50xx-xiaomi_cr880x-squashfs-sysupgrade.bin
@@ -48,7 +48,20 @@ for a in "$@"; do
 done
 
 if [ -z "$DEV" ] || [ -z "$VERCODE" ]; then
-	echo "用法: $0 <DEV> <版本码> [slub] [nobuild] [cleanwifi]" >&2
+	echo "用法: $0 <DEV> <YYYYMMDD> [slub] [nobuild] [cleanwifi]" >&2
+	exit 1
+fi
+
+# 版本码只允许 8 位日期 YYYYMMDD；LuCI「固件版本」只显示日期，禁止描述后缀
+case "$VERCODE" in
+	[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]) ;;
+	*)
+		echo "错误：版本码必须为 8 位日期 YYYYMMDD（例如 20261229），不能带描述后缀：$VERCODE" >&2
+		exit 1
+		;;
+esac
+if [ "$(date -d "$VERCODE" +%Y%m%d 2>/dev/null)" != "$VERCODE" ]; then
+	echo "错误：版本码不是有效日期：$VERCODE" >&2
 	exit 1
 fi
 

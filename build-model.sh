@@ -1,6 +1,10 @@
 #!/bin/sh
 # build-model.sh —— 切机型 + 清产物 + 编译
 #
+# 前置条件：
+#   .config 的 CONFIG_VERSION_CODE 必须为 8 位日期 YYYYMMDD（由 build-ver.sh 写入）。
+#   LuCI 首页「固件版本」只显示该日期，禁止描述后缀（构建前会校验）。
+#
 # 用法：
 #   ./build-model.sh                              默认 cmcc_rax3000q，切完并编译
 #   ./build-model.sh xiaomi_cr881x                切到 CR881x 并编译
@@ -41,6 +45,20 @@ esac
 cd "$(dirname "$0")"
 [ -f .config ] || cd "$HOME/openwrt-qosmio/openwrt-ipq" 2>/dev/null || true
 [ -f .config ] || { echo "错误：找不到 .config" >&2; exit 1; }
+
+# 版本码只允许 8 位日期；版本栏只显示纯日期，不再接受描述后缀
+VERCODE=$(sed -n 's/^CONFIG_VERSION_CODE="\([^"]*\)".*/\1/p' .config | head -n 1)
+case "$VERCODE" in
+	[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]) ;;
+	*)
+		echo "错误：.config 的 CONFIG_VERSION_CODE 必须为 8 位日期 YYYYMMDD（例如 20261229），不能带描述后缀；当前：${VERCODE:-未设置}" >&2
+		exit 1
+		;;
+esac
+if [ "$(date -d "$VERCODE" +%Y%m%d 2>/dev/null)" != "$VERCODE" ]; then
+	echo "错误：.config 的 CONFIG_VERSION_CODE 不是有效日期：$VERCODE" >&2
+	exit 1
+fi
 
 cp -f .config .config.bak
 
