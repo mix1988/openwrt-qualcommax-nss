@@ -213,7 +213,7 @@ netgear_wax610 / wax610y / wax620 ...
 | 桥接卸载 | ✅ | |
 | AP_VLAN（NSS offload） | ⚠️ | ath11k 驱动侧支持不完整 |
 | WDS 卸载 | ⚠️ | 需 `nss/` 补丁，部分场景未测 |
-| Mesh 卸载 | ⚠️ | 有基础支持，未全面验证 |
+| Mesh 卸载 | ⚠️ | 有基础补丁但当前构建未启用（`CONFIG_ATH11K_NSS_MESH_SUPPORT` 未设置；`ath.mk` 仍选择 11.4 固件）；已列入 §10.1 待办 |
 | IPsec / TLS / CAPWAP | ❌ | NSS FW 12.5 不提供（平台限制，与固件版本无关） |
 
 > 上表仅列**在本仓库测试机 xiaomi_cr880x 上实际验证过**的项目。
@@ -515,6 +515,7 @@ grep -nE 'error:' /tmp/build-<机型>.log      # 真实错误（不要只看 tai
 | **coldboot 注释与代码不一致** | 见 [§6.4](#64-️-已知项注释与代码不一致待核实) |
 | **cr881x / cmcc_rax3000q** | ✅ `slab_max_order=1` 已同步到两台机型的 DTS bootargs（三机型一致） |
 | **IPQ807x / 红米 AX6 实机验证** | 全部 IPQ807x 机型（含 `Device/redmi_ax6`）均未编译、未实机测试 |
+| **Mesh NSS offload（12.5 固件补丁）** | ⏳ **待评估移植**：本树已有基础 `ath11k` mesh offload 补丁，但当前 `.config` 中 `CONFIG_ATH11K_NSS_MESH_SUPPORT` 未设置、`ath.mk` 仍绑 `NSS_FIRMWARE_VERSION_11_4`；kuncy7 当前 std（12.5）/256m（12.2）镜像均已启用 mesh offload，并已有崩溃恢复与多跳修复补丁。先评估/移植其 12.x 依赖修正、相关补丁及内存成本，详见 HANDOFF §375.0。 |
 
 ### 10.2 已知限制
 
