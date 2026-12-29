@@ -1,8 +1,8 @@
 # feeds 状态记录
 
-> 生成时间：2026-12-23 09:56:40 CST
+> 最后更新：2026-12-29 09:40 CST（初版 2026-12-23 09:56:40 CST）
 > 原因：feeds 是独立 git 仓库，被主仓库 .gitignore 排除，
->       但我们对 feeds/packages 做了 curl 8.23.0 升级，必须记录以便还原。
+>       记录 feeds/packages 的 curl 8.23.0 升级与 feeds/luci 的 getFeatures 修复等本地改动，以便还原。
 
 ## feeds/packages
 
@@ -34,15 +34,18 @@ date   = 2026-10-31 18:04:33 +0100
 subject= luci-app-unbound: fix stored XSS in lease trigger notice
 ```
 
-### 本地改动（3 个文件）
+### 本地改动（4 个文件）
 
 ```
  M applications/luci-app-firewall/htdocs/luci-static/resources/view/firewall/zones.js
  M applications/luci-app-firewall/po/zh_Hans/firewall.po
  M modules/luci-mod-status/htdocs/luci-static/resources/view/status/include/10_system.js
+ M modules/luci-base/root/usr/share/rpcd/ucode/luci
 ```
 
-  ⇒ 完整 diff 已存：feeds-state/luci-local-changes.diff（5985 B）
+  ⇒ 完整 diff 已存：feeds-state/luci-local-changes.diff（7394 B）
+
+> 2026-12-29 回移 upstream `openwrt/luci` 提交 `0529dca7a263a9ce713dd043d87467d16544e204`（luci-base: fix feature detection patterns）与 `95a84c0c4369cfaad6b67961b2c5e6be0870f528`（luci-base: fix ubus getFeatures() crash）；修复 ucode 2026.07.09 下 dnsmasq/odhcpd 特性识别失败导致 DHCP 服务器选项缺失。待编译/刷机验证。
 
 ## feeds/routing
 

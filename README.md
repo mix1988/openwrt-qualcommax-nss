@@ -543,7 +543,7 @@ grep -nE 'error:' /tmp/build-<机型>.log      # 真实错误（不要只看 tai
   /etc/init.d/dnsmasq restart
   ```
   不要用取消“动态 DHCP”代替：它只停动态租约，配置了静态租约的客户端仍会得到服务；IPv6 RA/DHCPv6 需另行检查关闭。路由模式不要设 `ignore=1`，否则 LAN 客户端拿不到地址。
-- **下一版**：回移上游 LuCI 修复（`0529dca7` 特性探测 + `95a84c0c` getFeatures 崩溃修复）或更新到含修复的 LuCI feed，不改 DHCP 出厂默认。
+- **下一版（2026-12-29 源码已回移，待编译/刷机验证）**：已在本仓库的本地 LuCI feed 回移上游 `openwrt/luci` 提交 `0529dca7`（luci-base: fix feature detection patterns）与 `95a84c0c`（luci-base: fix ubus getFeatures() crash）；改动记录在 `feeds-state/luci-local-changes.diff`，feed 固定 HEAD 仍为 `76f7b462d8d842cb392c2902d35af34ee4ae2130`。待编译、刷机后验证“忽略接口 / 强制 / DHCP 选项”等是否恢复；不改 DHCP 出厂默认。
 
 #### 10.3.2 Intel AX210 2.4 GHz 连接问题（OpenWrt 社区重连根因已定位；本机指向客户端 USB 2.5GbE 网卡干扰，拔掉后恢复、待 A/B 复测）
 

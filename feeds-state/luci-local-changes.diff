@@ -1,5 +1,5 @@
 diff --git a/applications/luci-app-firewall/htdocs/luci-static/resources/view/firewall/zones.js b/applications/luci-app-firewall/htdocs/luci-static/resources/view/firewall/zones.js
-index 129d290..ca58ea6 100644
+index 129d290e..ca58ea69 100644
 --- a/applications/luci-app-firewall/htdocs/luci-static/resources/view/firewall/zones.js
 +++ b/applications/luci-app-firewall/htdocs/luci-static/resources/view/firewall/zones.js
 @@ -56,6 +56,12 @@ return view.extend({
@@ -54,7 +54,7 @@ index 129d290..ca58ea6 100644
  
  		o = s.taboption('conntrack', form.Flag, 'masq_allow_invalid', _('Allow "invalid" traffic'), _('Do not install extra rules to reject forwarded traffic with conntrack state <em>invalid</em>. This may be required for complex asymmetric route setups.'));
 diff --git a/applications/luci-app-firewall/po/zh_Hans/firewall.po b/applications/luci-app-firewall/po/zh_Hans/firewall.po
-index a7dca46..cb4d8b4 100644
+index a7dca465..cb4d8b4e 100644
 --- a/applications/luci-app-firewall/po/zh_Hans/firewall.po
 +++ b/applications/luci-app-firewall/po/zh_Hans/firewall.po
 @@ -1551,3 +1551,21 @@ msgstr "最多 65536 个条目。"
@@ -79,8 +79,50 @@ index a7dca46..cb4d8b4 100644
 +
 +msgid "All protocols"
 +msgstr "所有协议"
+diff --git a/modules/luci-base/root/usr/share/rpcd/ucode/luci b/modules/luci-base/root/usr/share/rpcd/ucode/luci
+index 64caf75c..b54011a8 100644
+--- a/modules/luci-base/root/usr/share/rpcd/ucode/luci
++++ b/modules/luci-base/root/usr/share/rpcd/ucode/luci
+@@ -278,27 +278,27 @@ const methods = {
+ 			let fd = popen('dnsmasq --version 2>/dev/null');
+ 
+ 			if (fd) {
+-				const m = match(fd.read('all'), /^Compile time options: (.+)$/s);
++				for (let line = fd.read('line'); length(line); line = fd.read('line')) {
++					const m = match(line, /^Compile time options: (.+)\n$/);
+ 
+-				for (let opt in split(m?.[1], ' ')) {
+-					let f = replace(opt, 'no-', '', 1);
++					for (let opt in split(m?.[1], ' ')) {
++						let f = replace(opt, 'no-', '', 1);
+ 
+-					result.dnsmasq ??= {};
+-					result.dnsmasq[lc(f)] = (f == opt);
++						result.dnsmasq ??= {};
++						result.dnsmasq[lc(f)] = (f == opt);
++					}
+ 				}
+ 
+ 				fd.close();
+ 			}
+ 
+-			result.odhcpd = false;
+ 			fd = popen('odhcpd -h 2>/dev/null');
+ 
+ 			if (fd) {
+-				const output = fd.read('all');
++				for (let line = fd.read('line'); length(line); line = fd.read('line')) {
++					result.odhcpd ??= {};
+ 
+-				if (output) {
+-					result.odhcpd = {};
+-					const m = match(output, /^Features: (.+)$/s);
++					const m = match(line, /^Features: (.+)\n$/);
+ 
+ 					for (let opt in split(m?.[1], ' ')) {
+ 						let f = replace(opt, 'no-', '', 1);
 diff --git a/modules/luci-mod-status/htdocs/luci-static/resources/view/status/include/10_system.js b/modules/luci-mod-status/htdocs/luci-static/resources/view/status/include/10_system.js
-index 3a2d2f1..23b41c1 100644
+index 3a2d2f1f..23b41c15 100644
 --- a/modules/luci-mod-status/htdocs/luci-static/resources/view/status/include/10_system.js
 +++ b/modules/luci-mod-status/htdocs/luci-static/resources/view/status/include/10_system.js
 @@ -25,6 +25,20 @@ var callSystemInfo = rpc.declare({
