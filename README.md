@@ -11,7 +11,7 @@
 
 > **补丁与定制改动清单**：见 [PATCHES.md](PATCHES.md)。
 
-> **本版已知问题与排查结论（20261227-backports67-musl）**：见 [§10.3](#103-本版已知问题)。LuCI DHCP 选项缺失下一版修复；AX210 2.4G 社区根因已定位（本版已用 2.7.0.1 固件）；本机 Windows 2.4G 异常与客户端 USB 2.5GbE 网卡（Realtek 8156）高度相关，拔掉后恢复（冷启动是否必要、具体机理待 A/B 复测）；xiaomi_cr881x 现场反馈无线已正常但 WAN 口 DHCP 获取不到 IP，根因已定位为 `02_network` 的 CPU 口顺序写反、源码已修正（待编译/刷机验证）。
+> **本版已知问题与排查结论（20261227-backports67-musl）**：见 [§10.3](#103-本版已知问题)。LuCI DHCP 选项缺失已编入 `20261229-luci-dhcp-cr881x`（待刷机验证）；AX210 2.4G 社区根因已定位（本版已用 2.7.0.1 固件）；本机 Windows 2.4G 异常与客户端 USB 2.5GbE 网卡（Realtek 8156）高度相关，拔掉后恢复（冷启动是否必要、具体机理待 A/B 复测）；xiaomi_cr881x 现场反馈无线已正常但 WAN 口 DHCP 获取不到 IP，根因已定位为 `02_network` 的 CPU 口顺序写反、已编入 `20261229-luci-dhcp-cr881x`（待刷机验证）。
 
 > **已知限制**：eDPD / DPD 双频（2.4 GHz、5 GHz）尚未解决；详见 [§10.2](#102-已知限制)。
 
@@ -154,7 +154,7 @@ package/kernel/mac80211/patches/nss/
 | 编译目标 | 实测状态 |
 |---|---|
 | `xiaomi_cr880x`（CR8806 / CR8808 / CR8809 / Redmi AX3000） | ✅ **已实机验证**：当前测试机 **CR8808 M79/xpa**；历史发布另有 **Redmi AX3000** 实机验证。**CR8806、CR8809 未实机测试。** |
-| `xiaomi_cr881x` | ⚠️ **已编译（2026-12-28），本项目未实机测试。** 2026-12-28 第三方现场反馈无线已正常但 WAN 口 DHCP 获取不到 IP；根因已定位为 `02_network` 的 CPU 口顺序写反，源码已修正（见 §10.3.3；待编译/刷机验证）。 |
+| `xiaomi_cr881x` | ⚠️ **已编译（2026-12-29，含 WAN 修复），本项目未实机测试。** 2026-12-28 第三方现场反馈无线已正常但 WAN 口 DHCP 获取不到 IP；根因已定位为 `02_network` 的 CPU 口顺序写反，已编入 `20261229-luci-dhcp-cr881x`（见 §10.3.3；待刷机验证）。 |
 | `cmcc_rax3000q`（RAX3000Q / RAX3000QY） | ✅ **历史版本已实机验证（RAX3000Q/QY）**；⚠️ **当前 6.18.68 基线未重新实机验证。** |
 
 以下 IPQ50xx 机型**不在本仓库 `build-model.sh` 编译/验证范围**，仅有上游 device 定义，均 **未测试**：
@@ -533,8 +533,10 @@ grep -nE 'error:' /tmp/build-<机型>.log      # 真实错误（不要只看 tai
 ### 10.3 本版已知问题
 
 > 适用版本：`20261227-backports67-musl`（2026-12-28 重建）。
+>
+> **修复版本状态（2026-12-29）**：`20261229-luci-dhcp-cr881x` 已编入 §10.3.1 的 LuCI DHCP 选项修复与 §10.3.3 的 `xiaomi_cr881x` `02_network` 修复；三机型均已编译并完成 rootfs/镜像内静态验证，待刷机验证（详见 HANDOFF §378.0）。§10.3.2 AX210 项仍待 A/B 复测。
 
-#### 10.3.1 LuCI DHCP 服务器选项缺失（确认；下一版修复）
+#### 10.3.1 LuCI DHCP 服务器选项缺失（确认；已编入 20261229，待刷机验证）
 
 - **现象**：`网络 → 接口 → LAN → 编辑 → DHCP 服务器 → 常规设置` 缺少“忽略接口”，同时缺少“强制”“DHCP 选项”“DHCPv4 服务”等 dnsmasq 专属项，只剩“动态 DHCP”“租约时间”等基础项。三机型共用同一套 LuCI/ucode，均受影响。dnsmasq 实际已安装并运行，已有配置不受影响。
 - **根因**：本版 ucode 为 `2026.07.09~b885dd0f-r5`，其 `/s` 正则语义已变化；LuCI `26.284.22350` 的 `getFeatures` 仍用 `^Compile time options:`、`^Features:` 旧写法，匹配失败后 `dnsmasq` 特性被误判为 false。上游已确认：[openwrt/luci#9250](https://github.com/openwrt/luci/issues/9250)。
@@ -545,7 +547,7 @@ grep -nE 'error:' /tmp/build-<机型>.log      # 真实错误（不要只看 tai
   /etc/init.d/dnsmasq restart
   ```
   不要用取消“动态 DHCP”代替：它只停动态租约，配置了静态租约的客户端仍会得到服务；IPv6 RA/DHCPv6 需另行检查关闭。路由模式不要设 `ignore=1`，否则 LAN 客户端拿不到地址。
-- **下一版（2026-12-29 源码已回移，待编译/刷机验证）**：已在本仓库的本地 LuCI feed 回移上游 `openwrt/luci` 提交 `0529dca7`（luci-base: fix feature detection patterns）与 `95a84c0c`（luci-base: fix ubus getFeatures() crash）；改动记录在 `feeds-state/luci-local-changes.diff`，feed 固定 HEAD 仍为 `76f7b462d8d842cb392c2902d35af34ee4ae2130`。待编译、刷机后验证“忽略接口 / 强制 / DHCP 选项”等是否恢复；不改 DHCP 出厂默认。
+- **20261229 版本（2026-12-29 已回移、已编译，待刷机验证）**：已在本仓库的本地 LuCI feed 回移上游 `openwrt/luci` 提交 `0529dca7`（luci-base: fix feature detection patterns）与 `95a84c0c`（luci-base: fix ubus getFeatures() crash）；改动记录在 `feeds-state/luci-local-changes.diff`，feed 固定 HEAD 仍为 `76f7b462d8d842cb392c2902d35af34ee4ae2130`。待刷机后验证“忽略接口 / 强制 / DHCP 选项”等是否恢复；不改 DHCP 出厂默认。
 
 #### 10.3.2 Intel AX210 2.4 GHz 连接问题（OpenWrt 社区重连根因已定位；本机指向客户端 USB 2.5GbE 网卡干扰，拔掉后恢复、待 A/B 复测）
 
@@ -557,12 +559,12 @@ grep -nE 'error:' /tmp/build-<机型>.log      # 真实错误（不要只看 tai
 - **Intel 白皮书范围核对（2026-12-29）**：下载并检索 Intel《USB 3.0* Radio Frequency Interference Impact on 2.4 GHz Wireless Devices》白皮书（[Intel 页面 ID 841692](https://www.intel.com/content/www/us/en/content-details/841692/usb-3-0-radio-frequency-interference-impact-on-2-4-ghz-wireless-devices-white-paper.html)，2012-04，22 页；[USB.org 全文 PDF](https://www.usb.org/sites/default/files/327216.pdf)）全文：`2.5GbE` / `GbE` / `Ethernet` / `network adapter` / `AX210` / `AX200` / `Wi-Fi 6` / `802.11ax` 均为 0 次，`2.5` 仅出现在 `2.4–2.5 GHz` 频段。该文以 USB 3.0 外置硬盘和无线鼠标为例，说明 USB 3.0 连接器/线缆会在 2.4 GHz ISM 频段产生宽带噪声（接上外部 HDD 时噪声底提高约 20 dB），降低附近无线接收机的 SNR/灵敏度，并给出外设屏蔽、笔记本 USB 3.0 连接器屏蔽和天线远离等缓解建议；文中还提到蓝牙可能受类似影响，但没有 Wi-Fi 6/AX210 或任何 USB 2.5GbE 网卡的测试。**因此这份白皮书只能支持“USB 3.0 RFI 是 2.4 GHz 干扰的通用机制”，不能证明本机 8156 对 AX210 的具体影响；本机归因仍待插回 8156 的 A/B 复测。**本次检索也未找到 Intel 针对 AX210 + 2.5GbE 的专门文档。
 - **建议**：先保持这块 8156 不插；如果确实需要 2.5GbE 有线，优先尝试更换 USB 端口、带屏蔽的延长线或更换网卡，并观察 2.4 GHz 是否稳定。严格确认因果需要做 A/B：在 2.4G 连接正常时插回 8156（先不接网线，再试接网线）→ 观察 2.4G 是否失效/断开 → 拔掉确认是否恢复。AP 2.4 GHz 与固件无异常，不建议继续改 AP 参数或等 AP 更新；普通冷启动不是已验证的修复方法。
 
-#### 10.3.3 xiaomi_cr881x WAN 口 DHCP 获取不到 IP（根因已定位：CPU 口顺序写反；源码已修，待编译/刷机验证）
+#### 10.3.3 xiaomi_cr881x WAN 口 DHCP 获取不到 IP（根因已定位：CPU 口顺序写反；已编入 20261229，待刷机验证）
 
 - **反馈**：2026-12-28 21:28 论坛反馈（用户转发截图）：CR881x 无线已正常，但“WAN口 DHCP不到IP地址”。同帖提到为 CR881x 补了脚本/构建分支；未提供 dmesg、日志、构建号或镜像文件名。
 - **根因（2026-12-29 源码定位）**：当前 20261227 镜像包含 `02_network` 的 `xiaomi,cr881x` 分支（commit `3b402d19cc`），但分支内的 CPU 口顺序写反了：`ucidef_add_switch` 的两个 CPU 参数为 `"4u@eth0" "8u@eth1"`，而 helper `_ucidef_finish_switch_roles` 按角色出现顺序依次配对 CPU 口（`port=$cpu$(((index - 1) % n_cpu))`），首个角色 `lan` 拿到 `eth0`、第二个 `wan` 拿到 `eth1`。因此本分支实际仍生成 `lan=eth0`、`wan=eth1`，与注释/提交说明期望的 `WAN=eth0`、`LAN=eth1` 正好相反（与旧的 `99-default_network` 相比，CPU 口归属并未改过来）。**错的是 CPU 口分配顺序，不是外口 VLAN 成员**：LAN VLAN 仍含 port0–2，WAN VLAN 仍含 port3。
 - **修复（2026-12-29）**：CPU 口顺序改为 `"8u@eth1" "4u@eth0"`，角色定义 `0:lan:1 1:lan:2 2:lan:3 3:wan` 不变。helper 模拟生成结果为 LAN 角色 ports `0 1 2 8`、device `eth1`；WAN 角色 ports `3 4`、device `eth0`；network `lan=eth1`、`wan=eth0`。此顺序与 hzyitc 仓库的 CR881x swconfig [02_network](https://github.com/hzyitc/openwrt-redmi-ax3000/blob/ipq50xx-mainline-kernel-5.15-openwrt-23.05/target/linux/ipq50xx/base-files/etc/board.d/02_network) 一致；OpenWrt 官方 CR8818 支持提交 [ff8d29d](https://github.com/openwrt/openwrt/commit/ff8d29d358a7d0d03c642314e9383a749a026c42) 也把 YT9215 port4 标为 `cpu`（接 IPQ5018 内部 GE PHY / dp1）、port8 的 SGMII 接 dp2，并把 WAN 设为 `eth0`。同时修正了 CR880x 分支上方两行写反的 VLAN 注释（实际为 vlan1 `1 2 3 + 6`→eth1、vlan2 `4 + 5`→eth0）。
-- **状态**：源码已修正并提交；**当前 20261227 镜像仍不包含此修复**，需编译、刷机后验证。验证重点：`/etc/board.json` 中 `network.wan.device=eth0`、`network.lan.device=eth1`，以及 WAN 口能否获取 DHCP 地址。若修复后 WAN 正常而 LAN 异常，再单独检查 dp2/SGMII 链路，本次不盲改 DTS/驱动。
+- **状态**：源码已修正并提交，已编入 `20261229-luci-dhcp-cr881x`（2026-12-29 三机型编译与镜像内静态验证通过）；**20261227 镜像仍不包含此修复**，需刷机后验证。验证重点：`/etc/board.json` 中 `network.wan.device=eth0`、`network.lan.device=eth1`，以及 WAN 口能否获取 DHCP 地址。若修复后 WAN 正常而 LAN 异常，再单独检查 dp2/SGMII 链路，本次不盲改 DTS/驱动。
 
 ---
 
