@@ -398,6 +398,7 @@ define Build/Patch
 	$(foreach driver,$(NSS_PATCH),
 		$(call PatchDir,$(PKG_BUILD_DIR),$(PATCH_DIR)/nss/$(driver),nss/$(driver)/)
 	)
+	$(call PatchDir,$(PKG_BUILD_DIR),$(PATCH_DIR)/security,security/)
 	$(if $(QUILT),touch $(PKG_BUILD_DIR)/.quilt_used)
 endef
 
@@ -420,6 +421,7 @@ ifdef CONFIG_ATH11K_NSS_SUPPORT
 		$(call Quilt/RefreshDir,$(PKG_BUILD_DIR),$(PATCH_DIR)/nss/$(driver),nss/$(driver)/)
 	)
 endif
+	$(call Quilt/RefreshDir,$(PKG_BUILD_DIR),$(PATCH_DIR)/security,security/)
 endef
 
 define Build/Compile
