@@ -1,15 +1,15 @@
 # 补丁与定制改动说明（PATCHES）
 
-本文件对应 **2026-12-28 重建** 的三机型固件，版本码为 **`20261227-backports67-musl`**，源码构建提交为 `a88cd15e80`。固件文件在 [GitHub Releases](https://github.com/mix1988/openwrt-qualcommax-nss/releases) 发布，本仓库保存源码、补丁和本说明。
+本文件对应的最近一次已发布固件为 **2026-12-28 重建** 的三机型固件，版本码 **`20261227-backports67-musl`**，源码构建提交为 `a88cd15e80`，内核为 6.18.68 + 7 条 6.18.69 稳定补丁。当前源码测试分支 `kernel-6.18.71` 已升级到 Linux 6.18.71 并回移残余 CVE；**尚未编译、未刷机、未发布**。固件文件在 [GitHub Releases](https://github.com/mix1988/openwrt-qualcommax-nss/releases) 发布，本仓库保存源码、补丁和本说明。
 
 - 目标机型：`xiaomi_cr880x`、`xiaomi_cr881x`、`cmcc_rax3000q`
 - 上游基础：[qosmio/openwrt-ipq](https://github.com/qosmio/openwrt-ipq) 的 `swconfig-6.18` 分支，以及 OpenWrt `25.12-nss`
-- 内核：6.18.68，加 7 条 Linux 6.18.69 稳定补丁
-- backports / mac80211：6.18.67
+- 内核：6.18.71（当前源码分支，源码级；回移 29 条残余 CVE，另 2 条经源码核实不适用）；上一已发布版本为 6.18.68 + 7 条 Linux 6.18.69 稳定补丁
+- backports / mac80211：6.18.67（296 个补丁；含 12 个无线 CVE 回移补丁，覆盖 10 条 CVE）
 - NSS 驱动：12.5（`qca-nss-drv` / `qca-nss-dp` / `qca-nss-ecm`）
 - ath11k 固件：WLAN.HK.2.7.0.1-01744
 
-**实机验证状态（截至 2026-12-28）**：当前基线只有 `xiaomi_cr880x` 已实机验证；`xiaomi_cr881x` 未实机测试；`cmcc_rax3000q` 的当前 6.18.68 基线未重新实机验证。更详细的状态、原理分析和已知限制见 [工程记录](docs/ENGINEERING.md) 第四节、第六节和第十节。本次 2026-12-28 的 rebuild 没有刷机。
+**实机验证状态（截至 2026-12-28，上一已发布 6.18.68 基线）**：只有 `xiaomi_cr880x` 已实机验证；`xiaomi_cr881x` 未实机测试；`cmcc_rax3000q` 的当前 6.18.68 基线未重新实机验证。更详细的状态、原理分析和已知限制见 [工程记录](docs/ENGINEERING.md) 第四节、第六节和第十节。本次 2026-12-28 的 rebuild 没有刷机。当前 `kernel-6.18.71` 源码分支尚未编译或实机验证。
 
 > 范围说明：本文件整理的是本仓库实际包含的定制/新增/关键补丁，以及本地构建所用外部 NSS feed 的增量。上游 OpenWrt / qosmio 自带的通用补丁系列仍保留在各包的 `patches/` 目录，不在这里逐条重复。
 > 历史文档：`PATCHES-APPLIED-2026-11-06.md` 与 `RELEASE-2026-11-06.md` 对应 2026-11-06 的旧构建，仅作历史参考；当前版本以本文件为准。
@@ -60,7 +60,7 @@
 
 ## 二、mac80211 / ath11k / NSS 补丁栈
 
-当前树实际应用 **284 个 mac80211 补丁**，其中 `nss/` 子目录 **125 个**、`nss/ath11k/` 子目录 97 个、`ath11k/` 子目录 27 个。本次 `cleanwifi` 重建日志中的应用数量与仓库文件数量一致。
+当前源码树包含 **296 个 mac80211 补丁**，其中 `nss/` 子目录 **125 个**、`nss/ath11k/` 子目录 97 个、`ath11k/` 子目录 27 个，以及 `security/` 子目录 12 个（无线 CVE 回移，见第四节）。上一版 2026-12-28 重建日志中的应用数量与当时的 284 个仓库文件一致；当前 296 个补丁已通过补丁栈应用验证，尚未编译。
 
 以 qosmio/openwrt-ipq 的 `25.12-nss` 分支为参考，按补丁文件名比较（只反映文件集合差异，不表示逐文件内容相同）：
 
@@ -70,6 +70,8 @@
 | `package/kernel/mac80211/patches/ath11k/` | 19 | 9 | 1（`907-wifi-ath11k-disable-coldboot-calibration-for-ipq5018.patch`） | 27 |
 
 完整的新增文件清单见附录 A（`nss/`）和附录 B（`ath11k/`）。测试状态仍按 README 第四节的真实口径：只有 `xiaomi_cr880x` 当前基线做过实机验证。
+
+- **无线 CVE 回移**：10 条 CVE 的 12 个补丁位于 `package/kernel/mac80211/patches/security/`；`Makefile` 会将其排在所有 NSS 补丁之后应用，因此不增加 `nss/` 的补丁数量。
 
 重点方向：
 
@@ -112,9 +114,9 @@ NSS 驱动侧的重点本地修复（位于附录 C 和 F 中）包括：
 
 ## 四、内核与安全补丁
 
-### 1. 内核安全补丁（7 条）
+### 1. 上一基线的内核安全补丁（7 条，已并入 6.18.71 并移除）
 
-文件位于 [target/linux/generic/backport-6.18/](target/linux/generic/backport-6.18)，来自 Linux 6.18.69 stable：
+以下文件位于 `target/linux/generic/backport-6.18/`，来自 Linux 6.18.69 stable。升级到 6.18.71 时这 7 个文件已删除；这些修复已包含在主线中，不再需要单独回移。
 
 | 编号 | 文件 | 修复 |
 |---|---|---|
@@ -126,13 +128,43 @@ NSS 驱动侧的重点本地修复（位于附录 C 和 F 中）包括：
 | 951 | `951-net-make-skb_ext_put_mctp-idempotent.patch` | `skb_ext_put_mctp()` 幂等化 |
 | 952 | `952-net-fix-xfrm_state-refcount-underflow-and-leak-in-skb_ext-COW.patch` | `skb_ext` COW 的 `xfrm_state` 引用计数下溢 |
 
-### 2. 包安全补丁与版本升级
+### 2. 当前源码分支：Linux 6.18.71 与残余 CVE 回移（2026-12-30，源码级，未编译）
+
+- 分支：`kernel-6.18.71`；内核升级提交 `9df9d9ab32`，无线 CVE 提交 `2001791ade`，内核 CVE 提交 `b5da82155d`。
+- 内核：`target/linux/generic/kernel-6.18` 已更新为 `.71`，源码包 SHA256 与 OpenWrt 6.18.71 一致（`d11c81147c62c5e79497a5b21c53e157cc76ffca768b677f52d8433664896536`）。7 条旧的 6.18.69 cherry-pick 已移除。
+- 审计口径：本轮审计的残余 **31 条内核 CVE + 10 条无线 CVE** 均已处置：**29 条内核 CVE + 10 条无线 CVE 已回移**，另 **2 条内核 CVE 经源码核实不适用**。
+
+**29 条内核 CVE 补丁**（`target/linux/qualcommax/patches-6.18/9999-01..29`）：
+
+`CVE-2026-146249`、`CVE-2026-146257`、`CVE-2026-146259`、`CVE-2026-146264`、`CVE-2026-146267`、`CVE-2026-146367`、`CVE-2026-156728`、`CVE-2026-157452`、`CVE-2026-157483`、`CVE-2026-157496`、`CVE-2026-157509`、`CVE-2026-157527`、`CVE-2026-157528`、`CVE-2026-157529`、`CVE-2026-157530`、`CVE-2026-157541`、`CVE-2026-157577`、`CVE-2026-157580`、`CVE-2026-157582`、`CVE-2026-157587`、`CVE-2026-157596`、`CVE-2026-157599`、`CVE-2026-157600`、`CVE-2026-157601`、`CVE-2026-157628`、`CVE-2026-157649`、`CVE-2026-157651`、`CVE-2026-157667`、`CVE-2026-157671`
+
+依赖顺序：SMB Direct `146259 → 146267 → 146257 → 146264`；AMT `157530 → 157529 → 157528 → 157527`；RDMA `157599` 使用 `157600` 新增的 `IRDMA_HW_PAGES_PER_PAGE`，两者都已包含。其余补丁从 `9999-10` 起按 CVE 编号升序排列。
+
+**2 条经源码核实不适用的内核 CVE**：
+
+| CVE | 结论与证据 |
+|---|---|
+| `CVE-2026-146287` | 修复所针对的 MPTCP accept 时 memcg 重复计费路径（`mptcp_graft_subflows` / `__mptcp_inherit_memcg` / `mptcp_charge_subflow`）在 6.18.71 中不存在；未应用原补丁。 |
+| `CVE-2026-146381` | 6.18.71 的 `pci_write_legacy_io()` 已有 `security_locked_down(LOCKDOWN_PCI_ACCESS)` 检查，legacy mmap 路径也已有检查；不存在被修复的缺失 lockdown 状态；未应用原补丁。 |
+
+**10 条无线 CVE 回移**（`package/kernel/mac80211/patches/security/999-950..999-961`，12 个补丁）：
+
+`CVE-2026-146311`、`CVE-2026-146312`、`CVE-2026-146313`、`CVE-2026-146314`、`CVE-2026-157680`、`CVE-2026-157681`、`CVE-2026-157682`、`CVE-2026-157683`、`CVE-2026-157684`、`CVE-2026-157685`。其中 `CVE-2026-157684` 由 2 个前置补丁 + 1 个修复本体组成（`999-958..999-960`）。
+
+**验证与边界**：
+
+- 6.18.71 完整内核补丁栈（generic backport/pending/hack + qualcommax + 29 个 CVE 补丁）在全新解压树中应用通过，`.rej=0`。
+- backports 6.18.67 完整 mac80211 补丁栈（含新增 `security/` 目录）在全新解压树中应用通过，`.rej=0`。
+- **尚未编译、未刷机、未实机验证**，`main` 未动。
+- 截至 2026-12-30，6.18.y 最新仍为 **6.18.71**（2026-12-23 发布）；6.18.72 未发布，未给出确定日期。
+
+### 3. 包安全补丁与版本升级
 
 - OpenWrt v25.12.7 的 **62 个包补丁**：procd 4、ustream-ssl 2、hostapd 6、busybox 14、dnsmasq 36；文件位于各自包的 `patches/` 目录。
 - 安全版本升级包括：uhttpd、mbedtls、dropbear、odhcpd、iwinfo、zlib、libubox、ucode、ca-certificates、curl；另有 procd、hostapd/wpad、busybox、dnsmasq 以补丁形式跟进。具体版本、CVE 与判定见 README §8.1 和 §8.3。
 - musl CVE 补丁：[`007-regex-avoid-int-overflow-in-regcomp.patch`](toolchain/musl/patches/007-regex-avoid-int-overflow-in-regcomp.patch)。
 
-### 3. 全锥形 NAT（fullcone）
+### 4. 全锥形 NAT（fullcone）
 
 - [`984-add-sonic-fullcone-support.patch`](target/linux/generic/hack-6.18/984-add-sonic-fullcone-support.patch)
 - [`986-add-sonic-fullcone-to-nft.patch`](target/linux/generic/hack-6.18/986-add-sonic-fullcone-to-nft.patch)
@@ -147,7 +179,9 @@ NSS 驱动侧的重点本地修复（位于附录 C 和 F 中）包括：
 - `build-model.sh`：按机型切换配置和编译；每次会清 `ipq-wifi` / `ipq-wifi-cmcc_rax3000q` 缓存、清旧的 `openwrt-*.bin/.ubi/.itb/.manifest` 产物，`cleanwifi` 还会强制重建 mac80211/backports。
 - 内存/系统调优：`slab_max_order=1`、`zram_size_mb=128`、`vm.panic_on_oom=0` 等，见 README §7。
 
-## 六、本次构建与镜像核对
+## 六、上一版（2026-12-28）构建与镜像核对
+
+> 本节记录已发布的 6.18.68 基线；当前 `kernel-6.18.71` 分支尚未编译，以下结果不适用于新分支。
 
 2026-12-28 对三台机型的源码提交 `a88cd15e80` 使用 `./build-model.sh <机型> cleanwifi` 重新构建（每次都会清 mac80211 和 BDF 缓存），三份产物均 `build_rc=0`。
 

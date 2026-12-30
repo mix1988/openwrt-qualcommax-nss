@@ -17,6 +17,8 @@
 
 > **已知限制**：eDPD / DPD 双频（2.4 GHz、5 GHz）尚未解决；详见 [§10.2](#102-已知限制)。
 
+> **当前源码分支状态（2026-12-30）**：测试分支 `kernel-6.18.71` 已完成 Linux 6.18.71 源码升级及残余 CVE 回移：29 条内核 CVE + 10 条无线 CVE（12 个补丁）已接入，2 条内核 CVE 经源码核实不适用；完整补丁栈 `.rej=0`。**尚未编译和实机验证，main 未动**；已发布并实测的固件仍是 6.18.68 基线。详见 §8.4–§8.5。
+
 ---
 
 ## 目录
@@ -68,13 +70,15 @@ package/kernel/mac80211/patches/nss/
   ⇒ 净增 27 个（IPQ50xx 双 radio、AP_VLAN、WDS、mesh offload 等）
 ```
 
+全部 mac80211 补丁现为 296 个（新增 `patches/security/` 12 条无线 CVE 回移，`nss/` 仍为 125 个）。
+
 ### 1.4 安全加固（一次性完成，覆盖 25 个组件）
 
 | 类别 | 数量 | 内容 |
 |---|---|---|
 | 包升级 | **14 个** | uhttpd（CVSS 9.8）、mbedtls（20 CVE）、dropbear、zlib、odhcpd、iwinfo、libubox、ucode、ca-certificates、curl；另 procd / hostapd / busybox / dnsmasq 以补丁形式跟进 |
 | 包补丁 | **62 个** | procd 4 / ustream-ssl 2 / hostapd 6 / busybox 14 / dnsmasq 36 |
-| 内核补丁 | **7 条** | IPv6 转发代理 UAF、`nf_conntrack_reasm` 扩展头限制 ×2、conntrack master 链深度、`skb_ext` COW xfrm refcount 下溢（+2 条前置依赖） |
+| 内核补丁（6.18.68 基线） | **7 条** | IPv6 转发代理 UAF、`nf_conntrack_reasm` 扩展头限制 ×2、conntrack master 链深度、`skb_ext` COW xfrm refcount 下溢（+2 条前置依赖）；已并入 6.18.71 |
 | 补丁债清理 | **净减 21 个** | 清掉内容已并入上游的旧补丁（dropbear -10、zlib -4、mbedtls -1、ucode -3、hostapd -1，新增 +62） |
 | 漏洞审计 | **~95 项全量定性** | 受影响的 28 项逐条修复；不适用 67 项逐类说明并归档，避免重复核查 |
 
@@ -112,7 +116,7 @@ package/kernel/mac80211/patches/nss/
 |---|---|
 | **qosmio/openwrt-ipq** | 分支骨架、NSS 补丁集（98 个 `patches/nss/`）、qca-nss-drv/ecm 移植补丁的主体 |
 | **OpenWrt** | 25.12-nss 分支、v25.12.7 安全公告（62 个包补丁与多数包版本）、`build-model.sh` 思路 |
-| **Linux stable** | 6.18.69 的 7 条内核补丁 |
+| **Linux stable** | 6.18.71（包含原 6.18.69 的 7 条内核修复）及本轮 29 条残余 CVE 回移 |
 | **QSDK / QCA** | NSS 12.5 驱动与固件、ath11k 固件 |
 | **hzyitc** | IPQ50xx coldboot 的 `reserved-memory` 布局参考（本树 DTS 内存映射表按其布局重排） |
 
@@ -138,8 +142,8 @@ package/kernel/mac80211/patches/nss/
 
 | 组件 | 版本 | 说明 |
 |---|---|---|
-| **内核** | **6.18.68** | + 7 条 cherry-pick 自 6.18.69 stable |
-| **backports / mac80211** | **6.18.67** | 含 284 个补丁（`nss/` 子目录 125 个） |
+| **内核** | **6.18.71** | 源码级升级完成；回移 29 条残余 CVE（另 2 条经源码核实不适用）；尚未编译 |
+| **backports / mac80211** | **6.18.67** | 含 296 个补丁（`nss/` 125 个；`security/` 12 个无线 CVE 回移） |
 | **NSS 驱动** | 12.5 | qca-nss-drv（62 个补丁）/ qca-nss-dp / qca-nss-ecm |
 | **ath11k 固件** | WLAN.HK.2.7.0.1-01744 | `ath11k-firmware-ipq5018-qcn6122` |
 | **交换方案** | SSDK / swconfig | **非 DSA** |
@@ -428,9 +432,9 @@ net.netfilter.nf_conntrack_max = 16384
 | busybox | 1.37.0 | +14 补丁 | CVE-2026-88833 udhcpc；tar 4 项；nslookup；awk |
 | dnsmasq | 2.93 | +36 补丁 | CVE-2026-93007/93008/93006/93009；SAD DNS |
 
-### 8.2 内核补丁（7 条，来自 Linux 6.18.69 stable）
+### 8.2 上一基线的内核补丁（7 条，来自 Linux 6.18.69 stable；已并入 6.18.71 并移除）
 
-位置：`target/linux/generic/backport-6.18/`（升级到 6.18.71 后这些补丁由主线包含，按 §8.4 移除）
+位置：`target/linux/generic/backport-6.18/`；2026-12-30 升级到 6.18.71 时已删除（这些修复已包含在 6.18.69+ 中）
 
 | 编号 | 修复 |
 |---|---|
@@ -467,15 +471,15 @@ airoha 专属 3 个 CVE               → 目标为 qualcommax
 ipq50xx QCA8337 DSA 回归           → 使用 SSDK/swconfig，DTS 中 DSA 节点为 0
 ```
 
-### 8.4 内核 6.18.71 升级指引（预检版，尚未执行）
+### 8.4 内核 6.18.71 升级指引（2026-12-29 预检；2026-12-30 已执行，结果见 §8.5）
 
-> **状态（2026-12-29）**：已完成升级前影响审计与归档；**未修改内核/backports/配置，未编译**。目标为 Linux **6.18.71**（当前 6.18.y 最新，6.18.72 未发布）。
+> **状态（2026-12-29 预检，2026-12-30 已完成源码级执行；结果见 §8.5）**：本节保留升级前的审计与计划。预检时未修改内核/backports/配置，未编译。目标为 Linux **6.18.71**（当时 6.18.y 最新，6.18.72 未发布）。
 >
 > **本轮边界**：升级 `6.18.68 + 7 cherry-pick → 6.18.71`，同时清零本轮审计的 **31 条内核残余 CVE + 10 条 mac80211 backports 残余 CVE = 41 条**；**mac80211 保持 6.18.67，不升 7.2**。逐条清单见 `E:\work\archive\preupgrade-20261229-6.18.71\data\full-stack-cve-residual-after-6.18.71.csv`；审计过程见 HANDOFF §386.0–§387.0。
 
 #### 8.4.1 当前版本与上游状态
 
-| 项目 | 本树当前 | 上游（2026-12-29） |
+| 项目 | 本树升级前 | 上游（2026-12-29） |
 |---|---|---|
 | 内核 | 6.18.68 + 7 条 6.18.69 cherry-pick | OpenWrt main 已 6.18.71；6.18.72 未发布 |
 | mac80211 | 6.18.67（`PKG_RELEASE:=1`） | OpenWrt main 7.2（`PKG_RELEASE:=25`）；openwrt-25.12 分支仍 6.18.67；backports 6.18 系最新 6.18.67，无 `backports-v6.18.71` |
@@ -509,17 +513,32 @@ ipq50xx QCA8337 DSA 回归           → 使用 SSDK/swconfig，DTS 中 DSA 节�
 #### 8.4.4 本轮不升级 mac80211 7.2
 
 - OpenWrt main 已使用 mac80211 **7.2**，但这是 2026-08-31 的大版本更新（`backports-v7.2` 发布于 2026-08-21），不是 6.18.71 的一部分；它带来 Wi-Fi 7/MLO 等栈变化与 API 改动。
-- 本树 mac80211 有 284 个补丁（nss 125、ath11k 27 等）及本树自己的 NSS Kconfig 开关；若升 7.2 需要整体重基。且 7.2 的发布日期早于 6.18.69 安全批次，不能假定它包含那 10 条无线修复，仍需单独核对/回移。
+- 升级前本树 mac80211 有 284 个补丁（nss 125、ath11k 27 等），升级后为 296 个（新增 `security/` 12 条 CVE 回移）及本树自己的 NSS Kconfig 开关；若升 7.2 需要整体重基。且 7.2 的发布日期早于 6.18.69 安全批次，不能假定它包含那 10 条无线修复，仍需单独核对/回移。
 - 结论：本轮保持 mac80211 6.18.67 + 10 条 CVE 补丁。7.2 作为后续独立项目，另行评估；详见归档 `mac80211-7.2-briefing.md` 与 HANDOFF §388.0。
 
 #### 8.4.5 验收标准
 
 - 三机型编译成功，`*.rej`=0，完整编译日志无 make/patch 错误。
-- 重跑 CVE 审计：**6.18.71 内核残余=0、mac80211 backports 残余=0**（口径为本轮已审计的 552 条集合；此后新公告另计）。
+- 重跑 CVE 审计：已审计残余项全部处置——29 条内核 + 10 条无线回移，2 条内核经源码核实不适用（口径为本轮已审计的 552 条集合；此后新公告另计）。
 - 实机回归：2.4G/5G 射频、NSS offload、ECM、LAN/WAN、IPv6/conntrack、BDF/caldata、`rc.local`、三机型启动。
 - 现有 20261229 固件、LuCI 修复与 CR881x 修复基线不受影响。
 
-**审计归档**：`E:\work\archive\preupgrade-20261229-6.18.71\`（CSV / 脚本 / NSS feed 快照 / 7.2 简报）。
+**审计归档**：`E:\work\archive\preupgrade-20261229-6.18.71\`（CSV / 脚本 / NSS feed 快照 / 7.2 简报）。执行产物与验证日志归档在 `E:\work\archive\kernel-6.18.71-upgrade\`。
+
+### 8.5 执行结果（2026-12-30，源码/补丁级；尚未编译）
+
+- **分支与提交**：`kernel-6.18.71` 基于 `archive-main` 的 `5fb3092ba0`；内核升级 `9df9d9ab32`，无线 CVE `2001791ade`，内核 CVE `b5da82155d`。分支已推送 `mybackup`，`main` 未动。
+- **内核升级**：`target/linux/generic/kernel-6.18` 更新为 `.71`、hash `d11c81147c62c5e79497a5b21c53e157cc76ffca768b677f52d8433664896536`；按 OpenWrt main 的 6.18.69/70/71 bump 补丁刷新 generic、qualcommax、lib.mk 相关文件；7 条旧 6.18.69 cherry-pick 已删除。
+- **残余 CVE 处置**（口径为 2026-12-29 审计的 41 条）：
+  - **29 条内核 CVE**：补丁在 `target/linux/qualcommax/patches-6.18/9999-01..9999-29`。
+  - **10 条无线 CVE**：12 个补丁在 `package/kernel/mac80211/patches/security/999-950..999-961`；`Makefile` 新增在 NSS 之后应用的 `security` 目录。
+  - **2 条内核 CVE 不适用**：146287、146381（证据见 PATCHES.md §四.2 与归档报告）；未应用补丁。
+  - 未处理项的 CVE 数为 0（在上述已审计清单口径内）。
+- **依赖顺序**：SMB Direct `146259 → 146267 → 146257 → 146264`；AMT `157530 → 157529 → 157528 → 157527`；RDMA `157599` 依赖 `157600` 的宏，两者均包含。
+- **验证**：6.18.71 全内核补丁栈应用通过（`.rej=0`，`.orig=80`）；mac80211 6.18.67 全补丁栈含 `security/` 应用通过（`.rej=0`，`.orig=68`）。源码包 SHA256 与目标一致。
+- **未执行**：编译、镜像构建、刷机、实机回归；`.config` 未改动。
+- **6.18.72**：截至 2026-12-30 kernel.org 仍只有 6.18.71（2026-12-23），没有 6.18.72 标签或 ChangeLog；官方无确定日期。
+- **后续**：需经用户明确同意后再进行编译；编译前应对 6.18.71 的新增/变化配置项做核对（`olddefconfig`）并重编全部内核模块。
 
 ---
 
@@ -581,7 +600,7 @@ grep -nE 'error:' /tmp/build-<机型>.log      # 真实错误（不要只看 tai
 | **cr881x / cmcc_rax3000q** | ✅ `slab_max_order=1` 已同步到两台机型的 DTS bootargs（三机型一致） |
 | **IPQ807x / 红米 AX6 实机验证** | 全部 IPQ807x 机型（含 `Device/redmi_ax6`）均未编译、未实机测试 |
 | **Mesh NSS offload（12.5 固件补丁）** | ⏳ **待评估移植**：本树已有基础 `ath11k` mesh offload 补丁，但当前 `.config` 中 `CONFIG_ATH11K_NSS_MESH_SUPPORT` 未设置、`ath.mk` 仍绑 `NSS_FIRMWARE_VERSION_11_4`；kuncy7 当前 std（12.5）/256m（12.2）镜像均已启用 mesh offload，并已有崩溃恢复与多跳修复补丁。先评估/移植其 12.x 依赖修正、相关补丁及内存成本，详见 HANDOFF §375.0。 |
-| **内核安全基线（6.18.68+7 → 6.18.71）** | ⏳ **升级前梳理完成，待执行**：目标为 6.18.71，并同时清零残余 **31 条内核 CVE + 10 条 mac80211 backports CVE（合计 41 条）**；mac80211 保持 6.18.67，暂不升 7.2。升级前必须先保存 `feeds/nss_packages` 本地改动（48 项未提交，含 38 个未跟踪补丁）。详见 §8.4、HANDOFF §386.0–§387.0。 |
+| **内核安全基线（6.18.68+7 → 6.18.71）** | ✅ **源码/补丁级完成（2026-12-30，尚未编译）**：已升级至 6.18.71；回移 29 条内核 CVE + 10 条无线 CVE（12 个补丁），2 条内核 CVE 经源码核实不适用；完整补丁栈 `.rej=0`；mac80211 保持 6.18.67。分支 `kernel-6.18.71` 已推送，未提交给 main。详见 §8.5。 |
 
 ### 10.2 已知限制
 
