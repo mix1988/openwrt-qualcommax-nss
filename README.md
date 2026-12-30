@@ -554,7 +554,9 @@ make package/firmware/ipq-wifi/clean
 ./build-model.sh xiaomi_cr880x
 ```
 
-> **版本码规则（2026-12-29 起）**：`CONFIG_VERSION_CODE` 只接受且只显示 8 位日期 `YYYYMMDD`。`build-ver.sh` 传入带后缀的版本码、或 `.config` 中的版本码不是纯日期，都会直接拒绝构建。已构建的历史镜像（如 `20261229-luci-dhcp-cr881x`）保留原名；后续新构建不再带描述后缀。
+> **版本码与镜像文件名规则（2026-12-29 起）**：`CONFIG_VERSION_CODE` 只接受且只显示 8 位日期 `YYYYMMDD`。`build-ver.sh` 传入带后缀的版本码、或 `.config` 中的版本码不是纯日期，都会直接拒绝构建；`CONFIG_EXTRA_IMAGE_NAME` 必须为空，`build-model.sh` 会在构建前校验。镜像文件名使用同一个日期版本码，不再追加 `-luci-...` 等描述后缀。新构建示例：`openwrt-25.12-snapshot-20261229-qualcommax-ipq50xx-xiaomi_cr880x-squashfs-sysupgrade.bin`。
+>
+> 已构建的历史镜像（如 `20261229-luci-dhcp-cr881x`）未重编，保留原名与镜像内旧版本字符串；如需现有产物也完全统一，必须重新编译并重新刷机。
 
 ### 9.3 编译后检查
 

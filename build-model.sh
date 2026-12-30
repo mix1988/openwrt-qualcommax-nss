@@ -4,6 +4,7 @@
 # 前置条件：
 #   .config 的 CONFIG_VERSION_CODE 必须为 8 位日期 YYYYMMDD（由 build-ver.sh 写入）。
 #   LuCI 首页「固件版本」只显示该日期，禁止描述后缀（构建前会校验）。
+#   CONFIG_EXTRA_IMAGE_NAME 必须为空，镜像文件名不追加额外名称（构建前会校验）。
 #
 # 用法：
 #   ./build-model.sh                              默认 cmcc_rax3000q，切完并编译
@@ -57,6 +58,13 @@ case "$VERCODE" in
 esac
 if [ "$(date -d "$VERCODE" +%Y%m%d 2>/dev/null)" != "$VERCODE" ]; then
 	echo "错误：.config 的 CONFIG_VERSION_CODE 不是有效日期：$VERCODE" >&2
+	exit 1
+fi
+
+# 镜像文件名不得追加额外名称；避免描述后缀绕过版本码规则出现在文件名中
+EXTRA_IMAGE_NAME=$(sed -n 's/^CONFIG_EXTRA_IMAGE_NAME="\([^"]*\)".*/\1/p' .config | head -n 1)
+if [ -n "$EXTRA_IMAGE_NAME" ]; then
+	echo "错误：.config 的 CONFIG_EXTRA_IMAGE_NAME 必须为空；固件文件名只使用日期版本码，不能追加描述后缀：$EXTRA_IMAGE_NAME" >&2
 	exit 1
 fi
 

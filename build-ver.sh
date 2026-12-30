@@ -9,7 +9,8 @@
 #            同时决定两处：
 #             ① LuCI 首页「固件版本」显示的日期段（DISTRIB_DESCRIPTION 的 %C 段）
 #             ② 镜像文件名（CONFIG_VERSION_CODE_FILENAMES 默认 y）
-#            修复说明/构建差异写入 README 或 HANDOFF，不再写入版本栏。
+#            镜像文件名同样只使用该日期，不再追加额外名称；
+#            修复说明/构建差异写入 README 或 HANDOFF，不写入版本栏或文件名。
 #
 # 选项：
 #   slub      开 CONFIG_KERNEL_SLUB_DEBUG（可读 /proc/slabinfo，用于内存调试）
@@ -25,7 +26,7 @@
 #   ./build-ver.sh xiaomi_cr880x 20261217 slub                  # SLUB 调试版
 #
 # 产物：
-#   openwrt-<ver>-<版本码>-qualcommax-ipq50xx-xiaomi_cr880x-squashfs-sysupgrade.bin
+#   openwrt-<ver>-<YYYYMMDD>-qualcommax-ipq50xx-xiaomi_cr880x-squashfs-sysupgrade.bin
 
 set -e
 
@@ -96,7 +97,7 @@ set_bool_y CONFIG_VERSIONOPT
 # ② 版本码 —— LuCI「固件版本」的 %C 段 + 镜像文件名
 set_str CONFIG_VERSION_CODE "$VERCODE"
 
-# ③ EXTRA_IMAGE_NAME 保持空：VERSION_CODE_FILENAMES 已把版本码放进文件名
+# ③ EXTRA_IMAGE_NAME 保持空：文件名只使用日期版本码，不追加描述后缀
 set_str CONFIG_EXTRA_IMAGE_NAME ""
 
 # ④ SLUB_DEBUG
