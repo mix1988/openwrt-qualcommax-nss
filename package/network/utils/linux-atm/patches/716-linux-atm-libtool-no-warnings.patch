@@ -1,0 +1,10 @@
+--- a/ltmain.sh
++++ b/ltmain.sh
+@@ -918,6 +918,7 @@
+       --preserve-dup-deps)
+ 			opt_duplicate_deps=:				;;
+ 
++      --no-warnings) opt_warning=false ;;
+       --quiet|--silent)	preserve_args="$preserve_args $opt"
+ 			opt_silent=:
+ 			opt_verbose=false

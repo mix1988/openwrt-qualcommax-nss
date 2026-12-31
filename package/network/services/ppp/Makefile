@@ -49,11 +49,21 @@ CONFIGURE_ARGS += \
 	--enable-microsoft-extensions \
 	--enable-plugins \
 	--with-atm \
-	--with-static-pcap \
 	--without-openssl \
 	--without-pam \
 	--without-pcap \
 	--without-srp
+
+# This configure script has no NLS support; drop OpenWrt's generic option.
+CONFIGURE_ARGS := $(filter-out --disable-nls,$(CONFIGURE_ARGS))
+
+# There is no manifest tool for ELF targets; do not fall back to the host
+# "mt" command when cross-compiling.
+CONFIGURE_VARS += MANIFEST_TOOL=:
+
+# Ensure a config.status --recheck configure in the package submake also
+# sees the ELF no-op manifest tool instead of probing host mt.
+MAKE_FLAGS += MANIFEST_TOOL=:
 
 define Package/ppp/Default
   SECTION:=net

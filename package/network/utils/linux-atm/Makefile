@@ -20,10 +20,23 @@ PKG_INSTALL:=1
 PKG_BUILD_PARALLEL:=1
 PKG_LICENSE:=GPL-2.0+
 PKG_CPE_ID:=cpe:/a:linux-atm:linux-atm
-PKG_FIXUP:=autoreconf
+# Patches 200 and 300 update both Makefile.am and the shipped Makefile.in;
+# the tarball configure/Makefile.in are used without regenerating.
 PKG_FLAGS:=nonshared
 
 include $(INCLUDE_DIR)/package.mk
+
+# This configure script has no NLS support; drop OpenWrt's generic option.
+CONFIGURE_ARGS := $(filter-out --disable-nls,$(CONFIGURE_ARGS))
+
+# There is no manifest tool for ELF targets; do not fall back to the host
+# "mt" command when cross-compiling.
+CONFIGURE_VARS += MANIFEST_TOOL=:
+
+# libtool's finish/install checks look for libraries under the final /usr/lib
+# even though the install is staged under DESTDIR. Suppress those staging-only
+# notices; compile and link warnings remain enabled.
+MAKE_INSTALL_FLAGS += LIBTOOLFLAGS=--no-warnings
 
 ATM_DEBUG_BINS:=aread awrite atmdiag atmdump atmswitch saaldump \
 		sonetdiag svc_recv svc_send ttcp_atm

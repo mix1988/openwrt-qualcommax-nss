@@ -612,12 +612,28 @@ CONFIGURE_ARGS += \
 	$(if $(CONFIG_IPTABLES_CONNLABEL),,--disable-connlabel) \
 	$(if $(CONFIG_IPV6),,--disable-ipv6)
 
+# This configure script has no NLS support; drop OpenWrt's generic option.
+CONFIGURE_ARGS := $(filter-out --disable-nls,$(CONFIGURE_ARGS))
+
+# There is no manifest tool for ELF targets; do not fall back to the host
+# "mt" command when cross-compiling.
+CONFIGURE_VARS += MANIFEST_TOOL=:
+
+# libtool's finish/install checks look for libraries under the final /usr/lib
+# even though the install is staged under DESTDIR. Suppress those staging-only
+# notices; compile and link warnings remain enabled.
+MAKE_INSTALL_FLAGS += LIBTOOLFLAGS=--no-warnings
+
 MAKE_FLAGS := \
 	$(TARGET_CONFIGURE_OPTS) \
 	COPT_FLAGS="$(TARGET_CFLAGS)" \
 	KERNEL_DIR="$(LINUX_DIR)/user_headers/" PREFIX=/usr \
 	KBUILD_OUTPUT="$(LINUX_DIR)" \
 	BUILTIN_MODULES="$(patsubst ip6t_%,%,$(patsubst ipt_%,%,$(patsubst xt_%,%,$(IPT_BUILTIN) $(IPT_CONNTRACK-m) $(IPT_NAT-m))))"
+
+# Ensure a config.status --recheck configure in the package submake also
+# sees the ELF no-op manifest tool instead of probing host mt.
+MAKE_FLAGS += MANIFEST_TOOL=:
 
 ifneq ($(wildcard $(PKG_BUILD_DIR)/.config_*),$(subst .configured_,.config_,$(STAMP_CONFIGURED)))
   define Build/Configure/rebuild
@@ -630,7 +646,7 @@ endif
 
 define Build/Configure
 $(Build/Configure/rebuild)
-$(Build/Configure/Default)
+$(call Build/Configure/Default,)
 endef
 
 define Build/InstallDev
