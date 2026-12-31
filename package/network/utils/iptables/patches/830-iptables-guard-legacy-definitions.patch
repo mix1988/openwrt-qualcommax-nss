@@ -1,0 +1,382 @@
+--- a/extensions/libxt_CT.c
++++ b/extensions/libxt_CT.c
+@@ -8,6 +8,7 @@
+ #include <linux/netfilter/nf_conntrack_common.h>
+ #include <linux/netfilter/xt_CT.h>
+ 
++#ifndef NO_LEGACY
+ static void ct_help(void)
+ {
+ 	printf(
+@@ -21,6 +22,7 @@
+ " --zone-reply {ID|mark} 	Same as 'zone' option, but only applies to REPLY direction\n"
+ 	);
+ }
++#endif
+ 
+ static void ct_help_v1(void)
+ {
+@@ -48,6 +50,7 @@
+ 	O_ZONE_REPLY,
+ };
+ 
++#ifndef NO_LEGACY
+ #define s struct xt_ct_target_info
+ static const struct xt_option_entry ct_opts[] = {
+ 	{.name = "notrack", .id = O_NOTRACK, .type = XTTYPE_NONE},
+@@ -61,6 +64,7 @@
+ 	XTOPT_TABLEEND,
+ };
+ #undef s
++#endif
+ 
+ #define s struct xt_ct_target_info_v1
+ static const struct xt_option_entry ct_opts_v1[] = {
+@@ -176,6 +180,7 @@
+ 	}
+ }
+ 
++#ifndef NO_LEGACY
+ static void ct_parse(struct xt_option_call *cb)
+ {
+ 	struct xt_ct_target_info *info = cb->data;
+@@ -199,6 +204,7 @@
+ 		break;
+ 	}
+ }
++#endif
+ 
+ static void ct_parse_v1(struct xt_option_call *cb)
+ {
+@@ -228,6 +234,7 @@
+ 	}
+ }
+ 
++#ifndef NO_LEGACY
+ static void ct_print(const void *ip, const struct xt_entry_target *target, int numeric)
+ {
+ 	const struct xt_ct_target_info *info =
+@@ -247,6 +254,7 @@
+ 	if (info->flags & XT_CT_ZONE_MARK || info->zone)
+ 		ct_print_zone_id("zone", info->zone, info->flags);
+ }
++#endif
+ 
+ static void
+ ct_print_v1(const void *ip, const struct xt_entry_target *target, int numeric)
+@@ -275,6 +283,7 @@
+ 		ct_print_zone_id("zone", info->zone, info->flags);
+ }
+ 
++#ifndef NO_LEGACY
+ static void ct_save(const void *ip, const struct xt_entry_target *target)
+ {
+ 	const struct xt_ct_target_info *info =
+@@ -295,6 +304,7 @@
+ 	if (info->flags & XT_CT_ZONE_MARK || info->zone)
+ 		ct_print_zone_id("--zone", info->zone, info->flags);
+ }
++#endif
+ 
+ static void ct_save_v1(const void *ip, const struct xt_entry_target *target)
+ {
+@@ -327,6 +337,7 @@
+ 	return info->flags & XT_CT_NOTRACK_ALIAS ? "NOTRACK" : "CT";
+ }
+ 
++#ifndef NO_LEGACY
+ static void notrack_ct0_tg_init(struct xt_entry_target *target)
+ {
+ 	struct xt_ct_target_info *info = (void *)target->data;
+@@ -347,6 +358,7 @@
+ 
+ 	info->flags = XT_CT_NOTRACK | XT_CT_NOTRACK_ALIAS;
+ }
++#endif
+ 
+ static int xlate_ct1_tg(struct xt_xlate *xl,
+ 			const struct xt_xlate_tg_params *params)
+--- a/extensions/libxt_conntrack.c
++++ b/extensions/libxt_conntrack.c
+@@ -19,6 +19,7 @@
+ #define XT_STATE_UNTRACKED (1 << (IP_CT_NUMBER + 1))
+ #endif
+ 
++#ifndef NO_LEGACY
+ struct ip_conntrack_old_tuple {
+ 	struct {
+ 		__be32 ip;
+@@ -51,6 +52,7 @@
+ 	/* Inverse flags */
+ 	uint8_t invflags;
+ };
++#endif
+ 
+ enum {
+ 	O_CTSTATE = 0,
+@@ -92,6 +94,7 @@
+ "    --ctdir {ORIGINAL|REPLY}   Flow direction of packet\n");
+ }
+ 
++#ifndef NO_LEGACY
+ #define s struct xt_conntrack_info /* for v0 */
+ static const struct xt_option_entry conntrack_mt_opts_v0[] = {
+ 	{.name = "ctstate", .id = O_CTSTATE, .type = XTTYPE_STRING,
+@@ -152,6 +155,7 @@
+ 	XTOPT_TABLEEND,
+ };
+ #undef s
++#endif
+ 
+ #define s struct xt_conntrack_mtinfo3
+ /* Difference from v2 is the non-NBO form. */
+@@ -185,6 +189,7 @@
+ };
+ #undef s
+ 
++#ifndef NO_LEGACY
+ static int
+ parse_state(const char *state, size_t len, struct xt_conntrack_info *sinfo)
+ {
+@@ -224,6 +229,7 @@
+ 	if (strlen(arg) == 0 || !parse_state(arg, strlen(arg), sinfo))
+ 		xtables_error(PARAMETER_PROBLEM, "Bad ctstate \"%s\"", arg);
+ }
++#endif
+ 
+ static bool
+ conntrack_ps_state(struct xt_conntrack_mtinfo3 *info, const char *state,
+@@ -264,6 +270,7 @@
+ 		xtables_error(PARAMETER_PROBLEM, "Bad ctstate \"%s\"", arg);
+ }
+ 
++#ifndef NO_LEGACY
+ static int
+ parse_status(const char *status, size_t len, struct xt_conntrack_info *sinfo)
+ {
+@@ -298,6 +305,7 @@
+ 	if (strlen(arg) == 0 || !parse_status(arg, strlen(arg), sinfo))
+ 		xtables_error(PARAMETER_PROBLEM, "Bad ctstatus \"%s\"", arg);
+ }
++#endif
+ 
+ static bool
+ conntrack_ps_status(struct xt_conntrack_mtinfo3 *info, const char *status,
+@@ -334,6 +342,7 @@
+ 		xtables_error(PARAMETER_PROBLEM, "Bad ctstatus \"%s\"", arg);
+ }
+ 
++#ifndef NO_LEGACY
+ static void conntrack_parse(struct xt_option_call *cb)
+ {
+ 	struct xt_conntrack_info *sinfo = cb->data;
+@@ -396,6 +405,7 @@
+ 		break;
+ 	}
+ }
++#endif
+ 
+ static void conntrack_mt_parse(struct xt_option_call *cb, uint8_t rev)
+ {
+@@ -504,6 +514,7 @@
+ 	}
+ }
+ 
++#ifndef NO_LEGACY
+ #define cinfo_transform(r, l) \
+ 	do { \
+ 		memcpy((r), (l), offsetof(typeof(*(l)), state_mask)); \
+@@ -560,6 +571,7 @@
+ 	cb->data = info;
+ #undef cinfo2_transform
+ }
++#endif
+ 
+ static void conntrack3_mt_parse(struct xt_option_call *cb)
+ {
+@@ -668,6 +680,7 @@
+ 	}
+ }
+ 
++#ifndef NO_LEGACY
+ static void
+ print_addr(const struct in_addr *addr, const struct in_addr *mask,
+            int inv, int numeric)
+@@ -774,6 +787,7 @@
+ 			printf("%lu:%lu", sinfo->expires_min, sinfo->expires_max);
+ 	}
+ }
++#endif
+ 
+ static void
+ conntrack_dump_ports(const char *prefix, const char *opt,
+@@ -904,6 +918,7 @@
+ 		? "state" : "conntrack";
+ }
+ 
++#ifndef NO_LEGACY
+ static void conntrack_print(const void *ip, const struct xt_entry_match *match,
+                             int numeric)
+ {
+@@ -945,6 +960,7 @@
+ {
+ 	conntrack_dump((const void *)match->data, "", NFPROTO_IPV6, numeric, false);
+ }
++#endif
+ 
+ static void
+ conntrack3_mt_print(const void *ip, const struct xt_entry_match *match,
+@@ -960,10 +976,12 @@
+ 	conntrack_dump((const void *)match->data, "", NFPROTO_IPV6, numeric, true);
+ }
+ 
++#ifndef NO_LEGACY
+ static void conntrack_save(const void *ip, const struct xt_entry_match *match)
+ {
+ 	matchinfo_print(ip, match, 1, "--");
+ }
++#endif
+ 
+ static void conntrack3_mt_save(const void *ip,
+                                const struct xt_entry_match *match)
+@@ -977,6 +995,7 @@
+ 	conntrack_dump((const void *)match->data, "--", NFPROTO_IPV6, true, true);
+ }
+ 
++#ifndef NO_LEGACY
+ static void conntrack2_mt_save(const void *ip,
+                                const struct xt_entry_match *match)
+ {
+@@ -1008,7 +1027,9 @@
+ 	cinfo_transform(&up, info);
+ 	conntrack_dump(&up, "--", NFPROTO_IPV6, true, false);
+ }
+-
++#endif
++
++#ifndef NO_LEGACY
+ static void
+ state_help(void)
+ {
+@@ -1146,6 +1167,7 @@
+ 	printf(" --state ");
+ 	state_print_state(sinfo->statemask);
+ }
++#endif
+ 
+ static void state_xlate_print(struct xt_xlate *xl, unsigned int statemask, int inverted)
+ {
+@@ -1176,6 +1198,7 @@
+ 	}
+ }
+ 
++#ifndef NO_LEGACY
+ static int state_xlate(struct xt_xlate *xl,
+ 		       const struct xt_xlate_mt_params *params)
+ {
+@@ -1187,6 +1210,7 @@
+ 			  sinfo->invert_flags & XT_CONNTRACK_STATE);
+ 	return 1;
+ }
++#endif
+ 
+ static void status_xlate_print(struct xt_xlate *xl, unsigned int statusmask, int inverted)
+ {
+--- a/extensions/libxt_multiport.c
++++ b/extensions/libxt_multiport.c
+@@ -19,6 +19,7 @@
+ };
+ 
+ /* Function which prints out usage message. */
++#ifndef NO_LEGACY
+ static void multiport_help(void)
+ {
+ 	printf(
+@@ -33,6 +34,7 @@
+ "				match both source and destination port(s)\n"
+ " NOTE: this kernel does not support port ranges in multiport.\n");
+ }
++#endif
+ 
+ static void multiport_help_v1(void)
+ {
+@@ -81,6 +83,7 @@
+ 	}
+ }
+ 
++#ifndef NO_LEGACY
+ static unsigned int
+ parse_multi_ports(const char *portstring, uint16_t *ports, const char *proto)
+ {
+@@ -99,6 +102,7 @@
+ 	free(buffer);
+ 	return i;
+ }
++#endif
+ 
+ static void
+ parse_multi_ports_v1(const char *portstring, 
+@@ -157,6 +161,7 @@
+ 			   "multiport only works with TCP, UDP, UDPLITE, SCTP and DCCP");
+ }
+ 
++#ifndef NO_LEGACY
+ static void __multiport_parse(struct xt_option_call *cb, uint16_t pnum,
+ 			      uint8_t invflags)
+ {
+@@ -202,6 +207,7 @@
+ 	return __multiport_parse(cb,
+ 	       entry->ipv6.proto, entry->ipv6.invflags);
+ }
++#endif
+ 
+ static void __multiport_parse_v1(struct xt_option_call *cb, uint16_t pnum,
+ 				 uint8_t invflags)
+@@ -273,6 +279,7 @@
+ 		printf("%s", service);
+ }
+ 
++#ifndef NO_LEGACY
+ static void
+ __multiport_print(const struct xt_entry_match *match, int numeric,
+                   uint16_t proto)
+@@ -320,6 +327,7 @@
+ 	const struct ip6t_ip6 *ip = ip_void;
+ 	__multiport_print(match, numeric, ip->proto);
+ }
++#endif
+ 
+ static void __multiport_print_v1(const struct xt_entry_match *match,
+                                  int numeric, uint16_t proto)
+@@ -375,6 +383,7 @@
+ 	__multiport_print_v1(match, numeric, ip->proto);
+ }
+ 
++#ifndef NO_LEGACY
+ static void __multiport_save(const struct xt_entry_match *match,
+                              uint16_t proto)
+ {
+@@ -415,6 +424,7 @@
+ 	const struct ip6t_ip6 *ip = ip_void;
+ 	__multiport_save(match, ip->proto);
+ }
++#endif
+ 
+ static void __multiport_save_v1(const struct xt_entry_match *match,
+                                 uint16_t proto)
+@@ -464,6 +474,7 @@
+ 	__multiport_save_v1(match, ip->proto);
+ }
+ 
++#ifndef NO_LEGACY
+ static int __multiport_xlate(struct xt_xlate *xl,
+ 			     const struct xt_xlate_mt_params *params,
+ 			     uint8_t proto)
+@@ -522,6 +533,7 @@
+ 	xt_xlate_add(xl, "%s", proto_to_name(proto));
+ 	return __multiport_xlate(xl, params, proto);
+ }
++#endif
+ 
+ static int __multiport_xlate_v1(struct xt_xlate *xl,
+ 				const struct xt_xlate_mt_params *params,

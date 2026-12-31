@@ -1,0 +1,20 @@
+--- a/src/maint/hediag.c
++++ b/src/maint/hediag.c
+@@ -12,7 +12,7 @@
+ 
+ struct reg_table {
+ 	unsigned addr;
+-	char *name;
++	const char *name;
+ };
+ 
+ struct reg_table pci_regs[] =
+@@ -122,7 +122,7 @@
+ 	{ 0x00000, NULL }
+ };
+ 
+-char *
++const char *
+ reg_name(unsigned addr)
+ {
+ 	struct reg_table *regp = pci_regs;

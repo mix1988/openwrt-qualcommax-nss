@@ -1,0 +1,108 @@
+--- a/src/include/atm.h
++++ b/src/include/atm.h
+@@ -8,6 +8,19 @@
+ 
+ #include <stdint.h>
+ #include <sys/socket.h>
++#include <sys/ioctl.h>
++
++/*
++ * <sys/ioctl.h> and <linux/ioctl.h> (pulled in by <linux/atm.h>)
++ * both define the _IOC helper macros.  They encode identical values,
++ * but use different macro text.  Keep only one definition in scope:
++ * drop the libc spellings before including the UAPI header.
++ */
++#undef _IOC
++#undef _IO
++#undef _IOR
++#undef _IOW
++#undef _IOWR
+ #include <linux/atm.h>
+ 
+ #ifdef  __cplusplus
+--- a/src/maint/atmdump.c
++++ b/src/maint/atmdump.c
+@@ -14,6 +14,10 @@
+ #include <sys/types.h>
+ #include <sys/time.h>
+ #include <sys/socket.h>
++/* musl defines SIOCGSTAMP/SIOCGSTAMPNS in <bits/ioctl.h>; the kernel
++ * header aliases the same values.  Avoid macro redefinition warnings. */
++#undef SIOCGSTAMP
++#undef SIOCGSTAMPNS
+ #include <linux/sockios.h>
+ #include <netinet/in.h> /* for htonl and ntohl */
+ #include <atm.h>
+--- a/src/maint/saaldump.c
++++ b/src/maint/saaldump.c
+@@ -15,6 +15,10 @@
+ #include <sys/time.h>
+ #include <sys/types.h>
+ #include <sys/socket.h>
++/* musl defines SIOCGSTAMP/SIOCGSTAMPNS in <bits/ioctl.h>; the kernel
++ * header aliases the same values.  Avoid macro redefinition warnings. */
++#undef SIOCGSTAMP
++#undef SIOCGSTAMPNS
+ #include <linux/sockios.h>
+ #include <atm.h>
+ 
+--- a/src/arpd/io.c
++++ b/src/arpd/io.c
+@@ -19,6 +19,10 @@
+ #include <linux/if.h>
+ #include <netinet/in.h>
+ #include <atm.h>
++/* musl defines SIOCGSTAMP/SIOCGSTAMPNS in <bits/ioctl.h>; atmclip.h
++ * pulls in <linux/sockios.h>.  Drop the libc spellings first. */
++#undef SIOCGSTAMP
++#undef SIOCGSTAMPNS
+ #include <linux/atmclip.h> /* for CLIP_DEFAULT_IDLETIMER */
+ #include <linux/atmarp.h>
+ #include <linux/types.h>
+--- a/src/mpoad/io.c
++++ b/src/mpoad/io.c
+@@ -10,7 +10,7 @@
+ #include <errno.h>
+ #include <sys/ioctl.h>
+ #include <sys/param.h> /* for OPEN_MAX   */
+-#include <sys/poll.h>
++#include <poll.h>
+ #include <atm.h>
+ #include <linux/types.h>
+ #include <linux/atmioc.h>
+--- a/src/mpoad/poll2select.c
++++ b/src/mpoad/poll2select.c
+@@ -11,7 +11,7 @@
+ #include <sys/time.h>
+ #if __GLIBC__ >= 2
+ #include <sys/select.h>
+-#include <sys/poll.h>
++#include <poll.h>
+ #else /* ugly hack to make it compile on RH 4.2 - WA */
+ #include <linux/poll.h>
+ #endif
+--- a/src/oamd/io.c
++++ b/src/oamd/io.c
+@@ -16,7 +16,7 @@
+ #include <sys/types.h>
+ #include <sys/socket.h>
+ #include <sys/ioctl.h>
+-#include <sys/poll.h>
++#include <poll.h>
+ #include <net/if.h>
+ #include <netinet/in.h>
+ #include <atm.h>
+--- a/src/arpd/arp.c
++++ b/src/arpd/arp.c
+@@ -20,6 +20,11 @@
+ #include <linux/if_arp.h>
+ #include <linux/if_ether.h>
+ #include <atm.h>
++/* musl defines SIOCGSTAMP/SIOCGSTAMPNS in <bits/ioctl.h>; the kernel
++ * header (pulled in by linux/atmclip.h) aliases the same values.
++ * Drop the libc spellings first. */
++#undef SIOCGSTAMP
++#undef SIOCGSTAMPNS
+ #include <linux/atmarp.h>
+ #include <linux/atmclip.h>
+ 

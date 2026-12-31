@@ -1,0 +1,144 @@
+--- a/src/test/ttcp.c
++++ b/src/test/ttcp.c
+@@ -45,7 +45,7 @@
+ #endif
+ 
+ #ifndef lint
+-static char RCSid[] = "ttcp.c $Revision: 1.3 $";
++static char RCSid[] __attribute__((unused)) = "ttcp.c $Revision: 1.3 $";
+ #endif
+ 
+ /*#define CPU_USAGE*/	/* print out CPU usage numbers? */
+--- a/src/test/svc_send.c
++++ b/src/test/svc_send.c
+@@ -25,7 +25,6 @@
+ 	struct atm_qos qos;
+ 	struct atm_sap sap;
+ 	int s, i, errcount = 0;
+-	unsigned long one = 1;
+ 
+ 	char *outbuf = (char *) malloc(8192);
+ 	if (outbuf == NULL)
+--- a/src/ilmid/asn1/asn_int.c
++++ b/src/ilmid/asn1/asn_int.c
+@@ -252,7 +252,6 @@
+ UAsnInt* data)
+ {
+     int             len;
+-    int             retLen;
+     int             i; 
+     unsigned long int   mask;
+     unsigned long int   dataCpy;
+--- a/src/ilmid/asn1/asn_octs.c
++++ b/src/ilmid/asn1/asn_octs.c
+@@ -222,7 +222,6 @@
+ AsnLen* bytesDecoded _AND_
+ jmp_buf env)
+ {
+-    char* tmp;
+ 
+     /*
+      * tagId is encoded tag shifted into long int.
+--- a/src/ilmid/asn1/nibble_alloc.c
++++ b/src/ilmid/asn1/nibble_alloc.c
+@@ -129,7 +129,6 @@
+ ResetNibbleMem()
+ {
+     NibbleMem* nm;
+-    int i;
+     NibbleBuf* tmp;
+     NibbleBuf* nextTmp;
+ 
+@@ -167,7 +166,6 @@
+ ShutdownNibbleMem()
+ {
+     NibbleMem* nm;
+-    int i;
+     NibbleBuf* tmp;
+     NibbleBuf* nextTmp;
+ 
+--- a/src/ilmid/util.c
++++ b/src/ilmid/util.c
+@@ -75,7 +75,6 @@
+ VarBind *AppendVarBind(VarBindList *list)
+ {
+   AsnListNode *newNode;
+-  VarBind *entry;
+   
+   newNode  = alloc_t(AsnListNode);
+   newNode->data = alloc_t(VarBind);
+--- a/src/ilmid/atmf_uni.c
++++ b/src/ilmid/atmf_uni.c
+@@ -106,7 +106,6 @@
+ #endif
+ 
+ static AsnOid atmNetPrefix = {0, NULL};
+-static AsnOcts atmLecsAddress = {0, NULL};
+ 
+ typedef struct NetPrefixNode
+ {
+@@ -202,7 +201,7 @@
+ AsnInt setNetPrefix(VarBind *varbind, Variable *var)
+ {
+   int cmp;
+-  NetPrefixNode *prefix, *newPrefix;
++  NetPrefixNode *prefix, *newPrefix, *head;
+   AsnOid *varBindName;
+ 
+   diag(COMPONENT,DIAG_DEBUG,"setNetPrefix");
+@@ -229,10 +228,9 @@
+       newPrefix->name = alloc_t(AsnOid);
+       newPrefix->name->octs = alloc(varBindName->octetLen);
+       AsnOidCopy(newPrefix->name, varBindName);
+-{
+-      NetPrefixNode *tmp = (NetPrefixNode *) var->value;
+-      Q_INSERT_BEFORE(tmp, newPrefix, prefix);
+-}
++      head = (NetPrefixNode *) var->value;
++      Q_INSERT_BEFORE(head, newPrefix, prefix);
++      var->value = head;
+       if(atmNetPrefix.octs == NULL)
+ 	{
+ 	  atmNetPrefix.octetLen = varBindName->octetLen - NETPREFIX_LEN - 2;
+@@ -242,10 +240,9 @@
+     }
+   else if (varbind->value->a.simple->a.number == INVALID && cmp == AsnOidEqual)
+     {
+-{
+-      NetPrefixNode *tmp = (NetPrefixNode *) var->value;
+-      Q_REMOVE(tmp, prefix);
+-}
++      head = (NetPrefixNode *) var->value;
++      Q_REMOVE(head, prefix);
++      var->value = head;
+     }
+ 
+   return NOERROR;
+@@ -253,8 +250,6 @@
+ 
+ AsnInt getLecsAddress(VarBind *varbind, Variable *var)
+ {
+-  int cmp;
+-  NetPrefixNode *prefix;
+   AsnOid *varBindName;
+ 
+   	diag(COMPONENT,DIAG_INFO,"getLecsAddress" );
+--- a/src/mpoad/p_factory.c
++++ b/src/mpoad/p_factory.c
+@@ -263,7 +263,6 @@
+   struct nhrp_extension_with_value *extension_with_value;
+   struct dll_header_extension *dll_ext;
+   struct extension_values values;
+-  struct nhrp_common_h *common;
+   struct nhrp_cie_no_ip *cie;
+   struct nhrp_cie_short *cie_short;
+   uint8_t buffer[MAX_PACKET_LENGTH];
+@@ -275,7 +274,7 @@
+   prefill_fixed_h(fixed);
+   fixed->ar_op_type = MPOA_CACHE_IMPOSITION_REPLY;
+   pos += sizeof(struct nhrp_fixed_h);
+-  common = (struct nhrp_common_h *) memcpy(reply+pos,
++  memcpy(reply+pos,
+ 					   request+pos,
+ 					   sizeof(struct nhrp_common_h)); 
+   pos += sizeof(struct nhrp_common_h);  

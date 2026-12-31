@@ -1,0 +1,305 @@
+--- a/src/include/atmd.h
++++ b/src/include/atmd.h
+@@ -105,7 +105,7 @@
+ typedef struct {
+     int	s;			/* socket */
+     struct sockaddr_un addr;	/* reply address */
+-    int size;			/* address size */
++    socklen_t size;			/* address size */
+ } UN_CTX;
+ 
+ 
+--- a/src/maint/saaldump.c
++++ b/src/maint/saaldump.c
+@@ -128,7 +128,7 @@
+ 
+ int main(int argc,char **argv)
+ {
+-    char buf[ATM_MAX_AAL5_PDU];
++    unsigned char buf[ATM_MAX_AAL5_PDU];
+     struct sockaddr_atmpvc addr;
+     struct atm_qos qos;
+     char *name;
+--- a/src/ilmid/mib.c
++++ b/src/ilmid/mib.c
+@@ -368,7 +368,9 @@
+   if (!((IpAddress*) var->value)->octs) {
+       unsigned char *p;
+ 
+-      ((IpAddress *) var->value)->octs = p = alloc(4);
++      p = alloc(4);
++      /* AsnOcts holds raw octets in char *; this buffer is never a string. */
++      ((IpAddress *) var->value)->octs = (char *) p;
+       memcpy(((IpAddress *) var->value)->octs,&local_ip,4);
+       diag(COMPONENT,DIAG_DEBUG,"Local IP address is %d.%d.%d.%d",p[0],p[1],
+ 	p[2],p[3]);
+@@ -389,7 +391,7 @@
+ 
+ 
+ static AsnInt put_ci(VarBind *varbind,Variable *var,
+-  struct atm_cirange *ci,char *bits)
++  struct atm_cirange *ci,signed char *bits)
+ {
+   if (get_ci_range(ci) < 0) return GENERR;
+   diag(COMPONENT,DIAG_DEBUG,"VPI: %d bits, VCI: %d bits",ci->vpi_bits,
+--- a/src/mpoad/io.h
++++ b/src/mpoad/io.h
+@@ -5,12 +5,12 @@
+ #define MAX_PACKET_LENGTH 4096   /* max size of MPOA ctrl or data packet */
+ 
+ void main_loop(int listen_socket);
+-int send_to_mps(char *buff, int length);
+-int send_to_dataplane(char *buff, int length, int fd);
++int send_to_mps(const void *buff, int length);
++int send_to_dataplane(const void *buff, int length, int fd);
+ void keep_alive_sm(unsigned keep_alive_lifetime, int sequence_number);
+ int get_socket(struct sockaddr_atmsvc *address);
+ int get_listen_socket(struct sockaddr_atmsvc *address);
+-void create_ingress_svc(uint32_t ipaddr, char *atm_addr, struct atm_qos qos);
++void create_ingress_svc(uint32_t ipaddr, const uint8_t *atm_addr, struct atm_qos qos);
+ 
+ /* Socket types and states */
+ #define NOT_USED          0x0000
+--- a/src/mpoad/io.c
++++ b/src/mpoad/io.c
+@@ -76,7 +76,7 @@
+ static int add_shortcut(int slot, int type);
+ static int check_connection(int slot);
+ static int complete_connection(int slot);
+-static int create_shortcut(char *atm_addr,struct atm_qos qos);
++static int create_shortcut(const uint8_t *atm_addr,struct atm_qos qos);
+ static void wait_for_mps_ctrl_addr(void);
+ static int connect_to_MPS(void); 
+ 
+@@ -248,7 +248,7 @@
+  * Sends a packet to MPS. Adds LLC/SNAP encapsulation
+  * in the beginning of the buffer.
+  */
+-int send_to_mps(char *buff, int length)
++int send_to_mps(const void *buff, int length)
+ {
+         char tmp[MAX_PACKET_LENGTH + sizeof(struct llc_snap_hdr)];
+ 	int bytes_written;
+@@ -278,7 +278,7 @@
+ /*
+  * Sends a control packet over a shortcut. Used in a dataplane purge.
+  */
+-int send_to_dataplane(char *buff, int length, int shortcut_fd)
++int send_to_dataplane(const void *buff, int length, int shortcut_fd)
+ {
+         char tmp[MAX_PACKET_LENGTH + sizeof(struct llc_snap_hdr)];
+ 	int bytes_written;
+@@ -476,7 +476,7 @@
+ static int msg_from_mps(int slot)
+ {
+         int bytes_read, fd;
+-        char buff[MAX_PACKET_LENGTH];
++        uint8_t buff[MAX_PACKET_LENGTH];
+ 
+         fd = fds[slot].fd;
+         bytes_read = read(fd, buff, sizeof(buff));
+@@ -577,7 +577,7 @@
+  */
+ static int check_connection(int slot)
+ {
+-        char buff[MAX_PACKET_LENGTH];
++        uint8_t buff[MAX_PACKET_LENGTH];
+         struct k_message *msg;
+         struct pollfd *pfd;
+         int bytes_read;
+@@ -670,7 +670,7 @@
+ /*
+  * Called if kernel wants us to create a shortcut
+  */
+-void create_ingress_svc(uint32_t ipaddr, char *atm_addr, struct atm_qos qos)
++void create_ingress_svc(uint32_t ipaddr, const uint8_t *atm_addr, struct atm_qos qos)
+ {
+ 	int i, new_socket;
+ 	
+@@ -717,7 +717,7 @@
+  * returns < 0 for error, socket for ok
+  *
+  */
+-static int create_shortcut(char *atm_addr, struct atm_qos qos)
++static int create_shortcut(const uint8_t *atm_addr, struct atm_qos qos)
+ {
+         int s, flags, retval;
+         struct sockaddr_atmsvc addr;
+--- a/src/mpoad/lecs.h
++++ b/src/mpoad/lecs.h
+@@ -1,7 +1,7 @@
+ #ifndef LECS_H
+ #define LECS_H
+ 
+-void get_mpc_config(struct sockaddr_atmsvc *sa, char *lec_addr, char *elan_name);
++void get_mpc_config(struct sockaddr_atmsvc *sa, const unsigned char *lec_addr, const char *elan_name);
+ 
+ struct le_config_frame {
+         uint16_t marker;
+--- a/src/mpoad/lecs.c
++++ b/src/mpoad/lecs.c
+@@ -19,13 +19,13 @@
+ #define MAXFRAME 1024
+ 
+ static int get_lecs_socket(struct sockaddr_atmsvc *sa);
+-static int send_request(int fd, char *buff, char *lec_addr, char *elan_name);
+-static int get_reply(int fd, char *buff, struct mpc_parameters *params);
++static int send_request(int fd, uint8_t *buff, const unsigned char *lec_addr, const char *elan_name);
++static int get_reply(int fd, uint8_t *buff, struct mpc_parameters *params);
+ 
+-void get_mpc_config(struct sockaddr_atmsvc *sa, char *lec_addr, char *elan_name)
++void get_mpc_config(struct sockaddr_atmsvc *sa, const unsigned char *lec_addr, const char *elan_name)
+ {
+         int s;
+-        char buff[MAXFRAME];
++        uint8_t buff[MAXFRAME];
+         struct k_message msg;
+ 
+         s = get_lecs_socket(sa);
+@@ -55,9 +55,9 @@
+         return;
+ }
+ 
+-static int send_request(int fd, char *buff, char *lec_addr, char *elan_name)
++static int send_request(int fd, uint8_t *buff, const unsigned char *lec_addr, const char *elan_name)
+ {
+-        char *tmp;
++        uint8_t *tmp;
+         int retval;
+         struct le_config_frame *frame;
+ 
+@@ -71,7 +71,7 @@
+         memcpy(frame->src_atm_addr, lec_addr, ATM_ESA_LEN);
+         frame->num_tlvs = 1;
+         if (elan_name != NULL) {
+-                strcpy(frame->elan_name, elan_name);
++                memcpy(frame->elan_name, elan_name, strlen(elan_name) + 1);
+                 frame->elan_name_size = strlen(elan_name);
+         }
+ 
+@@ -91,7 +91,7 @@
+         return 0;
+ }
+ 
+-static int get_reply(int fd, char *buff, struct mpc_parameters *params)
++static int get_reply(int fd, uint8_t *buff, struct mpc_parameters *params)
+ {
+         int retval;
+         uint32_t type;
+--- a/src/mpoad/packets.h
++++ b/src/mpoad/packets.h
+@@ -11,13 +11,13 @@
+   int mps_ctrl_addr_set;
+   unsigned char MPS_CTRL_ATM_ADDR[ATM_ESA_LEN];
+   int mps_mac_addr_set;
+-  unsigned char MPS_MAC_ADDRESS[13];
++  char MPS_MAC_ADDRESS[13];
+   unsigned char OWN_ATM_ADDRESS[ATM_ESA_LEN];/* Our control ATM address   */
+   struct sockaddr_atmsvc data_listen_addr;   /* Our data listen address   */
+   int use_lecs;                           /* Use LECS for configuration info */
+   struct sockaddr_atmsvc lecs_address;
+   unsigned char LEC_ADDRESS[ATM_ESA_LEN];
+-  unsigned char elan_name[33];
++  char elan_name[33];
+   int INTERFACE_NUMBER;                      /* Interface number, x for lecx */
+ };                                
+ 
+--- a/src/led/main.c
++++ b/src/led/main.c
+@@ -185,7 +185,7 @@
+ 
+ int main(int argc, char **argv)
+ {
+-        char mac_addr[ETH_ALEN];
++        unsigned char mac_addr[ETH_ALEN];
+         char elan_name[32 + 1];
+         char preferred_les[ATM_ESA_LEN]; /* LANE2 */
+         char foreId[255]; /* Max size for a TLV */
+--- a/src/led/join.c
++++ b/src/led/join.c
+@@ -35,11 +35,11 @@
+                                                      0x3E,0x00,0x00,0x01,0x00};
+ static int do_lec_configure(Conn_t *conn);
+ static int send_config_req(Conn_t *conn);
+-static int read_config_rsp(Conn_t *conn, char *buff, int buffsize);
++static int read_config_rsp(Conn_t *conn, unsigned char *buff, int buffsize);
+ static int parse_config_rsp(unsigned char *buff, int size);
+ 
+ static int send_join_req(Conn_t *conn);
+-static int read_join_rsp(char *buff, int buffsize);
++static int read_join_rsp(unsigned char *buff, int buffsize);
+ static int parse_join_rsp(unsigned char *buff, int size);
+ 
+ static int get_bus_addr(struct sockaddr_atmsvc *addr);
+@@ -167,7 +167,7 @@
+ static int do_lec_configure(Conn_t *conn)
+ {
+         int frame_size = 0;
+-        char buff[MAX_CTRL_FRAME];
++        unsigned char buff[MAX_CTRL_FRAME];
+ 
+         lec_params.c7c_current_timeout = lec_params.c7i_initial_ctrl_timeout; /* reset it */
+         while (lec_params.c7c_current_timeout <= lec_params.c7_ctrl_timeout) {
+@@ -221,7 +221,7 @@
+         config_req->max_frame_size = lec_params.c3_max_frame_size;
+         config_req->elan_name_size = strlen(lec_params.c5_elan_name);
+         if (strlen(lec_params.c5_elan_name) > 0)
+-                strcpy(config_req->elan_name, lec_params.c5_elan_name);
++                memcpy(config_req->elan_name, lec_params.c5_elan_name, strlen(lec_params.c5_elan_name) + 1);
+         if (lec_params.c3_max_frame_size == MTU_1580) {
+                 lec_params.c3_max_frame_size = MTU_1516;
+                 *(uint32_t *)(config_req + 1) = htonl(X5_ADJUSTMENT);
+@@ -238,7 +238,7 @@
+  * Reads in Config frame or timeouts
+  * Returns Config frame length, < 0 for error, 0 for timeout
+  */
+-static int read_config_rsp(Conn_t *conn, char *buff, int buffsize)
++static int read_config_rsp(Conn_t *conn, unsigned char *buff, int buffsize)
+ {
+         int frame_size, retval;
+         struct timeval tv;
+@@ -303,7 +303,7 @@
+         lec_params.c2_lan_type = frame->lan_type;
+         lec_params.c3_max_frame_size = frame->max_frame_size;
+         if (frame->elan_name_size != 0)
+-                strncpy(lec_params.c5_elan_name, frame->elan_name, frame->elan_name_size);
++                memcpy(lec_params.c5_elan_name, frame->elan_name, frame->elan_name_size);
+         lec_params.c5_elan_name[frame->elan_name_size] = '\0';
+         memcpy(lec_params.c9_les_atm_addr, frame->target_atm_addr, ATM_ESA_LEN);
+ 
+@@ -329,7 +329,7 @@
+         struct sockaddr_atmsvc les_addr;
+         struct atm_sap sap;
+         struct atm_qos qos;
+-        char buff[MAX_CTRL_FRAME];
++        unsigned char buff[MAX_CTRL_FRAME];
+         int frame_size = 0; /* shut up, GCC */
+ 
+         diag(COMPONENT, DIAG_DEBUG, "Entering Join phase");
+@@ -406,7 +406,7 @@
+         frame->lan_type = lec_params.c2_lan_type;
+         if (lec_params.c4_proxy_flag) frame->header.flags |= htons(PROXY_FLAG);
+         frame->src_lan_dst.tag = htons(LAN_DST_MAC_ADDR);
+-        strcpy(frame->elan_name, lec_params.c5_elan_name);
++        memcpy(frame->elan_name, lec_params.c5_elan_name, strlen(lec_params.c5_elan_name) + 1);
+         frame->elan_name_size = strlen(lec_params.c5_elan_name);
+         if (lec_params.c29_v2_capable) frame->header.flags |= htons(V2_CAPABLE);
+         memcpy(frame->src_atm_addr, lec_params.c1n_my_atm_addr, ATM_ESA_LEN);
+@@ -446,7 +446,7 @@
+  * 
+  * Returns < 0 for error, 0 for timeout, > 0 for frame size
+  */
+-static int read_join_rsp(char *buff, int buffsize)
++static int read_join_rsp(unsigned char *buff, int buffsize)
+ {
+         Conn_t *dist;
+         int n, retval, frame_size = 0;
+@@ -555,7 +555,7 @@
+         lec_params.c2_lan_type = frame->lan_type;
+         lec_params.c3_max_frame_size = frame->max_frame_size;
+         if (frame->elan_name_size != 0)
+-                strncpy(lec_params.c5_elan_name, frame->elan_name, frame->elan_name_size);
++                memcpy(lec_params.c5_elan_name, frame->elan_name, frame->elan_name_size);
+         lec_params.c5_elan_name[frame->elan_name_size] = '\0';
+         lec_params.c14_lec_id = ntohs(frame->header.lec_id);
+ 

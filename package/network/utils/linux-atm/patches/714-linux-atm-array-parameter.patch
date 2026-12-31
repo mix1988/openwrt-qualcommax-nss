@@ -1,0 +1,11 @@
+--- a/src/mpoad/p_factory.c
++++ b/src/mpoad/p_factory.c
+@@ -254,7 +254,7 @@
+ 				uint8_t  code,
+ 				uint8_t  prefix_length,
+ 				uint16_t mtu,
+-				uint8_t  cli_atm_addr[ATM_ESA_LEN]
++				uint8_t  *cli_atm_addr
+ 				){
+   int pos = 0;
+   struct nhrp_fixed_h *fixed;

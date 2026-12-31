@@ -1,0 +1,28 @@
+--- a/src/qgen/ql_l.l
++++ b/src/qgen/ql_l.l
+@@ -1,3 +1,4 @@
++%option noinput nounput
+ %{
+ /* ql.l - Q.2931 data structures description language */
+  
+--- a/src/test/ispl_l.l
++++ b/src/test/ispl_l.l
+@@ -1,3 +1,4 @@
++%option noinput nounput
+ %{
+ /* isp.l - Internal Signaling Protocol test generator language */
+ 
+--- a/src/sigd/cfg_l.l
++++ b/src/sigd/cfg_l.l
+@@ -1,3 +1,4 @@
++%option noinput nounput
+ %{
+ /* cfg.l - configuration language */
+  
+--- a/src/switch/cfg_l.l
++++ b/src/switch/cfg_l.l
+@@ -1,3 +1,4 @@
++%option noinput nounput
+ %{
+ /* cfg.l - switch configuration language */
+ 

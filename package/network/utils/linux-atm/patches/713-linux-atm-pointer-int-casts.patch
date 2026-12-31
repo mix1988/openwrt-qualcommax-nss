@@ -1,0 +1,40 @@
+--- a/src/test/ttcp.c
++++ b/src/test/ttcp.c
+@@ -44,6 +44,8 @@
+ #include <config.h>
+ #endif
+ 
++#include <stdint.h>
++
+ #ifndef lint
+ static char RCSid[] __attribute__((unused)) = "ttcp.c $Revision: 1.3 $";
+ #endif
+@@ -369,7 +371,7 @@
+ 	err("malloc");
+     
+     if (bufalign != 0)
+-	buf +=(bufalign - ((int)buf % bufalign) + bufoffset) % bufalign;
++	buf += (bufalign - (int)((uintptr_t)buf % bufalign) + bufoffset) % bufalign;
+ 
+     if (trans) {
+ 	fprintf(stdout,
+--- a/src/maint/atmloop.c
++++ b/src/maint/atmloop.c
+@@ -6,6 +6,8 @@
+ #include <config.h>
+ #endif
+ 
++#include <stdint.h>
++
+ #include <stdlib.h>
+ #include <stdio.h>
+ #include <unistd.h>
+@@ -116,7 +118,7 @@
+ 	return 1;
+     }
+     if (set) {
+-	req.arg = (void *) mode;
++	req.arg = (void *)(uintptr_t) mode;
+ 	req.length = 0;
+ 	if (ioctl(s,ATM_SETLOOP,&req) < 0) {
+ 	    perror("ioctl ATM_SETLOOP");

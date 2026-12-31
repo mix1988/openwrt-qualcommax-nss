@@ -1,0 +1,140 @@
+--- a/src/test/ttcp.c
++++ b/src/test/ttcp.c
+@@ -693,9 +693,7 @@
+  *-------------------------------------------------------------------------
+  */
+ void
+-pattern(cp, cnt)
+-register char *cp;
+-register int cnt;
++pattern(char *cp, int cnt)
+ {
+     register char c;
+     c = 0;
+@@ -707,8 +705,7 @@
+ 
+ 
+ char *
+-outfmt(b)
+-double b;
++outfmt(double b)
+ {
+     static char obuf[50];
+     switch (fmt) {
+@@ -780,9 +777,7 @@
+  * read_timer - 
+  *-------------------------------------------------------------------------
+  */
+-double read_timer(str,len)
+-char *str;
+-int len;
++double read_timer(char *str, int len)
+ {
+     struct rusage ru1;
+     struct timeval tend, tstart, td;
+@@ -802,10 +797,8 @@
+ }
+ 
+ static void
+-prusage(r0, r1, e, b, outp)
+-	register struct rusage *r0, *r1;
+-	struct timeval *e, *b;
+-	char *outp;
++prusage(struct rusage *r0, struct rusage *r1, struct timeval *e,
++	struct timeval *b, char *outp)
+ {
+ 	struct timeval tdiff;
+ 	register time_t t;
+@@ -917,8 +910,7 @@
+ }
+ 
+ static void
+-tvadd(tsum, t0, t1)
+-	struct timeval *tsum, *t0, *t1;
++tvadd(struct timeval *tsum, struct timeval *t0, struct timeval *t1)
+ {
+ 
+ 	tsum->tv_sec = t0->tv_sec + t1->tv_sec;
+@@ -932,8 +924,7 @@
+  * tvsub - tdiff = t1 - t0 
+  *-------------------------------------------------------------------------
+  */
+-static void tvsub(tdiff, t1, t0)
+-	struct timeval *tdiff, *t1, *t0;
++static void tvsub(struct timeval *tdiff, struct timeval *t1, struct timeval *t0)
+ {
+ 
+     tdiff->tv_sec = t1->tv_sec - t0->tv_sec;
+@@ -945,9 +936,7 @@
+ }
+ 
+ static void
+-psecs(l,cp)
+-long l;
+-register char *cp;
++psecs(long l, char *cp)
+ {
+ 	register int i;
+ 
+@@ -972,10 +961,7 @@
+  *			N R E A D
+  */
+ int
+-Nread(_fd, _buf, count)
+-int _fd;
+-char *_buf;
+-int count;
++Nread(int _fd, char *_buf, int count)
+ {
+ #if 0
+ 	struct sockaddr_in from;
+@@ -1011,10 +997,7 @@
+  *-------------------------------------------------------------------------
+  */
+ int
+-Nwrite(_fd, _buf, count)
+-int _fd;
+-char *_buf;
+-int count;
++Nwrite(int _fd, char *_buf, int count)
+ {
+     register int cnt;
+     
+@@ -1056,10 +1039,7 @@
+  * grouping as it is written with.  Written by Robert S. Miles, BRL.
+  */
+ int
+-mread(_fd, bufp, n)
+-int _fd;
+-register char	*bufp;
+-unsigned	n;
++mread(int _fd, char *bufp, unsigned n)
+ {
+ 	register unsigned	count = 0;
+ 	register int		nread;
+--- a/src/ilmid/ilmid.c
++++ b/src/ilmid/ilmid.c
+@@ -317,9 +317,7 @@
+ }
+ 
+ /* section 8.3.2 */
+-int compare_attachment_point( a, b )
+-AttPoint *a;	/* current a'point */
+-AttPoint *b;	/* newly aquired a'point info */
++int compare_attachment_point( AttPoint *a, AttPoint *b )
+ {
+ 	if(( a == NULL ) || ( b == NULL )) return -1;
+ 	if( a->atmfPortMyIfIdentifier != b->atmfPortMyIfIdentifier )
+--- a/src/ilmid/wait.c
++++ b/src/ilmid/wait.c
+@@ -62,9 +62,7 @@
+ 		( ilmi_errno != ESETPREFIX ));
+ }
+ 
+-static void AsnOctsCopy( dest, src )
+-AsnOcts *dest;
+-AsnOcts *src;
++static void AsnOctsCopy( AsnOcts *dest, AsnOcts *src )
+ {
+ 	if( src->octetLen > 0 ){
+ 		dest->octs = (char *)malloc( src->octetLen + 1 );

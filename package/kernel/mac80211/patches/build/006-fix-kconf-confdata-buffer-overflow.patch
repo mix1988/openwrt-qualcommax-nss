@@ -1,0 +1,54 @@
+--- a/kconf/confdata.c
++++ b/kconf/confdata.c
+@@ -746,6 +746,7 @@
+ 	const char *basename;
+ 	const char *str;
+ 	char dirname[PATH_MAX+1], tmpname[PATH_MAX+1], newname[PATH_MAX+1];
++	char oldname[PATH_MAX+1];
+ 	char *env;
+ 
+ 	dirname[0] = 0;
+@@ -754,11 +755,15 @@
+ 		char *slash;
+ 
+ 		if (!stat(name, &st) && S_ISDIR(st.st_mode)) {
++			if (strlen(name) + 2 > sizeof(dirname))
++				return 1;
+ 			strcpy(dirname, name);
+ 			strcat(dirname, "/");
+ 			basename = conf_get_configname();
+ 		} else if ((slash = strrchr(name, '/'))) {
+ 			int size = slash - name + 1;
++			if (size >= (int)sizeof(dirname))
++				return 1;
+ 			memcpy(dirname, name, size);
+ 			dirname[size] = 0;
+ 			if (slash[1])
+@@ -770,10 +775,12 @@
+ 	} else
+ 		basename = conf_get_configname();
+ 
+-	sprintf(newname, "%s%s", dirname, basename);
++	if (snprintf(newname, sizeof(newname), "%s%s", dirname, basename) >= (int)sizeof(newname))
++		return 1;
+ 	env = getenv("KCONFIG_OVERWRITECONFIG");
+ 	if (!env || !*env) {
+-		sprintf(tmpname, "%s.tmpconfig.%d", dirname, (int)getpid());
++		if (snprintf(tmpname, sizeof(tmpname), "%s.tmpconfig.%d", dirname, (int)getpid()) >= (int)sizeof(tmpname))
++			return 1;
+ 		out = fopen(tmpname, "w");
+ 	} else {
+ 		*tmpname = 0;
+@@ -824,9 +831,9 @@
+ 	fclose(out);
+ 
+ 	if (*tmpname) {
+-		strcat(dirname, basename);
+-		strcat(dirname, ".old");
+-		rename(newname, dirname);
++		if (snprintf(oldname, sizeof(oldname), "%s%s.old", dirname, basename) >= (int)sizeof(oldname))
++			return 1;
++		rename(newname, oldname);
+ 		if (rename(tmpname, newname))
+ 			return 1;
+ 	}

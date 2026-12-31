@@ -30,6 +30,14 @@ PKG_FIXUP:=autoreconf
 PKG_INSTALL:=1
 
 include $(INCLUDE_DIR)/package.mk
+
+# libtool emits "remember to run libtool --finish" when .la files are
+# installed with DESTDIR. OpenWrt only packages the plugin .so files and the
+# staging tree is not the final system, so that finish notice is a false
+# positive. Keep it out of the install phase only; compile/link warnings and
+# all errors remain enabled.
+MAKE_INSTALL_FLAGS += LIBTOOLFLAGS=--no-warnings
+
 CONFIGURE_ARGS += \
 	--disable-cbcp \
 	--disable-eaptls \

@@ -1,0 +1,36 @@
+--- a/include/xtables.h
++++ b/include/xtables.h
+@@ -593,7 +593,7 @@
+ extern int kernel_version;
+ extern void get_kernel_version(void);
+ #define LINUX_VERSION(x,y,z)	(0x10000*(x) + 0x100*(y) + z)
+-#define LINUX_VERSION_MAJOR(x)	(((x)>>16) & 0xFF)
++#define XT_LINUX_VERSION_MAJOR(x)	(((x)>>16) & 0xFF)
+ #define LINUX_VERSION_MINOR(x)	(((x)>> 8) & 0xFF)
+ #define LINUX_VERSION_PATCH(x)	( (x)      & 0xFF)
+ 
+--- a/include/linux/netfilter/xt_cgroup.h
++++ b/include/linux/netfilter/xt_cgroup.h
+@@ -3,7 +3,11 @@
+ #define _UAPI_XT_CGROUP_H
+ 
+ #include <linux/types.h>
++/* PATH_MAX normally comes from the C library; including
++ * <linux/limits.h> on musl also redefines NGROUPS_MAX (32 vs 65536). */
++#ifndef PATH_MAX
+ #include <linux/limits.h>
++#endif
+ 
+ struct xt_cgroup_info_v0 {
+ 	__u32 id;
+--- a/utils/nfnl_osf.c
++++ b/utils/nfnl_osf.c
+@@ -19,7 +19,7 @@
+ 
+ #include <sys/types.h>
+ #include <sys/socket.h>
+-#include <sys/poll.h>
++#include <poll.h>
+ #include <sys/time.h>
+ 
+ #include <arpa/inet.h>

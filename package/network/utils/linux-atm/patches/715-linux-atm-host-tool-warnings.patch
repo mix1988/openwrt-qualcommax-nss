@@ -1,0 +1,28 @@
+--- a/src/qgen/ql_y.y
++++ b/src/qgen/ql_y.y
+@@ -96,6 +96,8 @@
+ 	    (*new_field)->value = alloc_t(VALUE);
+ 	    *(*new_field)->value = *orig_field->value;
+ 	    switch (orig_field->value->type) {
++		case vt_id:
++			break;
+ 		case vt_length:
+ 		    (*new_field)->value->block =
+ 		      copy_block(orig_field->value->block);
+--- a/src/sigd/cfg_y.y
++++ b/src/sigd/cfg_y.y
+@@ -28,14 +28,6 @@
+ void yyerror(const char *s);
+ void yywarn(const char *s);
+ int yylex(void);
+-
+-static int hex2num(char digit)
+-{
+-    if (isdigit(digit)) return digit-'0';
+-    if (islower(digit)) return toupper(digit)-'A'+10;
+-    return digit-'A'+10;
+-}
+-
+ 
+ static void put_address(char *address)
+ {

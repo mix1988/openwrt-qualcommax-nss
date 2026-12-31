@@ -1,0 +1,103 @@
+--- a/src/lib/sapequal.c
++++ b/src/lib/sapequal.c
+@@ -43,7 +43,7 @@
+   if (res && !res->FIELD) res->FIELD = a.FIELD; \
+   if (a.FIELD && b.FIELD && a.FIELD != b.FIELD) { \
+     if (!(flags & SXE_NEGOTIATION)) return 0; \
+-    if (!CONSTRAINT) return 0; \
++    if (!(CONSTRAINT)) return 0; \
+     if (res) res->FIELD = a.FIELD < b.FIELD ? a.FIELD : b.FIELD; \
+   }
+ 
+--- a/src/ilmid/asn1/asn_bits.c
++++ b/src/ilmid/asn1/asn_bits.c
+@@ -130,8 +130,6 @@
+     unsigned long int tagId1;
+     unsigned long int elmtLen1;
+     unsigned long int lenToRef;
+-    unsigned long int unusedBits;
+-
+     for ( ; (totalElmtsLen1 < elmtLen0) || (elmtLen0 == INDEFINITE_LEN);)
+     {
+         tagId1 = BDecTag(b, &totalElmtsLen1, env);
+@@ -260,8 +258,6 @@
+ AsnLen* bytesDecoded _AND_
+ jmp_buf env)
+ {
+-    char* tmp;
+-
+     /*
+      * tagId is encoded tag shifted into long int.
+      * if CONS bit is set then constructed bit string
+@@ -346,7 +342,7 @@
+     return ( (b1->bitLen == b2->bitLen) &&
+              (memcmp(b1->bits, b2->bits, octetsLessOne) == 0) &&
+              (( b1->bits[octetsLessOne] & (0xFF << octetBits)) ==
+-              ( b1->bits[octetsLessOne] & (0xFF << octetBits))));
++              ( b2->bits[octetsLessOne] & (0xFF << octetBits))));
+ 
+ } /* AsnBitsEquiv */
+ 
+--- a/src/lib/ans.c
++++ b/src/lib/ans.c
+@@ -248,7 +248,7 @@
+     char tmp[MAX_NAME]; /* could be smaller ... */
+     int res;
+ 
+-    if (addr->sas_addr.prv) {
++    if (addr->sas_addr.prv[0]) {
+         res = encode_nsap(tmp,addr->sas_addr.prv);
+         if (!res && !ans(tmp,T_PTR,buffer,length)) return 0;
+ 	res = encode_nsap_new(tmp,addr->sas_addr.prv);
+--- a/src/ilmid/mib.c
++++ b/src/ilmid/mib.c
+@@ -75,7 +75,7 @@
+ {
+   VarBind *varbind;
+   Variable *var;
+-  AsnOidResult result;
++  AsnOidResult result = AsnOidLess;
+   
+   *offset = 1;
+   FOR_EACH_LIST_ELMT(varbind, list)
+@@ -115,7 +115,7 @@
+ {
+   VarBind *varbind;
+   Variable *var;
+-  AsnOidResult result;
++  AsnOidResult result = AsnOidLess;
+ 
+   *offset = 1;
+   FOR_EACH_LIST_ELMT(varbind, list)
+@@ -162,7 +162,7 @@
+ {
+   VarBind *varbind;
+   Variable *var;
+-  AsnOidResult result;
++  AsnOidResult result = AsnOidLess;
+ 
+   *offset = 1;
+   FOR_EACH_LIST_ELMT(varbind, list)
+--- a/src/mpoad/io.c
++++ b/src/mpoad/io.c
+@@ -640,7 +640,7 @@
+ static int complete_connection(int slot)
+ {
+         int retval;
+-        struct sockaddr_atmsvc dummy;
++        struct sockaddr_atmsvc dummy = {0};
+ 
+         dprintf("mpcd: io.c: complete_connection() completing fd %d slot %d\n", fds[slot].fd, slot);
+         /* this seems to be common method in Linux-ATM
+--- a/src/switch/proto.c
++++ b/src/switch/proto.c
+@@ -56,8 +56,8 @@
+ {
+     fab_destroy(call);
+     call->state = cs_invalid;
++    printf("Call 0x%p killed\n",call);
+     free(call);
+-    printf("Call 0x%p killed\n",call);
+ }
+ 
+ 

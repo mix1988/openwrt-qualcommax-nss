@@ -1,0 +1,42 @@
+--- a/iptables/xshared.c
++++ b/iptables/xshared.c
+@@ -411,7 +411,7 @@
+ 	return true;
+ }
+ 
+-inline bool xs_has_arg(int argc, char *argv[])
++bool xs_has_arg(int argc, char *argv[])
+ {
+ 	return optind < argc &&
+ 	       argv[optind][0] != '-' &&
+--- a/extensions/libxt_icmp.h
++++ b/extensions/libxt_icmp.h
+@@ -109,7 +109,7 @@
+ 	{ "membership-report-v3", 0x22 },
+ };
+ 
+-static inline char *parse_range(const char *str, unsigned int res[])
++static inline __attribute__((always_inline)) char *parse_range(const char *str, unsigned int res[])
+ {
+ 	char *next;
+ 
+--- a/iptables/nft-ruleparse.h
++++ b/iptables/nft-ruleparse.h
+@@ -54,7 +54,7 @@
+ 	const char *errmsg;
+ };
+ 
+-static inline struct nft_xt_ctx_reg *nft_xt_ctx_get_sreg(struct nft_xt_ctx *ctx, enum nft_registers reg)
++static inline __attribute__((always_inline)) struct nft_xt_ctx_reg *nft_xt_ctx_get_sreg(struct nft_xt_ctx *ctx, enum nft_registers reg)
+ {
+ 	switch (reg) {
+ 	case NFT_REG_VERDICT:
+@@ -83,7 +83,7 @@
+ 	r->bitwise.set = false;
+ }
+ 
+-static inline struct nft_xt_ctx_reg *nft_xt_ctx_get_dreg(struct nft_xt_ctx *ctx, enum nft_registers reg)
++static inline __attribute__((always_inline)) struct nft_xt_ctx_reg *nft_xt_ctx_get_dreg(struct nft_xt_ctx *ctx, enum nft_registers reg)
+ {
+ 	struct nft_xt_ctx_reg *r = nft_xt_ctx_get_sreg(ctx, reg);
+ 
