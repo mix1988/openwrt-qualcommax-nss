@@ -17,7 +17,7 @@
 
 > **已知限制**：eDPD / DPD 双频（2.4 GHz、5 GHz）尚未解决；详见 [§10.2](#102-已知限制)。
 
-> **当前源码分支状态（2026-12-31）**：测试分支 `kernel-6.18.71` 已完成 Linux 6.18.71 源码升级、扩展 CVE 复核，以及内核/mac80211 和包层补丁告警的根因清零：累计回移 50 条内核 CVE（53 个补丁）与 10 条无线 CVE（12 个补丁），3 条内核 CVE 经源码核实不适用；对 2026-12-16–12-30 的 1,174 条 linux-cve-announce 公告完成版本与 6.18.y 修复证据交叉检查。内核/mac80211 的 917 条 patch 告警已逐条清零：修复 4 处 hunk 错位，37 个 fuzz 补丁重生成上下文，163 个补丁的 603 条仅 offset hunk 按行号刷新；1,134 次应用 0 fuzz、0 offset、0 失败，完整补丁栈 `.rej=0`、`.orig=0`，最终源码树逐字节一致。2026-12-31 首次 `xiaomi_cr880x` / `20261231` / `cleanwifi` 验证编译暴露 5 个包 22 个补丁的 40 条诊断；这些诊断已根因修复（5 个包 117 个补丁完整重放 0 告警、源码一致），修复后清理受影响包并重编成功：117 个补丁重新应用 0 告警、`.orig/.rej=0`，产物 sha256 校验通过（当时的 181 条非补丁类 warning 已在 §8.10 完成根因清零；最终 clean 重编验证见 §8.10）。**未刷机、未实机验证，main 未动**；已发布并实测的固件仍是 6.18.68 基线。详见 §8.5–§8.10。
+> **当前源码分支状态（2026-12-31）**：测试分支 `kernel-6.18.71` 已完成 Linux 6.18.71 源码升级、扩展 CVE 复核，以及内核/mac80211 和包层补丁告警的根因清零：累计回移 50 条内核 CVE（53 个补丁）与 10 条无线 CVE（12 个补丁），3 条内核 CVE 经源码核实不适用；对 2026-12-16–12-30 的 1,174 条 linux-cve-announce 公告完成版本与 6.18.y 修复证据交叉检查。内核/mac80211 的 917 条 patch 告警已逐条清零：修复 4 处 hunk 错位，37 个 fuzz 补丁重生成上下文，163 个补丁的 603 条仅 offset hunk 按行号刷新；1,134 次应用 0 fuzz、0 offset、0 失败，完整补丁栈 `.rej=0`、`.orig=0`，最终源码树逐字节一致。2026-12-31 首次 `xiaomi_cr880x` / `20261231` / `cleanwifi` 验证编译暴露 5 个包 22 个补丁的 40 条诊断；这些诊断已根因修复（5 个包 117 个补丁完整重放 0 告警、源码一致），修复后清理受影响包并重编成功：117 个补丁重新应用 0 告警、`.orig/.rej=0`，产物 sha256 校验通过（当时的 181 条非补丁类 warning 已在 §8.10 完成根因清零；随后提交 `6963820697` 追加清理残余构建工具告警并完成 r4 clean 重编，见 §8.11）。**未刷机、未实机验证，main 未动**；已发布并实测的固件仍是 6.18.68 基线。详见 §8.5–§8.11。
 
 ---
 
@@ -142,7 +142,7 @@ package/kernel/mac80211/patches/nss/
 
 | 组件 | 版本 | 说明 |
 |---|---|---|
-| **内核** | **6.18.71** | 源码级升级完成；回移 50 条内核 CVE（另 3 条经源码核实不适用）；53 个内核 CVE 补丁文件；内核/mac80211 的 917 条补丁告警及包层 22 个补丁的 40 条诊断全部清零（0 fuzz、0 offset、0 失败）；2026-12-31 首次 xiaomi_cr880x 验证编译暴露包层诊断，修复后再次编译成功（117 个补丁 0 告警、产物校验通过）；最终 clean 重编与 181/577 warning 清零见 §8.10 |
+| **内核** | **6.18.71** | 源码级升级完成；回移 50 条内核 CVE（另 3 条经源码核实不适用）；53 个内核 CVE 补丁文件；内核/mac80211 的 917 条补丁告警及包层 22 个补丁的 40 条诊断全部清零（0 fuzz、0 offset、0 失败）；2026-12-31 首次 xiaomi_cr880x 验证编译暴露包层诊断，修复后再次编译成功（117 个补丁 0 告警、产物校验通过）；最终 clean 重编与 181/577 warning 清零见 §8.10；追加工具告警清理与 r4 clean 重编见 §8.11 |
 | **backports / mac80211** | **6.18.67** | 含 297 个补丁（含本轮 `build/006`；`nss/` 125 个；`security/` 12 个无线 CVE 回移） |
 | **NSS 驱动** | 12.5 | qca-nss-drv（63 个补丁）/ qca-nss-dp / qca-nss-ecm |
 | **ath11k 固件** | WLAN.HK.2.7.0.1-01744 | `ath11k-firmware-ipq5018-qcn6122` |
@@ -589,6 +589,8 @@ ipq50xx QCA8337 DSA 回归           → 使用 SSDK/swconfig，DTS 中 DSA 节�
 
 ### 8.10 既有非补丁类 warning 与旧全量编译器告警根因清零（181 + 577 目标口径，2026-12-31，clean 重编验证）
 
+> 本节保留 r3 阶段的 181/577 目标清零记录。后续残余构建工具告警追加清理与 r4 clean 重编见 §8.11。
+
 **范围与最终结果**
 
 - 目标：上一轮 r2 正式日志的 **181 条非补丁类 warning**，以及旧全量日志 `build-xiaomi_cr880x-20261231.log` 中的 **577 条既有编译器 warning**。
@@ -625,6 +627,8 @@ ipq50xx QCA8337 DSA 回归           → 使用 SSDK/swconfig，DTS 中 DSA 节�
 - 上述口径之外，日志还有 1 条 msd_lite 的 CMake CMP0177 开发者策略提示（`CMakeLists.txt:84`，带 3 行提示文本；旧全量日志与 r2 日志同样存在）和 2 条 FIT 生成时的 dtc `unit_address_vs_reg` 提示（`/configurations/config@mp02.1`，普通/initramfs 两个 ITB 各 1 条；来自 qualcommax 既有的 `DEVICE_DTS_CONFIG := config@mp02.1`，旧全量日志与 r2 日志同样存在）。这两类也不在 181/577 的口径内，且不是编译器 `[-W]` 告警。
 - 本轮没有为这些残留新增 `-Wno`、编译参数或日志过滤。CMake 项是上游 CMakeLists 对 4.2 新策略未作显式选择；dtc 项源于 FIT 配置节点命名约定，改节点名可能影响 U-Boot 按配置名选择启动项，在未刷机验证前不改。若要求日志全零，需要为旧 autotools/libtool staging/configure 以及 CMake/FIT 命名另立范围（FIT 配置名改动需实机启动验证）。
 
+> 后续提交 `6963820697` 已追加清理 CMake 项与 libtool/autoconf/多数 configure/cross-tools 提示；最终残余与 r4 构建见 §8.11。
+
 **r3 产物与归档**
 
 - factory.ubi 18,087,936 B，SHA256 `8a55b08893c2827103294e0281be92a8359dd1866e152280e5cf7df5ccce8b66`。
@@ -638,6 +642,51 @@ ipq50xx QCA8337 DSA 回归           → 使用 SSDK/swconfig，DTS 中 DSA 节�
 - feeds 本地改动：packages 22 个文件（含原有 curl 3 文件）、routing 1、telephony 9，feed HEAD 均未变；完整 diff 在 `feeds-state/` 并随文档提交。NSS feed 的既有本地改动未动、未纳入本记录。
 - `.config` 已恢复为 HEAD 的 `cmcc_rax3000q / 20261229 / CONFIG_KERNEL_SLUB_DEBUG=y`；本次只构建 `xiaomi_cr880x` 普通版。未刷机、未实机验证。
 - 已知边界：hardware-support 导入只完成包/元数据闭环，旧 procd 仍不支持 `/etc/hotplug.json.d/*.json` glob，完整组归属迁移和 44 个 6.12 target 的同步未做；详见 `missing-deps-root-cause.md` §3.4。feeds 改动只在本地工作树，尚未提交到各自上游 feed。
+
+
+### 8.11 残余构建工具告警追加清理与 r4 clean 重编（2026-12-31）
+
+**背景与代码修复**
+
+- r3 完成 181/577 两个目标口径清零后，r3 日志还留有 72 条非目标工具提示（35 libtool、20 autoconf/automake、11 configure、6 Clock skew）、1 条 msd_lite CMake CMP0177 提示和 2 条 FIT dtc 提示。提交 `6963820697`（`package: clear remaining build-tool warnings`，5 文件，+67/−3）追加清理可安全根因处理的项。
+- `msd_lite`：新增 `002-cmake-policy-cmp0177.patch`，在 CMake 4.2 下显式设 `CMP0177 NEW` 归一化 install 路径；单包 clean 重编 warning=0，安装文件仍为 `/etc/msd_lite/msd_lite.conf.sample`、`/usr/bin/msd_lite`。
+- `linux-atm`：现有 200/300 补丁已经同时更新 Makefile.am 与 Makefile.in，移除不必要的 `PKG_FIXUP:=autoreconf`；20 条 autoconf/automake 弃用提示及 export 行消失。过滤不支持的 `--disable-nls`；设置 `MANIFEST_TOOL=:` 避免把宿主 `mt` 当作 ELF manifest 工具；install 阶段对 libtool staging 误报使用 `LIBTOOLFLAGS=--no-warnings`，并新增 `716-linux-atm-libtool-no-warnings.patch` 给旧 ltmain 补上该标准选项（不传该选项时默认行为不变）。单包最终仅剩 atmoamd 1 条。
+- `iptables`：`Build/Configure` 改为 `$(call Build/Configure/Default,)` 以清除泄漏的裸参数 `libxtables`；过滤不支持的 `--disable-nls`；将 `MANIFEST_TOOL=:` 同时加入 `CONFIGURE_VARS` 与 `MAKE_FLAGS`（覆盖 `config.status --recheck` 的第二次 configure）；install 阶段抑制 libtool staging finish 提示。共清除 6 条 libtool、2 条 configure 参数、1 条裸参数和 1 条 cross-tools。
+- `ppp`：删除不支持的 `--with-static-pcap`，过滤 `--disable-nls`；`MANIFEST_TOOL=:` 同样覆盖主 configure 与子 make；保留既有 install 阶段 libtool 提示。Clock skew 在独立 clean 重编未复现；最终全量构建的 Clock skew 见下文宿主时钟。
+- 中途测试暴露旧 libtool 不认识 `--no-warnings`，fix4 在 linux-atm install 阶段失败（`libtool: unrecognized option`）；增加 716 后 fix5 通过。单包迭代与日志索引见 `r4-build/package-test-summary.md`。
+- 当前相关补丁数：linux-atm 25、msd_lite 2、iptables 11、iproute2 22、ppp 17、mac80211 297、miniupnpd（feed）1；新增补丁文件为 `package/msd_lite/patches/002-cmake-policy-cmp0177.patch`、`package/network/utils/linux-atm/patches/716-linux-atm-libtool-no-warnings.patch`。
+
+**r4 clean 构建与审计**
+
+- 从提交 `6963820697` 开始，先 clean `target/linux` 与 `ucode`、`uhttpd`、`msd_lite`、`miniupnpd`、`linux-atm`、`iptables`、`iproute2`、`ppp`，再执行 `./build-ver.sh xiaomi_cr880x 20261231 cleanwifi`（普通版，SLUB_DEBUG 关闭）。clean rc=0；构建 2026-12-31 19:41:27–19:49:36 CST，489 s，rc=0。
+- 主 make 日志 20,186 行（`wc -l`），SHA256 `c2f9e984dd27c045095b96e862399e5dc7b08fbdb2d904183bc8e46b6361c83d`；`build-ver.sh` 标准输出另存，SHA256 `520c486ccd182577a9ca78d8df3d0939bf4f4cdbb033ba01e74512336c700a7f`；warning 审计文件 SHA256 `c62d184513e61e8d2a3cce138804abf7d53d00f22c026b1bdc2b6c19932d5d6e`。
+- 181 类 11 个细分项全部 **0**；编译器 `[-W]` 0；patch 应用告警 0；fatal 0；`.orig/.rej=0`。9 个预期重编包（含 6 个旧告警包）均有实际 compile 记录：msd_lite、ucode、uhttpd、linux-atm、iptables、ppp、miniupnpd、mac80211、iproute2。93 个主 `.ko` 全部含 `description=`（`primary_ko_total=93`、`primary_ko_missing_description=0`）。`build-ver.sh` 自检：`reo_status_poll` 无、998 碎片修复（0x5d8）=3、TID 修复（rx_tid）=1；`sha256sum -c sha256sums` 8/8 OK。
+- **当前残余 warning**：
+  - 主日志中 warning 类文本 13 行 = 实际 warning 11 行 + 2 行 `autoreconf: export WARNINGS=` 非告警。11 行为 8 行宿主 Clock skew、2 行 FIT dtc、1 行 atmoamd。
+  - `build-ver.sh` 标准输出另有 2 条宿主 Clock skew（`.files-packageinfo` 等），未进入 /tmp 主 make 日志。全构建输出合计实际 warning **13 条**：Clock skew 10、FIT dtc 2、atmoamd 1；另有 2 行非告警 export 文本。
+  - atmoamd：kernel 6.18 源码没有 `linux/atmoam.h`，configure 可选工具检测始终失败；该工具不在本固件包内，保留上游配置提示。
+  - FIT dtc：`bootipq` 按 U-Boot 控制 DTB 的 `config_name` 列表查找 FIT 配置（`board/qca/arm/common/cmd_bootqca.c:config_select()`）；`ipq5018-mp02.1.dts` 等列出 `config@mp02.1`/`config-mp02.1`。未在未刷机验证下改 FIT 配置名，故保留 `config@mp02.1` 的 2 条 dtc 提示。
+  - Clock skew：构建目录在 WSL ext4，`timedatectl` 显示 NTP active；构建中偶发文件 mtime 比 make 时钟超前 0.12–1.1 s（`modules.order`、`Makefile`、`config.h`、`.files-packageinfo`）。构建完成且产物 sha256 校验通过；未用日志过滤或 `-Wno`。install 阶段 libtool 的 `LIBTOOLFLAGS=--no-warnings` 仅用于已确认的 staging finish 误报，编译/链接阶段仍正常报警。
+
+**r4 产物与归档**
+
+| 产物（`xiaomi_cr880x` / `20261231` 普通版） | 大小 | SHA256 |
+|---|---:|---|
+| `openwrt-25.12-snapshot-20261231-qualcommax-ipq50xx-xiaomi_cr880x-squashfs-factory.ubi` | 18,087,936 B | `ea9cd860a9141b5dd6aa2efa1ec2c1ec0b1c85ba7e681cfc53fae949d71b2191` |
+| `openwrt-25.12-snapshot-20261231-qualcommax-ipq50xx-xiaomi_cr880x-squashfs-sysupgrade.bin` | 17,142,103 B | `c1b4ad2a5aa6dfe1c98c04917d0f0e771d57430b8c99b853f979782907cf82d5` |
+| `openwrt-25.12-snapshot-20261231-qualcommax-ipq50xx-xiaomi_cr880x-initramfs-uImage.itb` | 17,038,676 B | `9c875f4c750389011eee33ed369a3e3c24df7847e8ce099654aa6f110ecc12fb` |
+| `openwrt-25.12-snapshot-20261231-qualcommax-ipq50xx-xiaomi_cr880x.manifest` | 7,985 B | `be4a7f5d7eafef47631945a5b179e24d0a33e08496b38e2fa252afdde7fc8ea9` |
+
+- 产物归档：`r4-build/artifacts/xiaomi_cr880x-20261231-r4/`（9 个文件）；`sha256sum -c sha256sums` 8/8 OK。manifest base-files 版本为 `2~1b1ecf238f`（base-files 包本轮未重编，图像元数据沿用前一提交号；镜像内容来自提交 `6963820697`）。
+- 构建配置另存 `r4-build/config-after-r4-build.config`（SHA256 `692fb6f23828ff75b799ff0060e8031434389af738c74408a286cd4d237ec82f`）；`.config` 已恢复为 HEAD 的 `cmcc_rax3000q / 20261229 / CONFIG_KERNEL_SLUB_DEBUG=y`（sha `11bfc6e7e057e778f2f5cc114c3db8fe6048665608cf3094b6736d41f6d258a0`）。
+- 更详细报告：`E:/work/archive/kernel-6.18.71-build-20261231-nonpatch-warn/WARNINGS-CLEANUP-ROUND2-REPORT.md`；构建结果：同归档 `r4-build/BUILD-RESULT-r4-xiaomi_cr880x.md`；`r4-build/package-test-summary.md` 记录单包迭代。
+
+**边界与关联记录**
+
+- 未刷机、未实机验证；只构建 `xiaomi_cr880x` 普通版，未构建 `xiaomi_cr881x`、`cmcc_rax3000q`，也未构建 SLUB_DEBUG 版。`main` 未动。
+- 本次 clean 范围为 `target/linux` 构建目录和上述 8 个包，不是全树 `dirclean`；其他未重编包可能继续使用旧构建产物。
+- hardware-support 运行时集成未完整：旧 procd 不支持 `/etc/hotplug.json.d/*.json` glob，组归属/目标 profile 迁移未完成；44 个其他 target 仍为 6.12，未全体同步。feeds 改动仍只在本地并已记录在 `feeds-state/`，未推上游。
+- r3 报告 `WARNINGS-CLEANUP-REPORT.md` 保留为前一轮历史记录；最终 r4 结果以本小节和 `WARNINGS-CLEANUP-ROUND2-REPORT.md` 为准。
 
 ---
 
@@ -699,7 +748,7 @@ grep -nE 'error:' /tmp/build-<机型>.log      # 真实错误（不要只看 tai
 | **cr881x / cmcc_rax3000q** | ✅ `slab_max_order=1` 已同步到两台机型的 DTS bootargs（三机型一致） |
 | **IPQ807x / 红米 AX6 实机验证** | 全部 IPQ807x 机型（含 `Device/redmi_ax6`）均未编译、未实机测试 |
 | **Mesh NSS offload（12.5 固件补丁）** | ⏳ **待评估移植**：本树已有基础 `ath11k` mesh offload 补丁，但当前 `.config` 中 `CONFIG_ATH11K_NSS_MESH_SUPPORT` 未设置、`ath.mk` 仍绑 `NSS_FIRMWARE_VERSION_11_4`；kuncy7 当前 std（12.5）/256m（12.2）镜像均已启用 mesh offload，并已有崩溃恢复与多跳修复补丁。先评估/移植其 12.x 依赖修正、相关补丁及内存成本，详见 HANDOFF §375.0。 |
-| **内核安全基线（6.18.68+7 → 6.18.71）** | ✅ **源码/补丁级完成，已重编验证（2026-12-31）**：已升级至 6.18.71；累计回移 50 条内核 CVE + 10 条无线 CVE（12 个补丁），3 条内核 CVE 经源码核实不适用；扩展复核覆盖 1,174 条公告且无缺证据漏网；内核/mac80211 的 917 条补丁告警与包层 22 个补丁的 40 条诊断已全部清零（内核 0 fuzz/0 offset/0 失败，包层 117 个补丁 0 告警；完整补丁栈 `.rej=0`、`.orig=0`）；2026-12-31 首次验证编译暴露包层诊断，修复后再次编译成功（产物校验通过；当时的 181 条非补丁类 warning 已在 §8.10 完成根因清零并重编验证）。mac80211 保持 6.18.67。分支 `kernel-6.18.71` 已推送，未提交给 main。详见 §8.5–§8.10。 |
+| **内核安全基线（6.18.68+7 → 6.18.71）** | ✅ **源码/补丁级完成，已重编验证（2026-12-31）**：已升级至 6.18.71；累计回移 50 条内核 CVE + 10 条无线 CVE（12 个补丁），3 条内核 CVE 经源码核实不适用；扩展复核覆盖 1,174 条公告且无缺证据漏网；内核/mac80211 的 917 条补丁告警与包层 22 个补丁的 40 条诊断已全部清零（内核 0 fuzz/0 offset/0 失败，包层 117 个补丁 0 告警；完整补丁栈 `.rej=0`、`.orig=0`）；2026-12-31 首次验证编译暴露包层诊断，修复后再次编译成功（产物校验通过；当时的 181 条非补丁类 warning 已在 §8.10 完成根因清零并重编验证）。mac80211 保持 6.18.67。分支 `kernel-6.18.71` 已推送，未提交给 main。详见 §8.5–§8.11。 |
 
 ### 10.2 已知限制
 

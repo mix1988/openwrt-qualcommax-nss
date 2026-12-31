@@ -1,6 +1,6 @@
 # 补丁与定制改动说明（PATCHES）
 
-本文件对应的最近一次已发布固件为 **2026-12-28 重建** 的三机型固件，版本码 **`20261227-backports67-musl`**，源码构建提交为 `a88cd15e80`，内核为 6.18.68 + 7 条 6.18.69 稳定补丁。当前源码测试分支 `kernel-6.18.71` 已升级到 Linux 6.18.71、回移残余 CVE，并完成内核/mac80211 与包层补丁告警清零；2026-12-31 首次验证编译暴露包层诊断，修复后已重新编译成功（补丁告警 0；随后完成上一轮 181 条非补丁 warning 与旧全量 577 条编译器 warning 的根因清零，并做最终 clean 重编验证，见工程记录 §8.10），**未刷机、未发布**。固件文件在 [GitHub Releases](https://github.com/mix1988/openwrt-qualcommax-nss/releases) 发布，本仓库保存源码、补丁和本说明。
+本文件对应的最近一次已发布固件为 **2026-12-28 重建** 的三机型固件，版本码 **`20261227-backports67-musl`**，源码构建提交为 `a88cd15e80`，内核为 6.18.68 + 7 条 6.18.69 稳定补丁。当前源码测试分支 `kernel-6.18.71` 已升级到 Linux 6.18.71、回移残余 CVE，并完成内核/mac80211 与包层补丁告警清零；2026-12-31 首次验证编译暴露包层诊断，修复后已重新编译成功（补丁告警 0；随后完成上一轮 181 条非补丁 warning 与旧全量 577 条编译器 warning 的根因清零，并做最终 clean 重编验证；提交 `6963820697` 追加清理残余构建工具告警并完成 r4 clean 重编（见工程记录 §8.10、§8.11）），**未刷机、未发布**。固件文件在 [GitHub Releases](https://github.com/mix1988/openwrt-qualcommax-nss/releases) 发布，本仓库保存源码、补丁和本说明。
 
 - 目标机型：`xiaomi_cr880x`、`xiaomi_cr881x`、`cmcc_rax3000q`
 - 上游基础：[qosmio/openwrt-ipq](https://github.com/qosmio/openwrt-ipq) 的 `swconfig-6.18` 分支，以及 OpenWrt `25.12-nss`
@@ -117,7 +117,7 @@ NSS 驱动侧的重点本地修复（位于附录 C 和 F 中）包括：
 - 2026-12-31 的 `xiaomi_cr880x` / `20261231` / `cleanwifi` 验证编译成功生成镜像，但暴露 5 个包 22 个补丁的 **40 条诊断**（3 条格式告警；37 条 hunk 告警：32 条纯 offset、5 条含 fuzz 且其中 `qca-ssdk 401 #2` 同时 offset 1 行）及 13 个 `.orig`。按 `dl/` 洁净源码与真实应用顺序重放后逐条复现。
 - 根因修复（提交 `0cd08aa675`）：全部 22 个补丁按 pre/post 快照重新生成并保留作者信头。刷新陈旧行号；`qca-nss-drv 0114/0115` 从 NSS 14.0 版本化路径归一为当前路径，`0115` 的重复上下文增加前导锚点以唯一落到 interface 函数；`qca-ssdk 400/401/402` 恢复 EOF 换行并修正 400/401 的畸形 hunk；`qca-nss-dp 100` 补齐被截断的尾上下文（3 前缀/1 后缀的非对称 hunk 会被 GNU patch 要求位于文件末尾，导致非 EOF 处 fuzz 2）；`qca-nss-ecm 0027` 删除 EOF 不存在的空行上下文。
 - 验证：5 个包 117 个补丁（qca-ssdk 7、qca-nss-dp 4、qca-nss-drv 63、qca-nss-ecm 22、iproute2 21）完整重放 0 fuzz、0 offset、0 失败、0 格式告警、`.orig=0`、`.rej=0`；5 个包最终源码树（2,314 个文件）与修复前逐字节一致。修复后清理 5 个包并执行 `./build-ver.sh xiaomi_cr880x 20261231 cleanwifi`，重编成功：实际日志 117 个补丁全部重新应用，补丁告警 0、`.orig/.rej=0`，实际构建源码与重放 postimage 一致，产物 sha256 校验通过；**未刷机**。构建报告：`E:\work\archive\kernel-6.18.71-build-20261231-r2\BUILD-RESULT-20261231-r2-xiaomi_cr880x.md`。
-- 编译 warning 边界（后续已处理）：上一轮 r2 日志的 181 条非补丁类 warning 与旧全量 577 条目标编译器 warning 已在 2026-12-31 后续根因清理中全部清零；最终 clean 重编日志中 181 类、编译器 `[-W]`、patch 告警与 fatal 均为 0。完整分类、构建证据、72 条非本轮口径工具提示及 CMake/FIT dtc 提示见工程记录 §8.10。
+- 编译 warning 边界（后续已处理）：上一轮 r2 日志的 181 条非补丁类 warning 与旧全量 577 条目标编译器 warning 已在 2026-12-31 后续根因清理中全部清零；最终 clean 重编日志中 181 类、编译器 `[-W]`、patch 告警与 fatal 均为 0。完整分类、构建证据、72 条非本轮口径工具提示及 CMake/FIT dtc 提示见工程记录 §8.10；后续追加清理见 §8.11。
 - 持久化边界：22 个修复文件中，13 个主仓库已跟踪（7 个包补丁 + 6 个 qca-nss-drv feed 补丁）随 `0cd08aa675` 持久化；其余 9 个本地 feed-only 补丁（qca-nss-drv 0034/0036/0037/0106/0107/0115/0123/100 与 qca-nss-ecm 0027）已原位修复并归档，未扩大主仓库跟踪范围。完整证据与根因表见 `E:\work\archive\kernel-6.18.71-package-patch-fixes-20261231\`。
 
 ## 四、内核与安全补丁
@@ -231,9 +231,23 @@ NSS 驱动侧的重点本地修复（位于附录 C 和 F 中）包括：
 - 181 类修复落点：Makefile 依赖 47（导入 hardware-support、补 panthor firmware、恢复 kmod-lib-crc32c/kmod-echo、修正 feed 依赖）、modpost 描述 90（204-module_strip 保留描述 + swconfig）、iproute2 UAPI 重定义 23 + libmnl #warning 1（501、libmnl/HAVE_MNL）、ninja jobserver 6（rules.mk）、ppp libtool 6（install-only flags）、ld.bfd retpoline 2（msd_lite 001）、kmod 空包 2（crypto.mk、kernel.mk）、make jobserver 2（subdir.mk、kernel-defaults.mk）、confdata format-overflow 2（mac80211 006）。
 - 旧全量 577 条编译器 warning：linux-atm 452（702–714；clean 构建补充的 arp.c 已加入 702、宿主工具告警在 715，707 改为只改 .l 由 flex 生成 .c 并保留 yywrap）、iptables 96（810/820/830）、iproute2 24（501/libmnl）、backports kconf 2（006）、miniupnpd 2（feed 001）、ppp 1（503）。
 - 同时回移 OpenWrt `87215b42ce`（package-metadata: drop self-referencing rank from depends-on gates），消除 weechat/mpd 的 Kconfig 自引用自环。
-- 当前相关补丁数：mac80211 297、iproute2 22、iptables 11、linux-atm 24、ppp 17、msd_lite 1、miniupnpd 1（feed）。
-- 残留（不在 181/577 口径内，未新增抑制手段）：按本轮审计脚本口径最终日志有 72 条工具提示（libtool staging 35、autoconf/automake 20、configure 11、Clock skew 6），另有 3 行 `autoreconf: export WARNINGS=` 非告警文本；口径外还有 1 条 msd_lite CMake CMP0177 开发者策略提示和 2 条 FIT `config@mp02.1` 的 dtc `unit_address_vs_reg` 提示（均非本轮引入，详见工程记录 §8.10）。
+- 当前相关补丁数：mac80211 297、iproute2 22、iptables 11、linux-atm 25、ppp 17、msd_lite 2、miniupnpd 1（feed）。
+- 残留（不在 181/577 口径内，未新增抑制手段）：按本轮审计脚本口径最终日志有 72 条工具提示（libtool staging 35、autoconf/automake 20、configure 11、Clock skew 6），另有 3 行 `autoreconf: export WARNINGS=` 非告警文本；口径外还有 1 条 msd_lite CMake CMP0177 开发者策略提示和 2 条 FIT `config@mp02.1` 的 dtc `unit_address_vs_reg` 提示（r3 阶段，均非本轮引入，详见工程记录 §8.10；后续追加清理与 r4 残余见 §8.11 与第八节）。
 - 代码提交 `af2121f084` 与 `fbf14031af`；feeds 本地改动与文档记录一并提交（feeds-state）。未刷机；hardware-support 的完整 procd 集成、组归属迁移与 44 个 6.12 target 的同步仍是后续边界。
+
+## 八、残余构建工具告警追加清理（2026-12-31，commit 6963820697，r4 clean 重编）
+
+在 181/577 目标清零后，r3 日志还保留 72 条非目标工具提示、1 条 msd_lite CMake CMP0177 提示和 2 条 FIT dtc 提示。提交 `6963820697`（`package: clear remaining build-tool warnings`，5 files，+67/−3）追加处理可安全根因处理的项：
+
+- **msd_lite**：新增 `package/msd_lite/patches/002-cmake-policy-cmp0177.patch`，在 CMake 4.2 下显式将 CMP0177 设为 NEW，消除开发者策略提示；单包 clean 重编 warning=0，安装文件仍为 `/etc/msd_lite/msd_lite.conf.sample` 与 `/usr/bin/msd_lite`。
+- **linux-atm**：现有 200/300 补丁已同时修改 Makefile.am 与 Makefile.in，移除不必要的 `PKG_FIXUP:=autoreconf`，20 条 autoconf/automake 弃用提示及 export 行消失；去掉不支持的 `--disable-nls`；设置 `MANIFEST_TOOL=:` 避免宿主 `mt` 探测；install 阶段使用 `LIBTOOLFLAGS=--no-warnings`，并新增 `package/network/utils/linux-atm/patches/716-linux-atm-libtool-no-warnings.patch` 给旧 ltmain 补上该标准选项（不传时默认仍警告）。单包最终只余 atmoamd 1 条。
+- **iptables**：`Build/Configure` 改为 `$(call Build/Configure/Default,)`，不再把 `libxtables` 作为裸参数传入；去掉不支持的 `--disable-nls`；`MANIFEST_TOOL=:` 同时放入 `CONFIGURE_VARS` 与 `MAKE_FLAGS`，覆盖 `config.status --recheck` 的第二次 configure；install 阶段抑制 libtool staging finish 提示。共清除 6 条 libtool、2 条 configure 参数、1 条裸参数与 1 条 cross-tools。
+- **ppp**：删除不支持的 `--with-static-pcap`、去掉 `--disable-nls`；`MANIFEST_TOOL=:` 同样覆盖主 configure 与子 make；保留既有 install 阶段 libtool 提示。
+- 单包迭代、失败修复和日志索引见 `r4-build/package-test-summary.md`；旧 libtool 不接受 `--no-warnings` 的失败在 `r4-build/after-fix4-linux-atm-compile.log`，由 716 修复后 fix5 通过。
+- 当前相关补丁数：mac80211 297、iproute2 22、iptables 11、linux-atm **25**、ppp 17、msd_lite **2**、miniupnpd 1（feed）。
+- r4 clean 构建（从 `6963820697` 开始）：2026-12-31 19:41:27–19:49:36 CST，rc=0，489 s；先 clean `target/linux` 及 `ucode`、`uhttpd`、`msd_lite`、`miniupnpd`、`linux-atm`、`iptables`、`iproute2`、`ppp`。主 make 日志 20,186 行（SHA256 `c2f9e984dd27c045095b96e862399e5dc7b08fbdb2d904183bc8e46b6361c83d`），`build-ver.sh` 标准输出 SHA256 `520c486ccd182577a9ca78d8df3d0939bf4f4cdbb033ba01e74512336c700a7f`。
+- 181/577、编译器 `[-W]`、patch 应用告警与 fatal 仍均为 0；93 个主 `.ko` 的 `description=` 全部保留、`.orig/.rej=0`，9 个包（含 6 个旧告警包）有实际 compile 记录，`sha256sum -c sha256sums` 8/8 OK。
+- 最终残余：atmoamd 配置提示 1 条、FIT dtc `config@mp02.1` 命名提示 2 条、宿主 Clock skew 相关提示 10 行（主日志 8 + build-ver 标准输出 2）；主日志另有 2 行 `autoreconf: export WARNINGS=` 非告警文本。未用 `-Wno`/日志过滤掩盖；install 阶段 libtool 抑制仅用于已确认的 staging 误报。完整结果见工程记录 §8.11 与 `E:/work/archive/kernel-6.18.71-build-20261231-nonpatch-warn/WARNINGS-CLEANUP-ROUND2-REPORT.md`。
 
 ## 附录 A：相对于 `qosmio/openwrt-ipq` `25.12-nss` 多出的 `nss/` 补丁（28 个）
 
