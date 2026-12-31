@@ -29,7 +29,7 @@ Signed-off-by: OpenWrt CR880x work <noreply@localhost>
 
 --- a/drivers/net/wireless/ath/ath11k/qmi.c
 +++ b/drivers/net/wireless/ath/ath11k/qmi.c
-@@ -2134,6 +2134,32 @@
+@@ -2132,6 +2132,32 @@
  				ab->qmi.target_mem[idx].paddr = 0;
  				ab->qmi.target_mem[idx].iaddr = NULL;
  			}
@@ -61,4 +61,4 @@ Signed-off-by: OpenWrt CR880x work <noreply@localhost>
 +
  			ab->qmi.target_mem[idx].size = ab->qmi.target_mem[i].size;
  			ab->qmi.target_mem[idx].type = ab->qmi.target_mem[i].type;
- 			dev_info(ab->dev,
+ 			idx++;

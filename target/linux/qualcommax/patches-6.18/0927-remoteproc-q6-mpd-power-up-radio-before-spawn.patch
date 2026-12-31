@@ -29,8 +29,8 @@ the spawn bit, for the same reason.  Do the same here.
 
 --- a/drivers/remoteproc/qcom_q6v5_mpd.c
 +++ b/drivers/remoteproc/qcom_q6v5_mpd.c
-@@ -198,12 +198,14 @@
- 		return ret;
+@@ -177,12 +177,14 @@
+ 		}
  	}
  
 -	if (upd->q6.spawn_bit) {
@@ -50,7 +50,7 @@ the spawn bit, for the same reason.  Do the same here.
  	if (upd->pd_asid == 1) {
  		ret = qcom_scm_internal_wifi_powerup(wcss->desc->pasid);
  		if (ret) {
-@@ -212,6 +214,12 @@
+@@ -191,6 +193,12 @@
  		}
  	}
  

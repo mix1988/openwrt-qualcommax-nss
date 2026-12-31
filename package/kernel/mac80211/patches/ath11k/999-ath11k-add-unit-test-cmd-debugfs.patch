@@ -1,6 +1,6 @@
 --- a/drivers/net/wireless/ath/ath11k/wmi.c
 +++ b/drivers/net/wireless/ath/ath11k/wmi.c
-@@ -1,7 +1,7 @@
+@@ -8965,7 +8965,7 @@
  	return 0;
  }
  
@@ -11,7 +11,7 @@
  			      u32 *test_args)
 --- a/drivers/net/wireless/ath/ath11k/wmi.h
 +++ b/drivers/net/wireless/ath/ath11k/wmi.h
-@@ -2,6 +2,9 @@
+@@ -6470,6 +6470,9 @@
  			      struct ath11k_fw_stats *fw_stats, u32 stats_id,
  			      char *buf);
  int ath11k_wmi_simulate_radar(struct ath11k *ar);
@@ -23,7 +23,7 @@
  				   struct wmi_twt_enable_params *params);
 --- a/drivers/net/wireless/ath/ath11k/debugfs.c
 +++ b/drivers/net/wireless/ath/ath11k/debugfs.c
-@@ -3,5 +3,80 @@
+@@ -1119,6 +1119,81 @@
  	.open = simple_open
  };
  
@@ -104,9 +104,8 @@
 +
  static ssize_t ath11k_debug_dump_dbr_entries(struct file *file,
  					     char __user *user_buf,
---- a/drivers/net/wireless/ath/ath11k/debugfs.c
-+++ b/drivers/net/wireless/ath/ath11k/debugfs.c
-@@ -2,5 +2,9 @@
+ 					     size_t count, loff_t *ppos)
+@@ -1502,6 +1577,10 @@
  			    ar->debug.debugfs_pdev, ar,
  			    &fops_fw_dbglog);
  
@@ -116,3 +115,4 @@
 +
  	if (ar->hw->wiphy->bands[NL80211_BAND_5GHZ]) {
  		debugfs_create_file("dfs_simulate_radar", 0200,
+ 				    ar->debug.debugfs_pdev, ar,

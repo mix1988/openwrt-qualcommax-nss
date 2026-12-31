@@ -24,7 +24,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
 
 --- a/drivers/net/wireless/ath/ath11k/ahb.c
 +++ b/drivers/net/wireless/ath/ath11k/ahb.c
-@@ -537,6 +537,12 @@ static int ath11k_ahb_config_ext_irq(str
+@@ -546,6 +546,12 @@
  	int i, j;
  	int irq;
  	int ret;
@@ -36,8 +36,8 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
 +	nss_offload = ab->nss.enabled;
  
  	for (i = 0; i < ATH11K_EXT_IRQ_GRP_NUM_MAX; i++) {
- 		struct ath11k_ext_irq_grp *irq_grp = &ab->ext_irq_grp[i];
-@@ -553,20 +559,20 @@ static int ath11k_ahb_config_ext_irq(str
+ 		u32 num_irq = 0;
+@@ -566,20 +572,20 @@
  			       ath11k_ahb_ext_grp_napi_poll);
  
  		for (j = 0; j < ATH11K_EXT_IRQ_NUM_MAX; j++) {
@@ -62,7 +62,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  				irq_grp->irqs[num_irq++] = wbm2host_rx_release;
  
  			if (ab->hw_params.ring_mask->reo_status[i] & BIT(j))
-@@ -579,7 +585,7 @@ static int ath11k_ahb_config_ext_irq(str
+@@ -592,7 +598,7 @@
  						ath11k_hw_get_mac_from_pdev_id(hw, j);
  				}
  
@@ -71,7 +71,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  					irq_grp->irqs[num_irq++] =
  						host2rxdma_host_buf_ring_mac1 -
  						ath11k_hw_get_mac_from_pdev_id(hw, j);
-@@ -950,6 +956,7 @@ static int ath11k_ahb_setup_resources(st
+@@ -981,6 +987,7 @@
  	}
  
  	ab->mem = mem;
@@ -94,7 +94,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  unsigned int ath11k_debug_mask;
  EXPORT_SYMBOL(ath11k_debug_mask);
  module_param_named(debug_mask, ath11k_debug_mask, uint, 0644);
-@@ -2086,10 +2092,16 @@ static int ath11k_core_pdev_create(struc
+@@ -2083,10 +2089,16 @@
  		goto err_pdev_debug;
  	}
  
@@ -112,7 +112,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  	}
  
  	ret = ath11k_thermal_register(ab);
-@@ -2111,6 +2123,8 @@ err_thermal_unregister:
+@@ -2108,6 +2120,8 @@
  	ath11k_thermal_unregister(ab);
  err_mac_unregister:
  	ath11k_mac_unregister(ab);
@@ -121,7 +121,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  err_dp_pdev_free:
  	ath11k_dp_pdev_free(ab);
  err_pdev_debug:
-@@ -2159,6 +2173,10 @@ static void ath11k_core_pdev_destroy(str
+@@ -2156,6 +2170,10 @@
  	ath11k_spectral_deinit(ab);
  	ath11k_thermal_unregister(ab);
  	ath11k_mac_unregister(ab);
@@ -132,7 +132,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  	ath11k_core_pdev_suspend_target(ab);
  	ath11k_hif_irq_disable(ab);
  	ath11k_dp_pdev_free(ab);
-@@ -2363,6 +2363,10 @@
+@@ -2363,6 +2381,10 @@
  	int ret;
  
  	mutex_lock(&ab->core_lock);
@@ -143,7 +143,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  	ath11k_hif_irq_disable(ab);
  	ath11k_hif_ce_irq_disable(ab);
  	ath11k_thermal_unregister(ab);
-@@ -2700,6 +2722,10 @@ int ath11k_core_pre_init(struct ath11k_b
+@@ -2695,6 +2717,10 @@
  		ath11k_err(ab, "failed to pre init firmware: %d", ret);
  		return ret;
  	}
@@ -173,7 +173,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  
  #define SM(_v, _f) (((_v) << _f##_LSB) & _f##_MASK)
  
-@@ -433,6 +434,9 @@ struct ath11k_vif {
+@@ -433,6 +434,9 @@
  
  	struct ath11k_reg_tpc_power_info reg_tpc_info;
  	struct ath11k_mgmt_frame_stats mgmt_stats;
@@ -183,7 +183,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  	/* Must be last - ends in a flexible-array member.
  	 *
  	 * FIXME: Driver should not copy struct ieee80211_chanctx_conf,
-@@ -592,6 +596,9 @@ struct ath11k_sta {
+@@ -592,6 +596,9 @@
  #endif
  
  	bool use_4addr_set;
@@ -193,7 +193,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  	u16 tcl_metadata;
  
  	/* Protected with ar->data_lock */
-@@ -688,6 +695,9 @@ struct ath11k {
+@@ -688,6 +695,9 @@
  	struct ath11k_pdev *pdev;
  	struct ieee80211_hw *hw;
  	struct ath11k_pdev_wmi *wmi;
@@ -203,7 +203,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  	struct ath11k_pdev_dp dp;
  	u8 mac_addr[ETH_ALEN];
  	struct ath11k_he ar_he;
-@@ -965,6 +975,7 @@ struct ath11k_base {
+@@ -965,6 +975,7 @@
  
  	void __iomem *mem;
  	void __iomem *mem_ce;
@@ -213,7 +213,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  	struct {
 --- a/drivers/net/wireless/ath/ath11k/dp.c
 +++ b/drivers/net/wireless/ath/ath11k/dp.c
-@@ -49,12 +49,17 @@ int ath11k_dp_peer_setup(struct ath11k *
+@@ -49,12 +49,17 @@
  	struct ath11k_peer *peer;
  	u32 reo_dest;
  	int ret = 0, tid;
@@ -232,7 +232,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  
  	if (ret) {
  		ath11k_warn(ab, "failed to set default routing %d peer :%pM vdev_id :%d\n",
-@@ -135,6 +140,18 @@ static int ath11k_dp_srng_calculate_msi_
+@@ -135,6 +140,18 @@
  {
  	const u8 *grp_mask;
  
@@ -251,7 +251,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  	switch (type) {
  	case HAL_WBM2SW_RELEASE:
  		if (ring_num == DP_RX_RELEASE_RING_NUM) {
-@@ -781,14 +798,16 @@ int ath11k_dp_service_srng(struct ath11k
+@@ -783,14 +800,16 @@
  	int work_done = 0;
  	int i, j;
  	int tot_work_done = 0;
@@ -273,7 +273,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  		work_done = ath11k_dp_process_rx_err(ab, napi, budget);
  		budget -= work_done;
  		tot_work_done += work_done;
-@@ -796,7 +815,7 @@ int ath11k_dp_service_srng(struct ath11k
+@@ -798,7 +817,7 @@
  			goto done;
  	}
  
@@ -282,7 +282,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  		work_done = ath11k_dp_rx_process_wbm_err(ab,
  							 napi,
  							 budget);
-@@ -807,7 +826,7 @@ int ath11k_dp_service_srng(struct ath11k
+@@ -809,7 +828,7 @@
  			goto done;
  	}
  
@@ -291,7 +291,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  		i =  fls(ab->hw_params.ring_mask->rx[grp_id]) - 1;
  		work_done = ath11k_dp_process_rx(ab, i, napi,
  						 budget);
-@@ -841,7 +860,7 @@ int ath11k_dp_service_srng(struct ath11k
+@@ -843,7 +862,7 @@
  	if (ab->hw_params.ring_mask->reo_status[grp_id])
  		ath11k_dp_process_reo_status(ab);
  
@@ -302,7 +302,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  
 --- a/drivers/net/wireless/ath/ath11k/dp.h
 +++ b/drivers/net/wireless/ath/ath11k/dp.h
-@@ -195,6 +195,7 @@ struct ath11k_pdev_dp {
+@@ -195,6 +195,7 @@
  #define DP_AVG_MSDUS_PER_MPDU 4
  
  #define DP_RX_HASH_ENABLE	1 /* Enable hash based Rx steering */
@@ -320,7 +320,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  
  #define ATH11K_DP_RX_FRAGMENT_TIMEOUT_MS (2 * HZ)
  
-@@ -214,8 +215,8 @@ static inline u8 ath11k_dp_rx_h_mpdu_sta
+@@ -214,8 +215,8 @@
  	return ab->hw_params.hw_ops->rx_desc_get_mpdu_tid(desc);
  }
  
@@ -331,7 +331,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  {
  	return ab->hw_params.hw_ops->rx_desc_get_mpdu_peer_id(desc);
  }
-@@ -226,8 +227,8 @@ static inline u8 ath11k_dp_rx_h_msdu_end
+@@ -226,8 +227,8 @@
  	return ab->hw_params.hw_ops->rx_desc_get_l3_pad_bytes(desc);
  }
  
@@ -342,7 +342,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  {
  	return ab->hw_params.hw_ops->rx_desc_get_first_msdu(desc);
  }
-@@ -284,7 +285,7 @@ static inline void ath11k_dp_rxdesc_set_
+@@ -284,7 +285,7 @@
  	ab->hw_params.hw_ops->rx_desc_set_msdu_len(desc, len);
  }
  
@@ -351,7 +351,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  					struct hal_rx_desc *desc)
  {
  	struct rx_attention *attn = ath11k_dp_rx_get_attention(ab, desc);
-@@ -499,7 +500,9 @@ static int ath11k_dp_rxdma_pdev_buf_setu
+@@ -499,7 +500,9 @@
  	struct dp_rxdma_ring *rx_ring = &dp->rx_refill_buf_ring;
  	int i;
  
@@ -362,7 +362,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  
  	if (ar->ab->hw_params.rxdma1_enable) {
  		rx_ring = &dp->rxdma_mon_buf_ring;
-@@ -2052,7 +2055,7 @@ int ath11k_dp_rx_crypto_mic_len(struct a
+@@ -2057,7 +2060,7 @@
  	return 0;
  }
  
@@ -371,7 +371,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  					 enum hal_encrypt_type enctype)
  {
  	switch (enctype) {
-@@ -2080,7 +2083,7 @@ static int ath11k_dp_rx_crypto_param_len
+@@ -2085,7 +2088,7 @@
  	return 0;
  }
  
@@ -380,7 +380,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  				       enum hal_encrypt_type enctype)
  {
  	switch (enctype) {
-@@ -2816,6 +2819,22 @@ static void ath11k_dp_rx_process_receive
+@@ -2848,6 +2851,22 @@
  	}
  }
  
@@ -403,7 +403,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  int ath11k_dp_process_rx(struct ath11k_base *ab, int ring_id,
  			 struct napi_struct *napi, int budget)
  {
-@@ -3115,7 +3134,8 @@ static void ath11k_dp_rx_update_user_sta
+@@ -3147,7 +3166,8 @@
  	peer = ath11k_peer_find_by_ast(ar->ab, user_stats->ast_index);
  
  	if (peer == NULL) {
@@ -413,7 +413,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  			    user_stats->ast_index);
  		return;
  	}
-@@ -3123,6 +3143,13 @@ static void ath11k_dp_rx_update_user_sta
+@@ -3155,6 +3175,13 @@
  	arsta = (struct ath11k_sta *)peer->sta->drv_priv;
  	rx_stats = arsta->rx_stats;
  
@@ -427,7 +427,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  	if (!rx_stats)
  		return;
  
-@@ -3199,8 +3226,10 @@ static void ath11k_dp_rx_update_peer_mu_
+@@ -3231,8 +3258,10 @@
  {
  	u32 num_users, i;
  
@@ -439,7 +439,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  
  	num_users = ppdu_info->num_users;
  	if (num_users > HAL_MAX_UL_MU_USERS)
-@@ -5671,7 +5700,7 @@ int ath11k_dp_rx_process_mon_status(stru
+@@ -5728,7 +5757,7 @@
  	struct sk_buff *skb;
  	struct sk_buff_head skb_list;
  	struct ath11k_peer *peer;
@@ -448,7 +448,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  	int num_buffs_reaped = 0;
  	u32 rx_buf_sz;
  	u16 log_type;
-@@ -5742,6 +5771,7 @@ int ath11k_dp_rx_process_mon_status(stru
+@@ -5799,6 +5828,7 @@
  			if (ppdu_info->reception_type == HAL_RX_RECEPTION_TYPE_SU) {
  				arsta = (struct ath11k_sta *)peer->sta->drv_priv;
  				ath11k_dp_rx_update_peer_su_stats(arsta, ppdu_info);
@@ -458,7 +458,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  				ath11k_dp_rx_update_peer_mu_stats(ar, ppdu_info);
 --- a/drivers/net/wireless/ath/ath11k/dp_rx.h
 +++ b/drivers/net/wireless/ath/ath11k/dp_rx.h
-@@ -148,4 +148,16 @@ int ath11k_dp_rx_pktlog_stop(struct ath1
+@@ -148,4 +148,16 @@
  
  int ath11k_dp_rx_crypto_mic_len(struct ath11k *ar, enum hal_encrypt_type enctype);
  
@@ -477,7 +477,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  #endif /* ATH11K_DP_RX_H */
 --- a/drivers/net/wireless/ath/ath11k/hal.h
 +++ b/drivers/net/wireless/ath/ath11k/hal.h
-@@ -424,6 +424,8 @@ enum hal_srng_ring_id {
+@@ -424,6 +424,8 @@
  #define HAL_SRNG_RING_ID_MAX    (HAL_SRNG_RING_ID_UMAC_ID_END + \
  				 HAL_SRNG_NUM_LMAC_RINGS)
  
@@ -488,7 +488,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  	HAL_REO_EXCEPTION,
 --- a/drivers/net/wireless/ath/ath11k/hal_rx.c
 +++ b/drivers/net/wireless/ath/ath11k/hal_rx.c
-@@ -940,6 +940,12 @@ ath11k_hal_rx_parse_mon_status_tlv(struc
+@@ -940,6 +940,12 @@
  		ppdu_info->num_mpdu_fcs_err =
  			FIELD_GET(HAL_RX_PPDU_END_USER_STATS_INFO0_MPDU_CNT_FCS_ERR,
  				  info0);
@@ -511,7 +511,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  
  #define CHAN2G(_channel, _freq, _flags) { \
  	.band                   = NL80211_BAND_2GHZ, \
-@@ -1694,6 +1695,11 @@ static void ath11k_control_beaconing(str
+@@ -1717,6 +1718,11 @@
  	lockdep_assert_held(&arvif->ar->conf_mutex);
  
  	if (!info->enable_beacon) {
@@ -523,7 +523,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  		ret = ath11k_wmi_vdev_down(ar, arvif->vdev_id);
  		if (ret)
  			ath11k_warn(ar->ab, "failed to down vdev_id %i: %d\n",
-@@ -1729,6 +1735,12 @@ static void ath11k_control_beaconing(str
+@@ -1752,6 +1758,12 @@
  
  	arvif->is_up = true;
  
@@ -536,7 +536,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  	ath11k_dbg(ar->ab, ATH11K_DBG_MAC, "vdev %d up\n", arvif->vdev_id);
  }
  
-@@ -3167,6 +3179,12 @@ static void ath11k_bss_assoc(struct ieee
+@@ -3190,6 +3202,12 @@
  		   "vdev %d up (associated) bssid %pM aid %d\n",
  		   arvif->vdev_id, bss_conf->bssid, vif->cfg.aid);
  
@@ -549,7 +549,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  	spin_lock_bh(&ar->ab->base_lock);
  
  	peer = ath11k_peer_find(ar->ab, arvif->vdev_id, arvif->bssid);
-@@ -3209,6 +3227,10 @@ static void ath11k_bss_disassoc(struct i
+@@ -3232,6 +3250,10 @@
  
  	lockdep_assert_held(&ar->conf_mutex);
  
@@ -560,7 +560,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  	ath11k_dbg(ar->ab, ATH11K_DBG_MAC, "vdev %i disassoc bssid %pM\n",
  		   arvif->vdev_id, arvif->bssid);
  
-@@ -3501,6 +3523,28 @@ static bool ath11k_mac_supports_station_
+@@ -3524,6 +3546,28 @@
  		chandef->chan->band == NL80211_BAND_6GHZ;
  }
  
@@ -589,7 +589,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  static void ath11k_mac_op_bss_info_changed(struct ieee80211_hw *hw,
  					   struct ieee80211_vif *vif,
  					   struct ieee80211_bss_conf *info,
-@@ -4478,6 +4522,26 @@ static int ath11k_mac_op_set_key(struct
+@@ -4501,6 +4545,26 @@
  
  	spin_lock_bh(&ab->base_lock);
  	peer = ath11k_peer_find(ab, arvif->vdev_id, peer_addr);
@@ -616,7 +616,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  	if (peer && cmd == SET_KEY) {
  		peer->keys[key->keyidx] = key;
  		if (key->flags & IEEE80211_KEY_FLAG_PAIRWISE) {
-@@ -4516,9 +4580,8 @@ static int ath11k_mac_op_set_key(struct
+@@ -4539,9 +4603,8 @@
  			break;
  		}
  	}
@@ -627,7 +627,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  exit:
  	mutex_unlock(&ar->conf_mutex);
  	return ret;
-@@ -6232,10 +6295,14 @@ static void ath11k_mac_op_tx(struct ieee
+@@ -6259,10 +6322,14 @@
  	if (control->sta)
  		arsta = ath11k_sta_to_arsta(control->sta);
  
@@ -643,7 +643,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  	}
  }
  
-@@ -6257,6 +6324,8 @@ static int ath11k_mac_config_mon_status_
+@@ -6284,6 +6351,8 @@
  
  	if (enable) {
  		tlv_filter = ath11k_mac_mon_status_filter_default;
@@ -652,7 +652,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  		if (ath11k_debugfs_rx_filter(ar))
  			tlv_filter.rx_filter = ath11k_debugfs_rx_filter(ar);
  	}
-@@ -6739,6 +6808,8 @@ static int ath11k_mac_vdev_delete(struct
+@@ -6767,6 +6836,8 @@
  
  	reinit_completion(&ar->vdev_delete_done);
  
@@ -661,7 +661,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  	ret = ath11k_wmi_vdev_delete(ar, arvif->vdev_id);
  	if (ret) {
  		ath11k_warn(ar->ab, "failed to delete WMI vdev %d: %d\n",
-@@ -6892,8 +6963,34 @@ static int ath11k_mac_op_add_interface(s
+@@ -6920,8 +6991,34 @@
  	list_add(&arvif->list, &ar->arvifs);
  	spin_unlock_bh(&ar->data_lock);
  
@@ -696,7 +696,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  	nss = get_num_chains(ar->cfg_tx_chainmask) ? : 1;
  	ret = ath11k_wmi_vdev_set_param_cmd(ar, arvif->vdev_id,
  					    WMI_VDEV_PARAM_NSS, nss);
-@@ -7022,6 +7119,7 @@ err_peer_del:
+@@ -7050,6 +7147,7 @@
  	}
  
  err_vdev_del:
@@ -704,7 +704,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  	ath11k_mac_vdev_delete(ar, arvif);
  	spin_lock_bh(&ar->data_lock);
  	list_del(&arvif->list);
-@@ -7538,6 +7636,10 @@ ath11k_mac_update_vif_chan(struct ath11k
+@@ -7565,6 +7663,10 @@
  				    arvif->vdev_id, ret);
  			continue;
  		}
@@ -715,7 +715,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  	}
  
  	/* Restart the internal monitor vdev on new channel */
-@@ -9261,6 +9363,8 @@ static void ath11k_mac_op_sta_statistics
+@@ -9288,6 +9390,8 @@
  		sinfo->signal_avg += ATH11K_DEFAULT_NOISE_FLOOR;
  
  	sinfo->filled |= BIT_ULL(NL80211_STA_INFO_SIGNAL_AVG);
@@ -724,7 +724,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  }
  
  #if IS_ENABLED(CONFIG_IPV6)
-@@ -9936,6 +10040,7 @@ static const struct ieee80211_ops ath11k
+@@ -9957,6 +10061,7 @@
  	.update_vif_offload		= ath11k_mac_op_update_vif_offload,
  	.config                         = ath11k_mac_op_config,
  	.bss_info_changed               = ath11k_mac_op_bss_info_changed,
@@ -732,7 +732,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  	.configure_filter		= ath11k_mac_op_configure_filter,
  	.hw_scan                        = ath11k_mac_op_hw_scan,
  	.cancel_hw_scan                 = ath11k_mac_op_cancel_hw_scan,
-@@ -10382,7 +10487,8 @@ static int __ath11k_mac_register(struct
+@@ -10403,7 +10508,8 @@
  		ieee80211_hw_set(ar->hw, TX_AMPDU_SETUP_IN_HW);
  		ieee80211_hw_set(ar->hw, SUPPORTS_REORDERING_BUFFER);
  		ieee80211_hw_set(ar->hw, SUPPORTS_AMSDU_IN_AMPDU);
@@ -742,7 +742,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  	}
  
  	ar->hw->wiphy->features |= NL80211_FEATURE_STATIC_SMPS;
-@@ -10497,6 +10603,9 @@ static int __ath11k_mac_register(struct
+@@ -10518,6 +10624,9 @@
  	    ab->hw_params.bios_sar_capa)
  		ar->hw->wiphy->sar_capa = ab->hw_params.bios_sar_capa;
  
@@ -762,7 +762,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  
  static struct ath11k_peer *ath11k_peer_find_list_by_id(struct ath11k_base *ab,
  						       int peer_id)
-@@ -150,6 +151,8 @@ void ath11k_peer_map_event(struct ath11k
+@@ -150,6 +151,8 @@
  		ether_addr_copy(peer->addr, mac_addr);
  		list_add(&peer->list, &ab->peers);
  		wake_up(&ab->peer_mapping_wq);
@@ -771,7 +771,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  	}
  
  	ath11k_dbg(ab, ATH11K_DBG_DP_HTT, "peer map vdev %d peer %pM id %d\n",
-@@ -312,17 +315,13 @@ static int __ath11k_peer_delete(struct a
+@@ -312,17 +315,13 @@
  
  	lockdep_assert_held(&ar->conf_mutex);
  
@@ -792,7 +792,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  
  	/* Fallback to peer list search if the correct peer can't be found.
  	 * Skip the deletion of the peer from the rhash since it has already
-@@ -341,10 +340,17 @@ static int __ath11k_peer_delete(struct a
+@@ -341,10 +340,17 @@
  		return -EINVAL;
  	}
  
@@ -813,7 +813,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  	if (ret) {
 --- a/drivers/net/wireless/ath/ath11k/peer.h
 +++ b/drivers/net/wireless/ath/ath11k/peer.h
-@@ -28,6 +28,7 @@ struct ath11k_peer {
+@@ -28,6 +28,7 @@
  	u16 ast_hash;
  	u8 pdev_idx;
  	u16 hw_peer_id;
@@ -823,7 +823,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  	struct ieee80211_key_conf *keys[WMI_MAX_KEY_INDEX + 1];
 --- a/drivers/net/wireless/ath/ath11k/pci.c
 +++ b/drivers/net/wireless/ath/ath11k/pci.c
-@@ -601,6 +601,7 @@ static int ath11k_pci_claim(struct ath11
+@@ -605,6 +605,7 @@
  	}
  
  	ab->mem_ce = ab->mem;
@@ -846,7 +846,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  
  struct dentry *debugfs_ath11k;
  
-@@ -546,6 +545,7 @@ static ssize_t ath11k_write_extd_rx_stat
+@@ -546,6 +545,7 @@
  			HTT_RX_FP_DATA_FILTER_FLASG3;
  	} else {
  		tlv_filter = ath11k_mac_mon_status_filter_default;
@@ -854,7 +854,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  	}
  
  	ar->debug.rx_filter = tlv_filter.rx_filter;
-@@ -1568,6 +1568,76 @@ static const struct file_operations fops
+@@ -1643,6 +1643,76 @@
  	.open = simple_open
  };
  
@@ -931,7 +931,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  int ath11k_debugfs_register(struct ath11k *ar)
  {
  	struct ath11k_base *ab = ar->ab;
-@@ -1634,6 +1704,11 @@ int ath11k_debugfs_register(struct ath11
+@@ -1713,6 +1783,11 @@
  				    &fops_reset_ps_duration);
  	}
  
@@ -956,7 +956,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  	struct ieee80211_tx_info *tx_info = IEEE80211_SKB_CB(skb);
 --- a/drivers/net/wireless/ath/ath11k/dp_tx.h
 +++ b/drivers/net/wireless/ath/ath11k/dp_tx.h
-@@ -39,6 +39,8 @@ int ath11k_dp_tx_htt_rx_filter_setup(str
+@@ -39,6 +39,8 @@
  				     int mac_id, enum hal_ring_type ring_type,
  				     int rx_buf_size,
  				     struct htt_rx_ring_tlv_filter *tlv_filter);
@@ -976,7 +976,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  #include "hif.h"
  #include "wmi.h"
  #include "../../../../../net/mac80211/sta_info.h"
-@@ -466,7 +468,7 @@ deliver_amsdu:
+@@ -466,7 +468,7 @@
  
  	/* create list containing all the subframes */
  	ieee80211_amsdu_to_8023s(skb, &subframe_list, NULL,
@@ -985,7 +985,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  
  	/* This shouldn't happen, indicating error during defragmentation */
  	if (skb_queue_empty(&subframe_list))
-@@ -661,12 +663,14 @@ drop:
+@@ -661,12 +663,14 @@
  	return -EINVAL;
  }
  
@@ -1001,7 +1001,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  
  	if (!ar->ab->nss.enabled)
  		return 0;
-@@ -679,6 +683,22 @@ int ath11k_nss_vdev_set_cmd(struct ath11
+@@ -679,6 +683,22 @@
  	if (!vdev_msg)
  		return -ENOMEM;
  
@@ -1024,7 +1024,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  	/* TODO: Convert to function for conversion in case of many
  	 * such commands
  	 */
-@@ -1140,7 +1160,6 @@ void ath11k_nss_update_sta_stats(struct
+@@ -1140,7 +1160,6 @@
  {
  	struct sta_info *stainfo;
  	struct ath11k_peer *peer;
@@ -1032,7 +1032,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  	struct ath11k *ar = arsta->arvif->ar;
  	struct ath11k_base *ab = ar->ab;
  
-@@ -1234,6 +1253,9 @@ void ath11k_nss_update_sta_rxrate(struct
+@@ -1234,6 +1253,9 @@
  	if (!ab->nss.enabled)
  		return;
  
@@ -1042,7 +1042,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  	if (!peer->nss.nss_stats)
  		return;
  
-@@ -1293,7 +1315,7 @@ void ath11k_nss_update_sta_rxrate(struct
+@@ -1293,7 +1315,7 @@
  		peer->nss.nss_stats->rxrate.mcs = mcs;
  		peer->nss.nss_stats->rxrate.flags = RATE_INFO_FLAGS_HE_MCS;
  		peer->nss.nss_stats->rxrate.he_dcm = ppdu_info->dcm;
@@ -1053,7 +1053,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  	}
 --- a/drivers/net/wireless/ath/ath11k/nss.h
 +++ b/drivers/net/wireless/ath/ath11k/nss.h
-@@ -101,6 +101,13 @@ do {	\
+@@ -101,6 +101,13 @@
  	u64_stats_update_end(&tstats->syncp);	\
  } while (0)
  
@@ -1067,7 +1067,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  enum ath11k_nss_opmode {
  	ATH11K_NSS_OPMODE_UNKNOWN,
  	ATH11K_NSS_OPMODE_AP,
-@@ -192,7 +199,8 @@ struct ath11k_soc_nss {
+@@ -192,7 +199,8 @@
  
  #ifdef CPTCFG_ATH11K_NSS_SUPPORT
  int ath11k_nss_tx(struct ath11k_vif *arvif, struct sk_buff *skb);
@@ -1077,7 +1077,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  int ath11k_nss_vdev_create(struct ath11k_vif *arvif);
  void ath11k_nss_vdev_delete(struct ath11k_vif *arvif);
  int ath11k_nss_vdev_up(struct ath11k_vif *arvif);
-@@ -219,7 +227,8 @@ static inline int ath11k_nss_tx(struct a
+@@ -219,7 +227,8 @@
  	return 0;
  }
  
@@ -1089,7 +1089,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  }
 --- a/drivers/net/wireless/ath/ath11k/hw.c
 +++ b/drivers/net/wireless/ath/ath11k/hw.c
-@@ -104,8 +104,10 @@ static void ath11k_init_wmi_config_qca63
+@@ -104,8 +104,10 @@
  
  static void ath11k_hw_ipq8074_reo_setup(struct ath11k_base *ab)
  {
@@ -1100,7 +1100,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  	/* Each hash entry uses three bits to map to a particular ring. */
  	u32 ring_hash_map = HAL_HASH_ROUTING_RING_SW1 << 0 |
  		HAL_HASH_ROUTING_RING_SW2 << 3 |
-@@ -116,11 +118,14 @@ static void ath11k_hw_ipq8074_reo_setup(
+@@ -116,11 +118,14 @@
  		HAL_HASH_ROUTING_RING_SW3 << 18 |
  		HAL_HASH_ROUTING_RING_SW4 << 21;
  
@@ -1116,7 +1116,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  		FIELD_PREP(HAL_REO1_GEN_ENABLE_AGING_LIST_ENABLE, 1) |
  		FIELD_PREP(HAL_REO1_GEN_ENABLE_AGING_FLUSH_ENABLE, 1);
  	ath11k_hif_write32(ab, reo_base + HAL_REO1_GEN_ENABLE, val);
-@@ -134,6 +139,10 @@ static void ath11k_hw_ipq8074_reo_setup(
+@@ -134,6 +139,10 @@
  	ath11k_hif_write32(ab, reo_base + HAL_REO1_AGING_THRESH_IX_3(ab),
  			   HAL_DEFAULT_REO_TIMEOUT_USEC);
  
@@ -1127,7 +1127,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  	ath11k_hif_write32(ab, reo_base + HAL_REO1_DEST_RING_CTRL_IX_0,
  			   FIELD_PREP(HAL_REO_DEST_RING_CTRL_HASH_RING_MAP,
  				      ring_hash_map));
-@@ -758,8 +767,10 @@ static u8 *ath11k_hw_wcn6855_rx_desc_mpd
+@@ -758,8 +767,10 @@
  
  static void ath11k_hw_wcn6855_reo_setup(struct ath11k_base *ab)
  {
@@ -1138,7 +1138,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  	/* Each hash entry uses four bits to map to a particular ring. */
  	u32 ring_hash_map = HAL_HASH_ROUTING_RING_SW1 << 0 |
  		HAL_HASH_ROUTING_RING_SW2 << 4 |
-@@ -770,6 +781,9 @@ static void ath11k_hw_wcn6855_reo_setup(
+@@ -770,6 +781,9 @@
  		HAL_HASH_ROUTING_RING_SW3 << 24 |
  		HAL_HASH_ROUTING_RING_SW4 << 28;
  
@@ -1148,7 +1148,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  	val = ath11k_hif_read32(ab, reo_base + HAL_REO1_GEN_ENABLE);
  	val |= FIELD_PREP(HAL_REO1_GEN_ENABLE_AGING_LIST_ENABLE, 1) |
  		FIELD_PREP(HAL_REO1_GEN_ENABLE_AGING_FLUSH_ENABLE, 1);
-@@ -777,7 +791,7 @@ static void ath11k_hw_wcn6855_reo_setup(
+@@ -777,7 +791,7 @@
  
  	val = ath11k_hif_read32(ab, reo_base + HAL_REO1_MISC_CTL(ab));
  	val &= ~HAL_REO1_MISC_CTL_FRAGMENT_DST_RING;
@@ -1157,7 +1157,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  	ath11k_hif_write32(ab, reo_base + HAL_REO1_MISC_CTL(ab), val);
  
  	ath11k_hif_write32(ab, reo_base + HAL_REO1_AGING_THRESH_IX_0(ab),
-@@ -789,6 +803,10 @@ static void ath11k_hw_wcn6855_reo_setup(
+@@ -789,6 +803,10 @@
  	ath11k_hif_write32(ab, reo_base + HAL_REO1_AGING_THRESH_IX_3(ab),
  			   HAL_DEFAULT_REO_TIMEOUT_USEC);
  
@@ -1170,7 +1170,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  	ath11k_hif_write32(ab, reo_base + HAL_REO1_DEST_RING_CTRL_IX_3,
 --- a/drivers/net/wireless/ath/ath11k/pcic.c
 +++ b/drivers/net/wireless/ath/ath11k/pcic.c
-@@ -611,6 +611,12 @@ static int ath11k_pcic_ext_irq_config(st
+@@ -611,6 +611,12 @@
  		netif_napi_add(irq_grp->napi_ndev, &irq_grp->napi,
  			       ath11k_pcic_ext_grp_napi_poll);
  
@@ -1185,7 +1185,7 @@ Signed-off-by: Sriram R <srirrama@codeaurora.org>
  		    ab->hw_params.ring_mask->rx_err[i] ||
 --- a/local-symbols
 +++ b/local-symbols
-@@ -160,6 +160,7 @@ WCN36XX_DEBUGFS=
+@@ -160,6 +160,7 @@
  ATH11K=
  ATH11K_AHB=
  ATH11K_PCI=

@@ -22,7 +22,8 @@ that genuinely predate the rename.
 Signed-off-by: OpenWrt qualcommax <dev@openwrt.org>
 --- a/backport-include/linux/net.h
 +++ b/backport-include/linux/net.h
-@@ -5,9 +5,16 @@
+@@ -4,11 +4,18 @@
+ #include <linux/static_key.h>
  
  
 +/*
@@ -39,3 +40,4 @@ Signed-off-by: OpenWrt qualcommax <dev@openwrt.org>
  #endif
 +#endif
  
+ #endif /* __BACKPORT_LINUX_NET_H */

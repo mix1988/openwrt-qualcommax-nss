@@ -1,6 +1,6 @@
 --- a/drivers/net/wireless/ath/ath11k/mac.c
 +++ b/drivers/net/wireless/ath/ath11k/mac.c
-@@ -2,5 +2,7 @@
+@@ -5475,6 +5475,8 @@
  
  	if (ar_vht_cap & WMI_VHT_CAP_MAX_MPDU_LEN_MASK)
  		ht_cap.cap |= IEEE80211_HT_CAP_MAX_AMSDU;
@@ -8,3 +8,4 @@
 +	ht_cap.cap |= IEEE80211_HT_CAP_MAX_AMSDU;
  
  	for (i = 0; i < ar->num_rx_chains; i++) {
+ 		if (rate_cap_rx_chainmask & BIT(i))

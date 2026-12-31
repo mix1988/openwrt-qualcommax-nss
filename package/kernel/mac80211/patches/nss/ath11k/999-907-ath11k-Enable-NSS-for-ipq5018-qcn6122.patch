@@ -1,6 +1,6 @@
 --- a/drivers/net/wireless/ath/ath11k/core.c
 +++ b/drivers/net/wireless/ath/ath11k/core.c
-@@ -46,6 +46,7 @@ module_param_named(ftm_mode, ath11k_ftm_
+@@ -46,6 +46,7 @@
  MODULE_PARM_DESC(ftm_mode, "Boots up in factory test mode");
  
  static const struct ath11k_num_vdevs_peers ath11k_vdevs_peers[];
@@ -8,7 +8,7 @@
  
  static struct ath11k_hw_params ath11k_hw_params[] = {
  	{
-@@ -744,7 +745,7 @@ static struct ath11k_hw_params ath11k_hw
+@@ -744,7 +745,7 @@
  		.tx_ring_size = DP_TCL_DATA_RING_SIZE,
  		.smp2p_wow_exit = false,
  		.support_fw_mac_sequence = false,
@@ -16,17 +16,17 @@
 +		.num_vdevs_peers = ath11k_vdevs_peers_ipq5018,
  		.support_dual_stations = false,
  		.pdev_suspend = false,
- 	},
-@@ -1021,7 +1021,7 @@
- 		.support_fw_mac_sequence = false,
- 		.support_dual_stations = false,
- 		.pdev_suspend = false,
+ 		.ap_ul_mu_broken = true,
+@@ -989,7 +990,7 @@
+ 		.support_off_channel_tx = false,
+ 		.tcl_ring_retry = true,
+ 		.tx_ring_size = DP_TCL_DATA_RING_SIZE,
 -		.num_vdevs_peers = ath11k_vdevs_peers,
 +		.num_vdevs_peers = ath11k_vdevs_peers_ipq5018,
  	},
  };
  
-@@ -2824,6 +2824,21 @@
+@@ -2784,6 +2785,21 @@
  	},
  };
  
@@ -50,7 +50,7 @@
  	ab->pm_nb.notifier_call = ath11k_core_pm_notify;
 --- a/drivers/net/wireless/ath/ath11k/hw.c
 +++ b/drivers/net/wireless/ath/ath11k/hw.c
-@@ -1043,6 +1043,7 @@ static void ath11k_hw_wcn6855_reo_setup(
+@@ -1043,6 +1043,7 @@
  
  static void ath11k_hw_ipq5018_reo_setup(struct ath11k_base *ab)
  {
@@ -58,7 +58,7 @@
  	u32 reo_base = HAL_SEQ_WCSS_UMAC_REO_REG;
  	u32 val;
  
-@@ -1056,11 +1057,14 @@ static void ath11k_hw_ipq5018_reo_setup(
+@@ -1056,11 +1057,14 @@
  		HAL_HASH_ROUTING_RING_SW3 << 24 |
  		HAL_HASH_ROUTING_RING_SW4 << 28;
  
@@ -74,7 +74,7 @@
  		FIELD_PREP(HAL_REO1_GEN_ENABLE_AGING_LIST_ENABLE, 1) |
  		FIELD_PREP(HAL_REO1_GEN_ENABLE_AGING_FLUSH_ENABLE, 1);
  	ath11k_hif_write32(ab, reo_base + HAL_REO1_GEN_ENABLE, val);
-@@ -1074,6 +1078,10 @@ static void ath11k_hw_ipq5018_reo_setup(
+@@ -1091,6 +1095,10 @@
  	ath11k_hif_write32(ab, reo_base + HAL_REO1_AGING_THRESH_IX_3(ab),
  			   HAL_DEFAULT_REO_TIMEOUT_USEC);
  
@@ -87,7 +87,7 @@
  	ath11k_hif_write32(ab, reo_base + HAL_REO1_DEST_RING_CTRL_IX_1,
 --- a/drivers/net/wireless/ath/ath11k/nss.c
 +++ b/drivers/net/wireless/ath/ath11k/nss.c
-@@ -4324,6 +4324,8 @@ static int ath11k_nss_get_target_type(st
+@@ -4324,6 +4324,8 @@
  		return ATH11K_WIFILI_TARGET_TYPE_QCN9074;
  	case ATH11K_HW_IPQ5018_HW10:
  		return ATH11K_WIFILI_TARGET_TYPE_QCA5018;
@@ -96,7 +96,7 @@
  	default:
  		ath11k_warn(ab, "NSS Offload not supported for this HW\n");
  		return ATH11K_WIFILI_TARGET_TYPE_UNKNOWN;
-@@ -4338,6 +4340,7 @@ static int ath11k_nss_get_interface_type
+@@ -4338,6 +4340,7 @@
  	case ATH11K_HW_IPQ5018_HW10:
  		return NSS_WIFILI_INTERNAL_INTERFACE;
  	case ATH11K_HW_QCN9074_HW10:
@@ -106,7 +106,7 @@
  		/* This can't happen since we validated target type earlier */
 --- a/drivers/net/wireless/ath/ath11k/nss.h
 +++ b/drivers/net/wireless/ath/ath11k/nss.h
-@@ -39,6 +39,7 @@ struct hal_rx_user_status;
+@@ -39,6 +39,7 @@
  #define ATH11K_WIFILI_TARGET_TYPE_QCA6018   25
  #define ATH11K_WIFILI_TARGET_TYPE_QCN9074   26
  #define ATH11K_WIFILI_TARGET_TYPE_QCA5018   29

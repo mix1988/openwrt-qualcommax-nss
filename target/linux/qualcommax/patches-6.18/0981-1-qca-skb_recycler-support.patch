@@ -1,6 +1,6 @@
 --- a/include/linux/cpuhotplug.h
 +++ b/include/linux/cpuhotplug.h
-@@ -90,6 +90,7 @@ enum cpuhp_state {
+@@ -90,6 +90,7 @@
  	CPUHP_RADIX_DEAD,
  	CPUHP_PAGE_ALLOC,
  	CPUHP_NET_DEV_DEAD,
@@ -10,7 +10,7 @@
  	CPUHP_AP_DTPM_CPU_DEAD,
 --- a/include/linux/skbuff.h
 +++ b/include/linux/skbuff.h
-@@ -1006,6 +1006,20 @@ struct sk_buff {
+@@ -1010,6 +1010,20 @@
  #ifdef CONFIG_IPV6_NDISC_NODETYPE
  	__u8			ndisc_nodetype:2;
  #endif
@@ -31,7 +31,7 @@
  
  #if IS_ENABLED(CONFIG_IP_VS)
  	__u8			ipvs_property:1;
-@@ -1103,6 +1117,10 @@ struct sk_buff {
+@@ -1107,6 +1121,10 @@
  	/* only usable after checking ->active_extensions != 0 */
  	struct skb_ext		*extensions;
  #endif
@@ -42,7 +42,7 @@
  };
  
  /* if you move pkt_type around you also must adapt those constants */
-@@ -1345,7 +1363,7 @@ static inline void kfree_skb_list(struct
+@@ -1349,7 +1367,7 @@
  	kfree_skb_list_reason(segs, SKB_DROP_REASON_NOT_SPECIFIED);
  }
  
@@ -51,7 +51,7 @@
  void consume_skb(struct sk_buff *skb);
  #else
  static inline void consume_skb(struct sk_buff *skb)
-@@ -375,8 +393,12 @@ static inline void consume_skb(struct sk
+@@ -1358,8 +1376,12 @@
  }
  #endif
  
@@ -64,7 +64,7 @@
  
  void kfree_skb_partial(struct sk_buff *skb, bool head_stolen);
  bool skb_try_coalesce(struct sk_buff *to, struct sk_buff *from,
-@@ -1479,6 +1501,7 @@ static inline int skb_pad(struct sk_buff
+@@ -1483,6 +1505,7 @@
  	return __skb_pad(skb, pad, true);
  }
  #define dev_kfree_skb(a)	consume_skb(a)
@@ -72,7 +72,7 @@
  
  int skb_append_pagefrags(struct sk_buff *skb, struct page *page,
  			 int offset, size_t size, size_t max_frags);
-@@ -3485,6 +3508,9 @@ static inline void *netdev_alloc_frag_al
+@@ -3489,6 +3512,9 @@
  struct sk_buff *__netdev_alloc_skb(struct net_device *dev, unsigned int length,
  				   gfp_t gfp_mask);
  
@@ -84,7 +84,7 @@
   *	@dev: network device to receive on
 --- a/net/Kconfig
 +++ b/net/Kconfig
-@@ -391,6 +391,52 @@ config NET_FLOW_LIMIT
+@@ -391,6 +391,52 @@
  	  with many clients some protection against DoS by a single (spoofed)
  	  flow that greatly exceeds average workload.
  
@@ -146,7 +146,7 @@
 +obj-$(CONFIG_SKB_RECYCLER) += skbuff_recycle.o
 --- a/net/core/dev.c
 +++ b/net/core/dev.c
-@@ -6691,12 +6691,18 @@ static int process_backlog(struct napi_s
+@@ -6694,12 +6694,18 @@
  
  	napi->weight = READ_ONCE(net_hotdata.dev_rx_weight);
  	while (again) {
@@ -168,8 +168,8 @@
  			if (++work >= quota) {
 --- a/net/core/skbuff.c
 +++ b/net/core/skbuff.c
-@@ -94,6 +94,37 @@
- #include "dev.h"
+@@ -95,6 +95,37 @@
+ #include "devmem.h"
  #include "netmem_priv.h"
  #include "sock_destructor.h"
 +#include "skbuff_recycle.h"
@@ -206,7 +206,7 @@
  
  #ifdef CONFIG_SKB_EXTENSIONS
  static struct kmem_cache *skbuff_ext_cache __ro_after_init;
-@@ -589,19 +620,33 @@ static void *kmalloc_reserve(unsigned in
+@@ -589,19 +620,33 @@
  	bool ret_pfmemalloc = false;
  	size_t obj_size;
  	void *obj;
@@ -245,7 +245,7 @@
  		goto out;
  	}
  
-@@ -684,10 +729,11 @@ struct sk_buff *__alloc_skb(unsigned int
+@@ -684,10 +729,11 @@
  	 * aligned memory blocks, unless SLUB/SLAB debug is enabled.
  	 * Both skb->head and skb_shared_info are cache line aligned.
  	 */
@@ -258,7 +258,7 @@
  	 * Put skb_shared_info exactly at the end of allocated zone,
  	 * to allow max possible filling before reallocation.
  	 */
-@@ -156,7 +202,7 @@ EXPORT_SYMBOL(__alloc_skb);
+@@ -722,7 +768,7 @@
  /**
   *	__netdev_alloc_skb - allocate an skbuff for rx on a specific device
   *	@dev: network device to receive on
@@ -267,7 +267,7 @@
   *	@gfp_mask: get_free_pages mask, passed to alloc_skb
   *
   *	Allocate a new &sk_buff and assign it a usage count of one. The
-@@ -4,22 +50,48 @@ EXPORT_SYMBOL(__alloc_skb);
+@@ -732,22 +778,48 @@
   *
   *	%NULL is returned if there is no free memory.
   */
@@ -320,7 +320,7 @@
  		skb = __alloc_skb(len, gfp_mask, SKB_ALLOC_RX, NUMA_NO_NODE);
  		if (!skb)
  			goto skb_fail;
-@@ -629,6 +701,7 @@ struct sk_buff *__netdev_alloc_skb(struc
+@@ -787,6 +859,7 @@
  	if (pfmemalloc)
  		skb->pfmemalloc = 1;
  	skb->head_frag = 1;
@@ -328,7 +328,7 @@
  
  skb_success:
  	skb_reserve(skb, NET_SKB_PAD);
-@@ -172,6 +245,61 @@ skb_fail:
+@@ -797,6 +870,61 @@
  }
  EXPORT_SYMBOL(__netdev_alloc_skb);
  
@@ -390,7 +390,7 @@
  /**
   *	napi_alloc_skb - allocate skbuff for rx in a specific NAPI instance
   *	@napi: napi instance this buffer was allocated for
-@@ -172,7 +300,8 @@ static void skb_free_head(struct sk_buff
+@@ -1082,7 +1210,8 @@
  	}
  }
  
@@ -400,7 +400,7 @@
  {
  	struct skb_shared_info *shinfo = skb_shinfo(skb);
  	int i;
-@@ -2,7 +131,7 @@ exit:
+@@ -1122,7 +1251,7 @@
  /*
   *	Free an skbuff by memory without cleaning the state.
   */
@@ -409,7 +409,7 @@
  {
  	struct sk_buff_fclones *fclones;
  
-@@ -172,11 +301,12 @@ void skb_release_head_state(struct sk_bu
+@@ -1166,11 +1295,12 @@
  }
  
  /* Free everything but the sk_buff shell. */
@@ -424,7 +424,7 @@
  }
  
  /**
-@@ -1185,7 +1315,7 @@ static void skb_release_all(struct sk_bu
+@@ -1184,7 +1314,7 @@
  
  void __kfree_skb(struct sk_buff *skb)
  {
@@ -433,7 +433,7 @@
  	kfree_skbmem(skb);
  }
  EXPORT_SYMBOL(__kfree_skb);
-@@ -1221,8 +1351,13 @@ bool __sk_skb_reason_drop(struct sock *s
+@@ -1221,8 +1351,13 @@
  void __fix_address
  sk_skb_reason_drop(struct sock *sk, struct sk_buff *skb, enum skb_drop_reason reason)
  {
@@ -448,7 +448,7 @@
  }
  EXPORT_SYMBOL(sk_skb_reason_drop);
  
-@@ -168,7 +303,7 @@ static void kfree_skb_add_bulk(struct sk
+@@ -1243,7 +1378,7 @@
  		return;
  	}
  
@@ -457,7 +457,7 @@
  	sa->skb_array[sa->skb_count++] = skb;
  
  	if (unlikely(sa->skb_count == KFREE_SKB_BULK_SIZE)) {
-@@ -172,7 +307,6 @@ void skb_tx_error(struct sk_buff *skb)
+@@ -1404,7 +1539,6 @@
  }
  EXPORT_SYMBOL(skb_tx_error);
  
@@ -465,7 +465,7 @@
  /**
   *	consume_skb - free an skbuff
   *	@skb: buffer to free
-@@ -1413,18 +1547,93 @@ EXPORT_SYMBOL(skb_tx_error);
+@@ -1413,18 +1547,93 @@
   *	Functions identically to kfree_skb, but kfree_skb assumes that the frame
   *	is being dropped after a failure and notes that
   */
@@ -560,7 +560,7 @@
   *	__consume_stateless_skb - free an skbuff, assuming it is stateless
   *	@skb: buffer to free
   *
-@@ -1434,7 +1643,7 @@ EXPORT_SYMBOL(consume_skb);
+@@ -1434,7 +1643,7 @@
  void __consume_stateless_skb(struct sk_buff *skb)
  {
  	trace_consume_skb(skb, __builtin_return_address(0));
@@ -569,7 +569,7 @@
  	kfree_skbmem(skb);
  }
  
-@@ -1464,7 +1673,7 @@ static void napi_skb_cache_put(struct sk
+@@ -1463,7 +1672,7 @@
  
  void __napi_kfree_skb(struct sk_buff *skb, enum skb_drop_reason reason)
  {
@@ -578,7 +578,7 @@
  	napi_skb_cache_put(skb);
  }
  
-@@ -168,7 +377,7 @@ void napi_consume_skb(struct sk_buff *sk
+@@ -1505,7 +1714,7 @@
  		return;
  	}
  
@@ -587,7 +587,7 @@
  	napi_skb_cache_put(skb);
  }
  EXPORT_SYMBOL(napi_consume_skb);
-@@ -1531,6 +1740,11 @@ static void __copy_skb_header(struct sk_
+@@ -1531,6 +1740,11 @@
  	new->queue_mapping = old->queue_mapping;
  
  	memcpy(&new->headers, &old->headers, sizeof(new->headers));
@@ -599,7 +599,7 @@
  	CHECK_SKB_FIELD(protocol);
  	CHECK_SKB_FIELD(csum);
  	CHECK_SKB_FIELD(hash);
-@@ -29,7 +243,7 @@ EXPORT_SYMBOL_GPL(alloc_skb_for_msg);
+@@ -1636,7 +1850,7 @@
   */
  struct sk_buff *skb_morph(struct sk_buff *dst, struct sk_buff *src)
  {
@@ -608,7 +608,7 @@
  	return __skb_clone(dst, src);
  }
  EXPORT_SYMBOL_GPL(skb_morph);
-@@ -2082,6 +2296,7 @@ int pskb_expand_head(struct sk_buff *skb
+@@ -2279,6 +2493,7 @@
  	if (skb_pfmemalloc(skb))
  		gfp_mask |= __GFP_MEMALLOC;
  
@@ -616,7 +616,7 @@
  	data = kmalloc_reserve(&size, gfp_mask, NUMA_NO_NODE, NULL);
  	if (!data)
  		goto nodata;
-@@ -2307,7 +2522,7 @@ int pskb_expand_head(struct sk_buff *skb
+@@ -2307,7 +2522,7 @@
  		if (skb_has_frag_list(skb))
  			skb_clone_fraglist(skb);
  
@@ -625,7 +625,7 @@
  	} else {
  		skb_free_head(skb);
  	}
-@@ -2337,6 +2552,10 @@ int pskb_expand_head(struct sk_buff *skb
+@@ -2337,6 +2552,10 @@
  	if (!skb->sk || skb->destructor == sock_edemux)
  		skb->truesize += size - osize;
  
@@ -636,7 +636,7 @@
  	return 0;
  
  nofrags:
-@@ -5216,6 +5435,17 @@ static void skb_extensions_init(void) {}
+@@ -5225,6 +5444,17 @@
  
  void __init skb_init(void)
  {
@@ -654,7 +654,7 @@
  	net_hotdata.skbuff_cache = kmem_cache_create_usercopy("skbuff_head_cache",
  					      sizeof(struct sk_buff),
  					      0,
-@@ -5240,6 +5470,7 @@ void __init skb_init(void)
+@@ -5250,6 +5480,7 @@
  						SKB_SMALL_HEAD_HEADROOM,
  						NULL);
  	skb_extensions_init();
@@ -662,7 +662,7 @@
  }
  
  static int
-@@ -2082,6 +2313,7 @@ static int pskb_carve_inside_header(stru
+@@ -6922,6 +7153,7 @@
  	if (skb_pfmemalloc(skb))
  		gfp_mask |= __GFP_MEMALLOC;
  
@@ -670,8 +670,8 @@
  	data = kmalloc_reserve(&size, gfp_mask, NUMA_NO_NODE, NULL);
  	if (!data)
  		return -ENOMEM;
-@@ -1927,7 +2159,7 @@ static int pskb_carve_inside_header(stru
- 			skb_frag_ref(skb, i);
+@@ -6950,7 +7182,7 @@
+ 			net_zcopy_get(skb_zcopy(skb));
  		if (skb_has_frag_list(skb))
  			skb_clone_fraglist(skb);
 -		skb_release_data(skb, SKB_CONSUMED);
@@ -679,7 +679,7 @@
  	} else {
  		/* we can reuse existing recount- all we did was
  		 * relocate values
-@@ -2082,6 +2314,7 @@ static int pskb_carve_inside_nonlinear(s
+@@ -7042,6 +7274,7 @@
  	if (skb_pfmemalloc(skb))
  		gfp_mask |= __GFP_MEMALLOC;
  
@@ -687,7 +687,7 @@
  	data = kmalloc_reserve(&size, gfp_mask, NUMA_NO_NODE, NULL);
  	if (!data)
  		return -ENOMEM;
-@@ -172,7 +405,7 @@ static int pskb_carve_inside_nonlinear(s
+@@ -7102,7 +7335,7 @@
  	}
  	if (skb_zcopy(skb))
  		net_zcopy_get(skb_zcopy(skb));

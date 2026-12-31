@@ -28,12 +28,12 @@ Signed-off-by: CR880x coldboot investigation <noreply@localhost>
 ---
 --- a/drivers/remoteproc/qcom_q6v5_mpd.c
 +++ b/drivers/remoteproc/qcom_q6v5_mpd.c
-@@ -1141,7 +1141,7 @@ static void q6_wcss_remove(struct platform_device *pdev)
- };
+@@ -907,7 +907,7 @@
+ }
  
  static const struct wcss_data q6_ipq5018_res_init = {
 -	.pasid = MPD_WCNSS_PAS_ID,
 +	.pasid = WCNSS_PAS_ID,
  	.share_upd_info_to_q6 = true,
+ 	.skip_msa_lock_internal_radio = true,
  	.bootargs_version = VERSION1,
- 	// .mdt_load_sec = qcom_mdt_load_pd_seg,

@@ -27,19 +27,19 @@ LINUX_VERSION_CODE test would not work: key off the macro instead.
 
 --- a/net/netfilter/nft_masq.c
 +++ b/net/netfilter/nft_masq.c
-@@ -14,6 +14,8 @@
+@@ -12,6 +12,8 @@
  #include <net/netfilter/nf_tables.h>
  #include <net/netfilter/nf_nat.h>
  #include <net/netfilter/nf_nat_masquerade.h>
 +#include <net/netfilter/nf_conntrack.h>
 +#include <uapi/linux/netfilter/nf_nat.h>
-
+ 
  struct nft_masq {
  	u32			flags;
-@@ -128,6 +130,94 @@ static void nft_masq_eval(const struct n
+@@ -128,6 +130,94 @@
  	}
  }
-
+ 
 +/* SONiC fullcone expression — shares struct/init/dump with masq,
 + * but allows prerouting hook and sets NF_NAT_RANGE_FULLCONE.
 + */
@@ -131,10 +131,10 @@ LINUX_VERSION_CODE test would not work: key off the macro instead.
  static void
  nft_masq_ipv4_destroy(const struct nft_ctx *ctx, const struct nft_expr *expr)
  {
-@@ -228,6 +318,29 @@ static inline void nft_masq_module_exit_
+@@ -236,6 +326,29 @@
  static inline void nft_masq_module_exit_inet(void) {}
  #endif
-
+ 
 +static struct nft_expr_type nft_fullcone_type;
 +static const struct nft_expr_ops nft_fullcone_ops = {
 +	.type		= &nft_fullcone_type,
@@ -161,10 +161,10 @@ LINUX_VERSION_CODE test would not work: key off the macro instead.
  static int __init nft_masq_module_init(void)
  {
  	int ret;
-@@ -249,6 +362,13 @@ static int __init nft_masq_module_init(v
+@@ -265,6 +378,13 @@
  		return ret;
  	}
-
+ 
 +	ret = nft_register_expr(&nft_fullcone_type);
 +	if (ret < 0) {
 +		nf_nat_masquerade_inet_unregister_notifiers();
@@ -174,17 +174,18 @@ LINUX_VERSION_CODE test would not work: key off the macro instead.
 +	}
  	return ret;
  }
-
-@@ -257,10 +377,12 @@ static void __exit nft_masq_module_exit(
+ 
+@@ -273,11 +393,13 @@
  	nft_masq_module_exit_ipv6();
  	nft_masq_module_exit_inet();
  	nft_unregister_expr(&nft_masq_ipv4_type);
 +	nft_unregister_expr(&nft_fullcone_type);
  	nf_nat_masquerade_inet_unregister_notifiers();
  }
-
+ 
  module_init(nft_masq_module_init);
  module_exit(nft_masq_module_exit);
 +MODULE_ALIAS_NFT_EXPR("fullcone");
-
+ 
  MODULE_LICENSE("GPL");
+ MODULE_AUTHOR("Arturo Borrero Gonzalez <arturo@debian.org>");

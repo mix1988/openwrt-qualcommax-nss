@@ -28,7 +28,7 @@ Signed-off-by: qosmio <qosmio@example.com>
 
 --- a/drivers/net/wireless/ath/ath11k/hw.h
 +++ b/drivers/net/wireless/ath/ath11k/hw.h
-@@ -249,6 +249,10 @@ struct ath11k_hw_params {
+@@ -249,6 +249,10 @@
  	const struct ath11k_num_vdevs_peers *num_vdevs_peers;
  	bool support_dual_stations;
  	bool pdev_suspend;
@@ -41,8 +41,7 @@ Signed-off-by: qosmio <qosmio@example.com>
  struct ath11k_hw_ops {
 --- a/drivers/net/wireless/ath/ath11k/core.c
 +++ b/drivers/net/wireless/ath/ath11k/core.c
-@@ -743,7 +743,8 @@
- 		.support_fw_mac_sequence = false,
+@@ -744,6 +744,7 @@
  		.num_vdevs_peers = ath11k_vdevs_peers,
  		.support_dual_stations = false,
  		.pdev_suspend = false,
@@ -52,7 +51,7 @@ Signed-off-by: qosmio <qosmio@example.com>
  		.name = "qca2066 hw2.1",
 --- a/drivers/net/wireless/ath/ath11k/mac.c
 +++ b/drivers/net/wireless/ath/ath11k/mac.c
-@@ -3033,12 +3033,17 @@
+@@ -3056,10 +3056,15 @@
  	}
  
  	if (arvif->vif->type != NL80211_IFTYPE_MESH_POINT) {
@@ -71,5 +70,3 @@ Signed-off-by: qosmio <qosmio@example.com>
  			value |= FIELD_PREP(HE_MODE_UL_MUMIMO, HE_UL_MUMIMO_ENABLE);
  
  		if (arvif->vif->bss_conf.he_su_beamformee)
- 			value |= FIELD_PREP(HE_MODE_SU_TX_BFEE, HE_SU_BFEE_ENABLE);
- 	}

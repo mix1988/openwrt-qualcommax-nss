@@ -8,7 +8,7 @@ Includes iptunnel fixes by integrating the following patches:
 
 --- a/net/ipv6/ip6_tunnel.c
 +++ b/net/ipv6/ip6_tunnel.c
-@@ -863,7 +863,7 @@ static void ip4ip6_fmr_calc(struct in6_a
+@@ -863,7 +863,7 @@
  	use_dest_addr = (xmit && dsth == iph) || (!xmit && dsth != iph);
  
  	/* get dst port */
@@ -17,7 +17,7 @@ Includes iptunnel fixes by integrating the following patches:
  		dsth->protocol == IPPROTO_UDP ||
  		dsth->protocol == IPPROTO_TCP ||
  		dsth->protocol == IPPROTO_SCTP ||
-@@ -851,9 +851,9 @@ static void ip4ip6_fmr_calc(struct in6_a
+@@ -878,9 +878,9 @@
  		struct icmphdr *ih = (struct icmphdr*)(((u8*)dsth) + dsth->ihl * 4);
  
  		/* use icmp identifier as port */
@@ -30,7 +30,7 @@ Includes iptunnel fixes by integrating the following patches:
  			ih->type == ICMP_TIMESTAMPREPLY ||
  			ih->type == ICMP_INFO_REPLY ||
  			ih->type == ICMP_ADDRESSREPLY)) ||
-@@ -897,7 +897,7 @@ static void ip4ip6_fmr_calc(struct in6_a
+@@ -897,7 +897,7 @@
  		int frombyte = fmr->ip6_prefix_len / 8;
  		int fromrem = fmr->ip6_prefix_len % 8;
  		int bytes = sizeof(struct in6_addr) - frombyte;
@@ -39,7 +39,7 @@ Includes iptunnel fixes by integrating the following patches:
  		u64 eabits = ((u64)ntohl(*addr)) << (32 + fmr->ip4_prefix_len);
  		u64 t = 0;
  
-@@ -1036,6 +1036,9 @@ static int __ip6_tnl_rcv(struct ip6_tnl
+@@ -1036,6 +1036,9 @@
  	if (tun_dst)
  		skb_dst_set(skb, (struct dst_entry *)tun_dst);
  
@@ -49,7 +49,7 @@ Includes iptunnel fixes by integrating the following patches:
  	gro_cells_receive(&tunnel->gro_cells, skb);
  	return 0;
  
-@@ -1429,6 +1429,9 @@ route_lookup:
+@@ -1426,6 +1429,9 @@
  	ipv6h->nexthdr = proto;
  	ipv6h->saddr = fl6->saddr;
  	ipv6h->daddr = fl6->daddr;
@@ -59,7 +59,7 @@ Includes iptunnel fixes by integrating the following patches:
  	ip6tunnel_xmit(NULL, skb, dev, 0);
  	return 0;
  tx_err_link_failure:
-@@ -1542,17 +1548,19 @@ ipxip6_tnl_xmit(struct sk_buff *skb, str
+@@ -1542,17 +1548,19 @@
  	fl6.flowi6_uid = sock_net_uid(dev_net(dev), NULL);
  	dsfield = INET_ECN_encapsulate(dsfield, orig_dsfield);
  
@@ -99,7 +99,7 @@ Includes iptunnel fixes by integrating the following patches:
  
  const struct ip_tunnel_encap_ops __rcu *
  		iptun_encaps[MAX_IPTUN_ENCAP_OPS] __read_mostly;
-@@ -56,7 +57,12 @@ void iptunnel_xmit(struct sock *sk, stru
+@@ -56,7 +57,12 @@
  	struct net *net = dev_net(rt->dst.dev);
  	struct net_device *dev = skb->dev;
  	struct iphdr *iph;
@@ -112,7 +112,7 @@ Includes iptunnel fixes by integrating the following patches:
  
  	if (unlikely(dev_recursion_level() > IP_TUNNEL_RECURSION_LIMIT)) {
  		if (dev) {
-@@ -94,6 +100,15 @@ void iptunnel_xmit(struct sock *sk, stru
+@@ -94,6 +100,15 @@
  	iph->ttl	=	ttl;
  	__ip_select_ident(net, iph, skb_shinfo(skb)->gso_segs ?: 1);
  
@@ -130,7 +130,7 @@ Includes iptunnel fixes by integrating the following patches:
  	if (dev) {
 --- a/net/ipv6/sit.c
 +++ b/net/ipv6/sit.c
-@@ -726,6 +726,8 @@ static int ipip6_rcv(struct sk_buff *skb
+@@ -725,6 +725,8 @@
  
  		dev_sw_netstats_rx_add(tunnel->dev, skb->len);
  
@@ -139,12 +139,12 @@ Includes iptunnel fixes by integrating the following patches:
  		netif_rx(skb);
  
  		return 0;
-@@ -1028,6 +1030,8 @@ static netdev_tx_t ipip6_tunnel_xmit(str
+@@ -1027,6 +1029,8 @@
  
  	skb_set_inner_ipproto(skb, IPPROTO_IPV6);
  
 +	/* Reset the skb_iif to Tunnels interface index */
 +	skb->skb_iif = tunnel->dev->ifindex;
  	iptunnel_xmit(NULL, rt, skb, fl4.saddr, fl4.daddr, protocol, tos, ttl,
- 		      df, !net_eq(tunnel->net, dev_net(dev)));
+ 		      df, !net_eq(tunnel->net, dev_net(dev)), 0);
  	return NETDEV_TX_OK;
