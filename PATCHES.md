@@ -1,11 +1,11 @@
 # 补丁与定制改动说明（PATCHES）
 
-本文件对应的最近一次已发布固件为 **2026-12-28 重建** 的三机型固件，版本码 **`20261227-backports67-musl`**，源码构建提交为 `a88cd15e80`，内核为 6.18.68 + 7 条 6.18.69 稳定补丁。当前源码测试分支 `kernel-6.18.71` 已升级到 Linux 6.18.71、回移残余 CVE，并完成内核/mac80211 与包层补丁告警清零；2026-12-31 首次验证编译暴露包层诊断，修复后已重新编译成功（补丁告警 0；正式日志仍有非补丁类历史 warning，见工程记录 §8.9），**未刷机、未发布**。固件文件在 [GitHub Releases](https://github.com/mix1988/openwrt-qualcommax-nss/releases) 发布，本仓库保存源码、补丁和本说明。
+本文件对应的最近一次已发布固件为 **2026-12-28 重建** 的三机型固件，版本码 **`20261227-backports67-musl`**，源码构建提交为 `a88cd15e80`，内核为 6.18.68 + 7 条 6.18.69 稳定补丁。当前源码测试分支 `kernel-6.18.71` 已升级到 Linux 6.18.71、回移残余 CVE，并完成内核/mac80211 与包层补丁告警清零；2026-12-31 首次验证编译暴露包层诊断，修复后已重新编译成功（补丁告警 0；随后完成上一轮 181 条非补丁 warning 与旧全量 577 条编译器 warning 的根因清零，并做最终 clean 重编验证，见工程记录 §8.10），**未刷机、未发布**。固件文件在 [GitHub Releases](https://github.com/mix1988/openwrt-qualcommax-nss/releases) 发布，本仓库保存源码、补丁和本说明。
 
 - 目标机型：`xiaomi_cr880x`、`xiaomi_cr881x`、`cmcc_rax3000q`
 - 上游基础：[qosmio/openwrt-ipq](https://github.com/qosmio/openwrt-ipq) 的 `swconfig-6.18` 分支，以及 OpenWrt `25.12-nss`
 - 内核：6.18.71（当前源码分支，源码级；回移 50 条内核 CVE，另 3 条经源码核实不适用）；上一已发布版本为 6.18.68 + 7 条 Linux 6.18.69 稳定补丁
-- backports / mac80211：6.18.67（296 个补丁；含 12 个无线 CVE 回移补丁，覆盖 10 条 CVE）
+- backports / mac80211：6.18.67（297 个补丁；含 12 个无线 CVE 回移补丁，覆盖 10 条 CVE）
 - NSS 驱动：12.5（`qca-nss-drv` / `qca-nss-dp` / `qca-nss-ecm`）
 - ath11k 固件：WLAN.HK.2.7.0.1-01744
 
@@ -60,7 +60,7 @@
 
 ## 二、mac80211 / ath11k / NSS 补丁栈
 
-当前源码树包含 **296 个 mac80211 补丁**，其中 `nss/` 子目录 **125 个**、`nss/ath11k/` 子目录 97 个、`ath11k/` 子目录 27 个，以及 `security/` 子目录 12 个（无线 CVE 回移，见第四节）。上一版 2026-12-28 重建日志中的应用数量与当时的 284 个仓库文件一致；当前 296 个补丁已通过补丁栈应用验证，并在 2026-12-31 的 `xiaomi_cr880x` `cleanwifi` 重编中编译通过；尚未实机验证。
+当前源码树包含 **297 个 mac80211 补丁**，其中 `nss/` 子目录 **125 个**、`nss/ath11k/` 子目录 97 个、`ath11k/` 子目录 27 个，以及 `security/` 子目录 12 个（无线 CVE 回移，见第四节）。上一版 2026-12-28 重建日志中的应用数量与当时的 284 个仓库文件一致；当前 297 个补丁已通过补丁栈应用验证，并在 2026-12-31 的 `xiaomi_cr880x` `cleanwifi` 重编中编译通过；尚未实机验证。
 
 以 qosmio/openwrt-ipq 的 `25.12-nss` 分支为参考，按补丁文件名比较（只反映文件集合差异，不表示逐文件内容相同）：
 
@@ -117,7 +117,7 @@ NSS 驱动侧的重点本地修复（位于附录 C 和 F 中）包括：
 - 2026-12-31 的 `xiaomi_cr880x` / `20261231` / `cleanwifi` 验证编译成功生成镜像，但暴露 5 个包 22 个补丁的 **40 条诊断**（3 条格式告警；37 条 hunk 告警：32 条纯 offset、5 条含 fuzz 且其中 `qca-ssdk 401 #2` 同时 offset 1 行）及 13 个 `.orig`。按 `dl/` 洁净源码与真实应用顺序重放后逐条复现。
 - 根因修复（提交 `0cd08aa675`）：全部 22 个补丁按 pre/post 快照重新生成并保留作者信头。刷新陈旧行号；`qca-nss-drv 0114/0115` 从 NSS 14.0 版本化路径归一为当前路径，`0115` 的重复上下文增加前导锚点以唯一落到 interface 函数；`qca-ssdk 400/401/402` 恢复 EOF 换行并修正 400/401 的畸形 hunk；`qca-nss-dp 100` 补齐被截断的尾上下文（3 前缀/1 后缀的非对称 hunk 会被 GNU patch 要求位于文件末尾，导致非 EOF 处 fuzz 2）；`qca-nss-ecm 0027` 删除 EOF 不存在的空行上下文。
 - 验证：5 个包 117 个补丁（qca-ssdk 7、qca-nss-dp 4、qca-nss-drv 63、qca-nss-ecm 22、iproute2 21）完整重放 0 fuzz、0 offset、0 失败、0 格式告警、`.orig=0`、`.rej=0`；5 个包最终源码树（2,314 个文件）与修复前逐字节一致。修复后清理 5 个包并执行 `./build-ver.sh xiaomi_cr880x 20261231 cleanwifi`，重编成功：实际日志 117 个补丁全部重新应用，补丁告警 0、`.orig/.rej=0`，实际构建源码与重放 postimage 一致，产物 sha256 校验通过；**未刷机**。构建报告：`E:\work\archive\kernel-6.18.71-build-20261231-r2\BUILD-RESULT-20261231-r2-xiaomi_cr880x.md`。
-- 编译 warning 边界：正式日志仍有 181 条非补丁类 warning 类文本（90 条 modpost `missing MODULE_DESCRIPTION()`、47 条 Makefile 依赖、23 条 iproute2/musl UAPI 宏重定义、6 条 ninja、6 条 libtool、2 条 ld.bfd、2 条 kmod 空包、2 条 make jobserver、1 条 libnetlink `#warning`、2 条宿主 `confdata.c` 告警）；均可在上一轮全量日志中找到同类项，没有新增类别，非补丁类 warning 清零不属于本轮范围。详见工程记录 §8.9。
+- 编译 warning 边界（后续已处理）：上一轮 r2 日志的 181 条非补丁类 warning 与旧全量 577 条目标编译器 warning 已在 2026-12-31 后续根因清理中全部清零；最终 clean 重编日志中 181 类、编译器 `[-W]`、patch 告警与 fatal 均为 0。完整分类、构建证据、72 条非本轮口径工具提示及 CMake/FIT dtc 提示见工程记录 §8.10。
 - 持久化边界：22 个修复文件中，13 个主仓库已跟踪（7 个包补丁 + 6 个 qca-nss-drv feed 补丁）随 `0cd08aa675` 持久化；其余 9 个本地 feed-only 补丁（qca-nss-drv 0034/0036/0037/0106/0107/0115/0123/100 与 qca-nss-ecm 0027）已原位修复并归档，未扩大主仓库跟踪范围。完整证据与根因表见 `E:\work\archive\kernel-6.18.71-package-patch-fixes-20261231\`。
 
 ## 四、内核与安全补丁
@@ -208,7 +208,7 @@ NSS 驱动侧的重点本地修复（位于附录 C 和 F 中）包括：
 
 ## 六、上一版（2026-12-28）构建与镜像核对
 
-> 本节记录已发布的 6.18.68 基线；当前 `kernel-6.18.71` 分支已完成重编验证（补丁告警 0），但尚未实机验证，以下结果仍仅对应旧 6.18.68 基线。
+> 本节记录已发布的 6.18.68 基线；当前 `kernel-6.18.71` 分支已完成最终重编验证（补丁告警 0、非补丁 warning 目标清零），但尚未实机验证，以下结果仍仅对应旧 6.18.68 基线。
 
 2026-12-28 对三台机型的源码提交 `a88cd15e80` 使用 `./build-model.sh <机型> cleanwifi` 重新构建（每次都会清 mac80211 和 BDF 缓存），三份产物均 `build_rc=0`。
 
@@ -223,6 +223,17 @@ NSS 驱动侧的重点本地修复（位于附录 C 和 F 中）包括：
 - 所有固件及 manifest 的 SHA256 见发布资产中的 `SHA256SUMS.txt`。本说明所在的文档提交只增加说明，不改变固件代码。
 
 **未进行**：本轮没有刷机，也没有新增三机型的实机无线测试记录；不能把这次 rebuild 记成三机型均已实机验证。
+
+## 七、既有非补丁类 warning 根因清零（181 条目标口径，2026-12-31，clean 重编验证）
+
+2026-12-31 对上一轮 r2 日志的 181 条非补丁类 warning 与旧全量日志的 577 条既有编译器 warning 完成根因修复，并以清空整个 `KERNEL_BUILD_DIR` 后的 `./build-ver.sh xiaomi_cr880x 20261231 cleanwifi` 重编验证。最终日志中 181 类逐项为 0、编译器 `[-W]` 为 0、patch 应用告警与 fatal 均为 0；93 个主 `.ko` 全部保留 `description=`。完整记录见工程记录 §8.10 与归档 `E:\work\archive\kernel-6.18.71-build-20261231-nonpatch-warn\WARNINGS-CLEANUP-REPORT.md`。
+
+- 181 类修复落点：Makefile 依赖 47（导入 hardware-support、补 panthor firmware、恢复 kmod-lib-crc32c/kmod-echo、修正 feed 依赖）、modpost 描述 90（204-module_strip 保留描述 + swconfig）、iproute2 UAPI 重定义 23 + libmnl #warning 1（501、libmnl/HAVE_MNL）、ninja jobserver 6（rules.mk）、ppp libtool 6（install-only flags）、ld.bfd retpoline 2（msd_lite 001）、kmod 空包 2（crypto.mk、kernel.mk）、make jobserver 2（subdir.mk、kernel-defaults.mk）、confdata format-overflow 2（mac80211 006）。
+- 旧全量 577 条编译器 warning：linux-atm 452（702–714；clean 构建补充的 arp.c 已加入 702、宿主工具告警在 715，707 改为只改 .l 由 flex 生成 .c 并保留 yywrap）、iptables 96（810/820/830）、iproute2 24（501/libmnl）、backports kconf 2（006）、miniupnpd 2（feed 001）、ppp 1（503）。
+- 同时回移 OpenWrt `87215b42ce`（package-metadata: drop self-referencing rank from depends-on gates），消除 weechat/mpd 的 Kconfig 自引用自环。
+- 当前相关补丁数：mac80211 297、iproute2 22、iptables 11、linux-atm 24、ppp 17、msd_lite 1、miniupnpd 1（feed）。
+- 残留（不在 181/577 口径内，未新增抑制手段）：按本轮审计脚本口径最终日志有 72 条工具提示（libtool staging 35、autoconf/automake 20、configure 11、Clock skew 6），另有 3 行 `autoreconf: export WARNINGS=` 非告警文本；口径外还有 1 条 msd_lite CMake CMP0177 开发者策略提示和 2 条 FIT `config@mp02.1` 的 dtc `unit_address_vs_reg` 提示（均非本轮引入，详见工程记录 §8.10）。
+- 代码提交 `af2121f084` 与 `fbf14031af`；feeds 本地改动与文档记录一并提交（feeds-state）。未刷机；hardware-support 的完整 procd 集成、组归属迁移与 44 个 6.12 target 的同步仍是后续边界。
 
 ## 附录 A：相对于 `qosmio/openwrt-ipq` `25.12-nss` 多出的 `nss/` 补丁（28 个）
 

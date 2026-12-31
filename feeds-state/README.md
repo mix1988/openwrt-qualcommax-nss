@@ -1,8 +1,10 @@
 # feeds 状态记录
 
-> 最后更新：2026-12-29 09:40 CST（初版 2026-12-23 09:56:40 CST）
+> 最后更新：2026-12-31 18:30 CST（初版 2026-12-23 09:56:40 CST；上次 2026-12-29 09:40 CST）
 > 原因：feeds 是独立 git 仓库，被主仓库 .gitignore 排除，
->       记录 feeds/packages 的 curl 8.23.0 升级与 feeds/luci 的 getFeatures 修复等本地改动，以便还原。
+>       记录本地改动与固定 HEAD，便于在干净 feed 上还原。
+>       2026-12-31 增补：非补丁 warning 根因清理所需的 packages/routing/telephony 本地改动
+>       （新增 weechat / librespeed-common / oslec、miniupnpd 补丁及依赖调整）。
 
 ## feeds/packages
 
@@ -14,15 +16,34 @@ date   = 2026-09-09 17:09:31 +0000
 subject= openwisp-config: fetch release tarball instead of git clone
 ```
 
-### 本地改动（3 个文件）
+> 2026-12-31 只执行 `git fetch origin openwrt-25.12` 拉取对象（origin 已到
+> `4b5fdf5`），没有 checkout/pull，本地 HEAD 仍是 `8db338f`。本轮新增的
+> weechat / librespeed-common 内容取自该分支中的对应提交；librespeed 的
+> Kconfig 递归修复按本地 `librespeed-cli-rust` 0.1.1 上下文做了适配。
+
+### 本地改动（22 个文件，含原有 curl 3 个文件）
 
 ```
 M  net/curl/Config.in
 M  net/curl/Makefile
 M  net/curl/patches/200-no_docs_tests.patch
+ M multimedia/tvheadend/Makefile
+ M net/jool/Makefile
+ M net/openvswitch/Makefile
+ M utils/librespeed-cli-rust/Makefile
+ M utils/sane-backends/Makefile
+?? net/miniupnpd/patches/
+?? net/weechat/
+?? utils/librespeed-common/
 ```
 
-  ⇒ 完整 diff 已存：feeds-state/packages-local-changes.diff（0 B）
+- curl 3 个文件为**原有暂存改动**（安全升级 8.21.0 → 8.23.0），本轮未动。
+- 2026-12-31 新增：weechat（含上游 Kconfig 递归修复）、librespeed-common
+  （含公共包递归修复）、miniupnpd 告警补丁，以及 tvheadend/sane-backends
+  组 ID 对齐、jool/openvswitch 去掉已废弃 `kmod-nf-conntrack6` 并把
+  `kmod-lib-crc32c` 限定到 `LINUX_6_12`、openvswitch 旧 crc32c 依赖对齐。
+- 完整 diff 已存：`feeds-state/packages-local-changes.diff`（114,520 B，
+  22 个文件，含上述原有 curl 改动）。
 
 ## feeds/luci
 
@@ -43,7 +64,7 @@ subject= luci-app-unbound: fix stored XSS in lease trigger notice
  M modules/luci-base/root/usr/share/rpcd/ucode/luci
 ```
 
-  ⇒ 完整 diff 已存：feeds-state/luci-local-changes.diff（7394 B）
+  ⇒ 完整 diff 已存：`feeds-state/luci-local-changes.diff`（7394 B）
 
 > 2026-12-29 回移 upstream `openwrt/luci` 提交 `0529dca7a263a9ce713dd043d87467d16544e204`（luci-base: fix feature detection patterns）与 `95a84c0c4369cfaad6b67961b2c5e6be0870f528`（luci-base: fix ubus getFeatures() crash）；修复 ucode 2026.07.09 下 dnsmasq/odhcpd 特性识别失败导致 DHCP 服务器选项缺失。待编译/刷机验证。
 
@@ -57,7 +78,15 @@ date   = 2026-08-06 14:31:29 +0200
 subject= babeld: initialize metric in the ubus add_filter handler
 ```
 
-（无本地改动）
+### 本地改动（1 个文件）
+
+```
+ M batman-adv/Makefile
+```
+
+- 2026-12-31：`kmod-lib-crc32c` 改为 `+LINUX_6_12:kmod-lib-crc32c`，
+  与当前内核版本下的包可用性对齐。
+- 完整 diff 已存：`feeds-state/routing-local-changes.diff`（577 B）。
 
 ## feeds/telephony
 
@@ -69,7 +98,19 @@ date   = 2025-12-27 21:03:22 +0100
 subject= asterisk: remove app-voicemail-imap module
 ```
 
-（无本地改动）
+### 本地改动（9 个文件）
+
+```
+ M libs/dahdi-linux/Makefile
+?? libs/dahdi-linux/patches/210-kernel-h-Add-wrappers-for.patch
+?? libs/dahdi-linux/patches/211-Kbuild-Use-ccflag-y.patch
+?? libs/oslec/
+```
+
+- 2026-12-31：dahdi-linux 6.18 forward-port，并新增提供 `kmod-oslec` 的
+  oslec 包，以补齐 dahdi-linux 对回声消除模块的依赖；
+  `libs/oslec/` 含 Makefile 与 5 个源码文件。
+- 完整 diff 已存：`feeds-state/telephony-local-changes.diff`（44,166 B）。
 
 ## feeds/video
 
@@ -81,7 +122,10 @@ date   = 2025-11-27 12:18:29 +0100
 subject= mesa: bump host pip requirements tools verion for python 3.13 support
 ```
 
-（无本地改动）
+（无本地改动；本轮未改动）
+
+> `feeds/nss_packages` 与 `feeds/sqm_scripts_nss` 的既有本地状态不属于本轮
+> warning 清理范围，本轮未改动，也未在本记录中新增其 diff。
 
 ---
 
@@ -92,19 +136,24 @@ subject= mesa: bump host pip requirements tools verion for python 3.13 support
 ./scripts/feeds update -a
 
 # 2. 切到记录的 commit
-git -C feeds/packages checkout <上表的 HEAD>
-git -C feeds/luci     checkout <上表的 HEAD>
+git -C feeds/packages  checkout 8db338fe2d731cd357c97de7b9857e2cb121103e
+git -C feeds/luci      checkout 76f7b462d8d842cb392c2902d35af34ee4ae2130
+git -C feeds/routing   checkout cc66db23430a923df3fe7941a097c5fd4040087b
+git -C feeds/telephony checkout 2618106d5846a4a542fdf5809f0d3ed228ce439b
 
-# 3. 应用本地改动（若有 diff 文件）
-git -C feeds/packages apply feeds-state/packages-local-changes.diff
-git -C feeds/luci     apply feeds-state/luci-local-changes.diff
+# 3. 应用本地改动（在仓库根目录执行，使用绝对 diff 路径）
+git -C feeds/packages  apply "$PWD/feeds-state/packages-local-changes.diff"
+git -C feeds/luci      apply "$PWD/feeds-state/luci-local-changes.diff"
+git -C feeds/routing   apply "$PWD/feeds-state/routing-local-changes.diff"
+git -C feeds/telephony apply "$PWD/feeds-state/telephony-local-changes.diff"
 
 # 4. 安装 feed 到 package/feeds/
 ./scripts/feeds install -a
+# 本轮新增包（如尚未被 -a 自动安装时）：
+./scripts/feeds install librespeed-common weechat oslec
 ```
 
-★ 关键提醒：feeds/packages 里我们升级了 **curl 8.21.0 → 8.23.0**（安全修复），
-  改动为 net/curl 的 3 个文件，见 packages-local-changes.diff。
-  同时 feeds/packages 的 HEAD 比 25.12.7 时的远程落后（我们是 8db338f，
-  远程是 a52a4a1f），**只单独取了 net/curl，没有整体 pull**，
-  避免引入 507 个无关 commit。
+★ 关键提醒：feeds/packages 的 curl 8.21.0 → 8.23.0 安全升级（3 个文件）
+   仍保留在 `packages-local-changes.diff` 中；2026-12-31 的 warning 清理改动
+   也合并到同一 diff。本地 packages HEAD 仍为 `8db338f`，远程 25.12 分支本轮
+   fetch 到 `4b5fdf5`，**只选择性导入对象/改动，没有整体 pull**。

@@ -1,3 +1,16 @@
+diff --git a/multimedia/tvheadend/Makefile b/multimedia/tvheadend/Makefile
+index 34fc12d..ad4b82c 100644
+--- a/multimedia/tvheadend/Makefile
++++ b/multimedia/tvheadend/Makefile
+@@ -34,7 +34,7 @@ define Package/tvheadend
+   CATEGORY:=Multimedia
+   TITLE:=TV streaming server
+   MENU:=1
+-  USERID:=tvheadend:dvb
++  USERID:=tvheadend:dvb=49
+   URL:=https://tvheadend.org
+   MAINTAINER:=Marius Dinu <m95d+git@psihoexpert.ro>
+   DEPENDS:= \
 diff --git a/net/curl/Config.in b/net/curl/Config.in
 index d4a528f..d97ad66 100644
 --- a/net/curl/Config.in
@@ -129,3 +142,3143 @@ index bd47f45..f6dccd2 100644
   if BUILD_DOCS
   install-data-hook:
   	(cd include && $(MAKE) install)
+diff --git a/net/jool/Makefile b/net/jool/Makefile
+index 3957816..ccf7da0 100644
+--- a/net/jool/Makefile
++++ b/net/jool/Makefile
+@@ -84,8 +84,7 @@ define KernelPackage/jool-netfilter
+ 	DEPENDS:= \
+ 		@IPV6 \
+ 		+kmod-crypto-md5 \
+-		+kmod-nf-conntrack \
+-		+kmod-nf-conntrack6
++		+kmod-nf-conntrack
+ 	FILES:= \
+ 		$(PKG_BUILD_DIR)/src/mod/common/jool_common.$(LINUX_KMOD_SUFFIX) \
+ 		$(PKG_BUILD_DIR)/src/mod/nat64/jool.$(LINUX_KMOD_SUFFIX) \
+diff --git a/net/miniupnpd/patches/001-miniupnpd-remove-unused-tmp_p.patch b/net/miniupnpd/patches/001-miniupnpd-remove-unused-tmp_p.patch
+new file mode 100755
+index 0000000..bbd1ca0
+--- /dev/null
++++ b/net/miniupnpd/patches/001-miniupnpd-remove-unused-tmp_p.patch
+@@ -0,0 +1,10 @@
++--- a/netfilter_nft/nftpinhole.c
+++++ b/netfilter_nft/nftpinhole.c
++@@ -230,7 +230,6 @@
++ 	char desc[NFT_DESCR_SIZE];
++ 	char ifname[IFNAMSIZ];
++ 	char comment[NFT_DESCR_SIZE];
++-	char * tmp_p;
++ 	uint32_t ext_if_indx;
++ 	int proto, res;
++ 	unsigned short iport, rport;
+diff --git a/net/openvswitch/Makefile b/net/openvswitch/Makefile
+index 26e2f71..c61192c 100644
+--- a/net/openvswitch/Makefile
++++ b/net/openvswitch/Makefile
+@@ -75,12 +75,11 @@ endef
+ ovs_kmod_openvswitch_title:=Open vSwitch kernel datapath (upstream)
+ ovs_kmod_openvswitch_kconfig:=CONFIG_OPENVSWITCH
+ ovs_kmod_openvswitch_depends:=\
+-	  +kmod-lib-crc32c \
++	  +LINUX_6_12:kmod-lib-crc32c \
+ 	  +kmod-mpls \
+ 	  +kmod-nf-nat \
+ 	  +IPV6:kmod-nf-nat6 \
+ 	  +kmod-nf-conntrack \
+-	  +IPV6:kmod-nf-conntrack6 \
+ 	  +kmod-nsh \
+ 	  +kmod-ipt-conntrack-extra \
+ 	  +kmod-sched-act-sample \
+@@ -112,7 +111,7 @@ $(eval $(call OvsKmodPackageTemplate,openvswitch-geneve))
+ #
+ ovs_kmod_openvswitch-intree_title:=Open vSwitch kernel datapath (in tree)
+ ovs_kmod_openvswitch-intree_depends:=\
+-	  +kmod-lib-crc32c \
++	  +LINUX_6_12:kmod-lib-crc32c \
+ 	  +kmod-nf-nat \
+ 	  +IPV6:kmod-nf-nat6 \
+ 	  +kmod-nf-conntrack \
+diff --git a/net/weechat/Config.in b/net/weechat/Config.in
+new file mode 100644
+index 0000000..fff97ce
+--- /dev/null
++++ b/net/weechat/Config.in
+@@ -0,0 +1,45 @@
++menu "Configuration"
++
++config WEECHAT_ZSTD
++	bool "Enable Zstandard compression"
++	default y
++	help
++	  Enable Zstandard compression support for WeeChat (used in relay protocol and logs).
++
++config WEECHAT_CJSON
++	bool "Enable cJSON support"
++	default n
++	help
++	  Enable cJSON library support for WeeChat JSON processing.
++
++config WEECHAT_PYTHON
++	bool "Enable Python scripting plugin"
++	default n
++	help
++	  Enable Python 3 scripting plugin for WeeChat.
++
++config WEECHAT_LUA
++	bool "Enable Lua scripting plugin"
++	default n
++	help
++	  Enable Lua scripting plugin for WeeChat.
++
++config WEECHAT_RUBY
++	bool "Enable Ruby scripting plugin"
++	default n
++	help
++	  Enable Ruby scripting plugin for WeeChat.
++
++config WEECHAT_PERL
++	bool "Enable Perl scripting plugin"
++	default n
++	help
++	  Enable Perl scripting plugin for WeeChat.
++
++config WEECHAT_TCL
++	bool "Enable Tcl scripting plugin"
++	default n
++	help
++	  Enable Tcl scripting plugin for WeeChat.
++
++endmenu
+diff --git a/net/weechat/Makefile b/net/weechat/Makefile
+new file mode 100644
+index 0000000..abeb39b
+--- /dev/null
++++ b/net/weechat/Makefile
+@@ -0,0 +1,168 @@
++#
++# This is free software, licensed under the GNU General Public License v2.
++# See /LICENSE for more information.
++#
++
++include $(TOPDIR)/rules.mk
++
++PKG_NAME:=weechat
++PKG_VERSION:=4.10.1
++PKG_RELEASE:=2
++
++PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION).tar.xz
++PKG_SOURCE_URL:=https://weechat.org/files/src/
++PKG_HASH:=b8744c6f5dc5543062791f563e0516dbc96a36161e1a03c468b3b7dcc8be5aff
++
++PKG_MAINTAINER:=Josef Schlehofer <pepe.schlehofer@gmail.com>
++PKG_LICENSE:=GPL-3.0-or-later
++PKG_LICENSE_FILES:=COPYING
++PKG_CPE_ID:=cpe:/a:weechat:weechat
++
++PKG_CONFIG_DEPENDS:= \
++	CONFIG_WEECHAT_ZSTD \
++	CONFIG_WEECHAT_CJSON \
++	CONFIG_WEECHAT_PYTHON \
++	CONFIG_WEECHAT_LUA \
++	CONFIG_WEECHAT_RUBY \
++	CONFIG_WEECHAT_PERL \
++	CONFIG_WEECHAT_TCL
++
++PKG_BUILD_DEPENDS:=$(if $(CONFIG_WEECHAT_PYTHON),python3/host)
++PKG_INSTALL:=1
++
++include $(INCLUDE_DIR)/package.mk
++include $(INCLUDE_DIR)/cmake.mk
++include $(INCLUDE_DIR)/nls.mk
++
++define Package/weechat/Default
++  SUBMENU:=Instant Messaging
++  SECTION:=net
++  CATEGORY:=Network
++  TITLE:=Fast, light and extensible chat client
++  URL:=https://weechat.org/
++  DEPENDS:=+libgcrypt +libgnutls +libcurl +zlib $(ICONV_DEPENDS) $(INTL_DEPENDS) +ca-bundle \
++	+WEECHAT_ZSTD:libzstd \
++	+WEECHAT_CJSON:cJSON \
++	+WEECHAT_PYTHON:python3-light \
++	+WEECHAT_LUA:liblua \
++	+WEECHAT_RUBY:ruby \
++	+WEECHAT_PERL:perl \
++	+WEECHAT_TCL:tcl
++  USERID:=weechat:weechat
++endef
++
++define Package/weechat/Default/description
++  WeeChat (Wee Enhanced Environment for Chat) is a fast, light and
++  extensible chat client. It is multi-platform, supports IRC and
++  has a plugin architecture with relay capabilities.
++endef
++
++define Package/weechat-minimal
++  $(call Package/weechat/Default)
++  TITLE+= (headless minimal)
++  VARIANT:=minimal
++  DEFAULT_VARIANT:=1
++  PROVIDES:=weechat
++  CONFLICTS:=weechat-full
++endef
++
++define Package/weechat-minimal/description
++  $(call Package/weechat/Default/description)
++  This package contains the minimal headless daemon (no ncurses dependency).
++endef
++
++define Package/weechat-full
++  $(call Package/weechat/Default)
++  TITLE+= (full with ncurses UI)
++  DEPENDS+= +libncurses
++  VARIANT:=full
++  PROVIDES:=weechat
++endef
++
++define Package/weechat-full/description
++  $(call Package/weechat/Default/description)
++  This package contains both the full ncurses terminal client and the headless daemon.
++endef
++
++define Package/weechat/conffiles
++/etc/config/weechat
++/etc/weechat/
++endef
++
++Package/weechat-minimal/conffiles = $(Package/weechat/conffiles)
++Package/weechat-full/conffiles = $(Package/weechat/conffiles)
++
++define Package/weechat/config
++	source "$(SOURCE)/Config.in"
++endef
++
++# One copy of the options is enough, they apply to both variants
++Package/weechat-minimal/config = $(Package/weechat/config)
++
++ifeq ($(BUILD_VARIANT),full)
++CMAKE_OPTIONS += \
++	-DENABLE_NCURSES=ON \
++	-DENABLE_HEADLESS=ON
++else
++CMAKE_OPTIONS += \
++	-DENABLE_NCURSES=OFF \
++	-DENABLE_HEADLESS=ON
++endif
++
++weechat_has_scripts:=$(if $(CONFIG_WEECHAT_PERL)$(CONFIG_WEECHAT_PYTHON)$(CONFIG_WEECHAT_RUBY)$(CONFIG_WEECHAT_LUA)$(CONFIG_WEECHAT_TCL),ON,OFF)
++
++CMAKE_OPTIONS += \
++	-DENABLE_DOC=OFF \
++	-DENABLE_MAN=OFF \
++	-DENABLE_TESTS=OFF \
++	-DENABLE_SCRIPTS=$(weechat_has_scripts) \
++	-DENABLE_SCRIPT=$(weechat_has_scripts) \
++	-DENABLE_PERL=$(if $(CONFIG_WEECHAT_PERL),ON,OFF) \
++	-DENABLE_PYTHON=$(if $(CONFIG_WEECHAT_PYTHON),ON,OFF) \
++	-DENABLE_RUBY=$(if $(CONFIG_WEECHAT_RUBY),ON,OFF) \
++	-DENABLE_LUA=$(if $(CONFIG_WEECHAT_LUA),ON,OFF) \
++	-DENABLE_TCL=$(if $(CONFIG_WEECHAT_TCL),ON,OFF) \
++	-DENABLE_GUILE=OFF \
++	-DENABLE_JAVASCRIPT=OFF \
++	-DENABLE_PHP=OFF \
++	-DENABLE_SPELL=OFF \
++	-DENABLE_ZSTD=$(if $(CONFIG_WEECHAT_ZSTD),ON,OFF) \
++	-DENABLE_CJSON=$(if $(CONFIG_WEECHAT_CJSON),ON,OFF) \
++	-DENABLE_NLS=$(if $(CONFIG_BUILD_NLS),ON,OFF)
++
++ifneq ($(CONFIG_WEECHAT_PYTHON),)
++include ../../lang/python/python3-version.mk
++CMAKE_OPTIONS += \
++	-DPython_EXECUTABLE=$(STAGING_DIR_HOSTPKG)/bin/python3 \
++	-DPython_INCLUDE_DIR=$(STAGING_DIR)/usr/include/python$(PYTHON3_VERSION) \
++	-DPython_LIBRARY=$(STAGING_DIR)/usr/lib/libpython$(PYTHON3_VERSION).so
++endif
++
++define Package/weechat-minimal/install
++	$(INSTALL_DIR) $(1)/usr/bin
++	$(INSTALL_BIN) $(PKG_INSTALL_DIR)/usr/bin/weechat-headless $(1)/usr/bin/weechat-headless
++	$(LN) weechat-headless $(1)/usr/bin/weechat
++	$(INSTALL_DIR) $(1)/usr/lib/weechat/plugins
++	$(CP) $(PKG_INSTALL_DIR)/usr/lib/weechat/plugins/*.so $(1)/usr/lib/weechat/plugins/
++	$(INSTALL_DIR) $(1)/etc/init.d
++	$(INSTALL_BIN) ./files/weechat.init $(1)/etc/init.d/weechat
++	$(INSTALL_DIR) $(1)/etc/config
++	$(INSTALL_CONF) ./files/weechat.config $(1)/etc/config/weechat
++	$(INSTALL_DIR) $(1)/etc/weechat
++endef
++
++define Package/weechat-full/install
++	$(INSTALL_DIR) $(1)/usr/bin
++	$(INSTALL_BIN) $(PKG_INSTALL_DIR)/usr/bin/weechat $(1)/usr/bin/
++	$(INSTALL_BIN) $(PKG_INSTALL_DIR)/usr/bin/weechat-headless $(1)/usr/bin/
++	$(INSTALL_DIR) $(1)/usr/lib/weechat/plugins
++	$(CP) $(PKG_INSTALL_DIR)/usr/lib/weechat/plugins/*.so $(1)/usr/lib/weechat/plugins/
++	$(INSTALL_DIR) $(1)/etc/init.d
++	$(INSTALL_BIN) ./files/weechat.init $(1)/etc/init.d/weechat
++	$(INSTALL_DIR) $(1)/etc/config
++	$(INSTALL_CONF) ./files/weechat.config $(1)/etc/config/weechat
++	$(INSTALL_DIR) $(1)/etc/weechat
++endef
++
++$(eval $(call BuildPackage,weechat-minimal))
++$(eval $(call BuildPackage,weechat-full))
+diff --git a/net/weechat/files/weechat.config b/net/weechat/files/weechat.config
+new file mode 100644
+index 0000000..80c2c0b
+--- /dev/null
++++ b/net/weechat/files/weechat.config
+@@ -0,0 +1,24 @@
++config weechat 'weechat'
++	option enabled '0'
++	option relay_enabled '0'
++	option relay_address ''
++	option relay_port '9000'
++	option relay_tls '0'
++	option relay_cert_key ''
++	option relay_password ''
++	option log_enabled '0'
++	option log_dir '/var/log/weechat'
++
++config server 'libera'
++	option enabled '0'
++	option address 'irc.libera.chat'
++	option port '6697'
++	option ssl '1'
++	option ipv6 'auto'
++	option autoconnect '1'
++	option nicks 'weechat,weechat_'
++	option username 'weechat'
++	option realname 'WeeChat User'
++	option auth_method 'none'
++	option password ''
++	option autojoin '#openwrt,#openwrt-devel'
+diff --git a/net/weechat/files/weechat.init b/net/weechat/files/weechat.init
+new file mode 100755
+index 0000000..151f553
+--- /dev/null
++++ b/net/weechat/files/weechat.init
+@@ -0,0 +1,594 @@
++#!/bin/sh /etc/rc.common
++# shellcheck shell=busybox
++# shellcheck disable=SC2034,SC2329
++#
++# WeeChat headless daemon service for OpenWrt.
++#
++# Configuration Persistence:
++# UCI (/etc/config/weechat) is authoritative for irc.conf, relay.conf,
++# and logger.conf. These are regenerated from UCI on service start/restart.
++# Runtime changes made via WeeChat (/set, /server add) to these subsystems
++# will be overwritten on service restart.
++# Other WeeChat configuration files (weechat.conf, plugins.conf, sec.conf)
++# and user data in /etc/weechat/data are fully persistent.
++#
++# Directory layout:
++#   /etc/weechat                root:root     0755
++#   /etc/weechat/config         root:weechat  1770  WeeChat configuration
++#   /etc/weechat/data           weechat       0700  WeeChat data
++#   /etc/weechat/tls            root:root     0755  relay certificates
++#   /var/run/weechat            root:root     0755
++#   /var/run/weechat/cache      weechat       0700
++#   /var/run/weechat/runtime    weechat       0700
++#
++# The weechat user cannot modify the parent of any directory this script
++# changes, so it cannot swap one for a symlink. The config directory is
++# sticky, so the daemon cannot replace files that root is still writing.
++# Of all log directories, root only creates the default /var/log/weechat.
++
++USE_PROCD=1
++START=90
++STOP=10
++
++PROG=/usr/bin/weechat-headless
++
++USER="weechat"
++GROUP="weechat"
++BASE_DIR="${WEECHAT_BASE_DIR:-/etc/weechat}"
++RUN_DIR="${WEECHAT_RUN_DIR:-/var/run/weechat}"
++CONFIG_DIR="$BASE_DIR/config"
++DATA_DIR="$BASE_DIR/data"
++TLS_DIR="$BASE_DIR/tls"
++CACHE_DIR="$RUN_DIR/cache"
++RUNTIME_DIR="$RUN_DIR/runtime"
++LOG_DIR="${WEECHAT_LOG_DIR:-/var/log/weechat}"
++
++NL='
++'
++
++log_err() {
++	logger -t weechat -p daemon.err "$*"
++}
++
++# WeeChat config files are line based and only strip the outer quotes,
++# so a value is safe inside "..." as long as it has no newline.
++check_line() {
++	case "$2" in
++		*"$NL"*)
++			log_err "option '$1' must not contain a newline"
++			return 1
++			;;
++	esac
++}
++
++# WeeChat evaluates most string options, so ${...} in them would be
++# expanded. Secrets avoid that with weechat_secret(), other values must
++# not contain it.
++check_value() {
++	check_line "$1" "$2" || return 1
++	# shellcheck disable=SC2016
++	case "$2" in
++		*'${'*)
++			log_err "option '$1' must not contain '\${'"
++			return 1
++			;;
++	esac
++}
++
++check_port() {
++	case "$2" in
++		''|*[!0-9]*) ;;
++		*) [ "$2" -ge 1 ] && [ "$2" -le 65535 ] && return 0 ;;
++	esac
++	log_err "option '$1' must be a port number, got '$2'"
++	return 1
++}
++
++# A dotted IPv4 address as inet_pton() takes it, without leading zeros
++check_ipv4() {
++	local IFS=. part n=0
++
++	case "$1" in
++		.*|*.|*..*) return 1 ;;
++	esac
++	for part in $1; do
++		case "$part" in
++			[0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5]) n=$((n + 1)) ;;
++			*) return 1 ;;
++		esac
++	done
++	[ "$n" -eq 4 ]
++}
++
++# An IPv6 address as inet_pton() takes it, the last 32 bits may be a
++# dotted IPv4 address
++check_ipv6() {
++	local addr="$1" head tail part groups=0 max=8 IFS=:
++
++	case "$addr" in
++		*[!0-9A-Fa-f.:]*|*:::*|*::*::*) return 1 ;;
++	esac
++	case "$addr" in
++		*.*)
++			check_ipv4 "${addr##*:}" || return 1
++			addr="${addr%:*}:0:0"
++			;;
++	esac
++	case "$addr" in
++		*.*) return 1 ;;
++		*::*) head="${addr%%::*}" tail="${addr#*::}" max=7 ;;
++		*) head="$addr" tail= ;;
++	esac
++	case "$head" in :*|*:) return 1 ;; esac
++	case "$tail" in :*|*:) return 1 ;; esac
++	for part in $head $tail; do
++		case "$part" in
++			?|??|???|????) groups=$((groups + 1)) ;;
++			*) return 1 ;;
++		esac
++	done
++	if [ "$max" -eq 8 ]; then
++		[ "$groups" -eq 8 ]
++	else
++		[ "$groups" -le 7 ]
++	fi
++}
++
++# A value that is empty or only made of spaces and tabs
++is_blank() {
++	[ -z "$(printf '%s' "$1" | tr -d ' \t')" ]
++}
++
++check_path() {
++	check_value "$1" "$2" || return 1
++	case "$2" in
++		*/.|*/./*|*/..|*/../*) ;;
++		/*) return 0 ;;
++	esac
++	log_err "option '$1' must be an absolute path without . or .. components, got '$2'"
++	return 1
++}
++
++# Wrap a secret in a WeeChat expression that decodes it at runtime.
++# The hex digits cannot be split on ';', evaluated as ${...} or break
++# the quoting in the config file, whatever the secret contains.
++weechat_secret() {
++	# shellcheck disable=SC2016
++	printf '${base_decode:16,%s}' "$(printf '%s' "$1" | hexdump -v -e '/1 "%02x"')"
++}
++
++# Create or fix a directory. Only use it on paths whose parent the
++# weechat user cannot write, otherwise chmod could follow a symlink.
++ensure_dir() {
++	local dir="$1" owner="$2" mode="$3"
++
++	if [ -L "$dir" ] || { [ -e "$dir" ] && [ ! -d "$dir" ]; }; then
++		log_err "'$dir' exists but is not a directory, refusing to start"
++		return 1
++	fi
++	[ -d "$dir" ] || mkdir -m "$mode" "$dir" || return 1
++	chown -h "$owner" "$dir" || return 1
++	chmod "$mode" "$dir"
++}
++
++# Create the default log directory. Root does not create any other one,
++# because a directory owned by the daemon could then end up in a place
++# where root reads or runs files, for example /etc/hotplug.d. The parent
++# of the default one is only writable by root. The modes are set through
++# umask, so nothing follows a symlink.
++create_log_dir() {
++	( umask 022 && mkdir -p "${LOG_DIR%/*}" ) || return 1
++	( umask 027 && mkdir "$LOG_DIR" ) || return 1
++	chown -h "$USER:$GROUP" "$LOG_DIR"
++}
++
++# Whether $2 is a regular file with the content of $1, owned by the daemon
++# and only readable by it
++conf_is_current() {
++	[ -f "$2" ] && [ ! -L "$2" ] && cmp -s "$1" "$2" || return 1
++	# shellcheck disable=SC2046
++	set -- $(ls -l "$2")
++	[ "$1" = "-rw-------" ] && [ "$3" = "$USER" ] && [ "$4" = "$GROUP" ]
++}
++
++install_conf() {
++	local src="$1" dst="$2" tmp_dst
++
++	# Anything else than the right file, also one whose mode or owner was
++	# changed, is replaced by a new file. Fixing it with chmod or chown
++	# could follow a symlink the daemon put in its place.
++	conf_is_current "$src" "$dst" && return 0
++
++	# The temporary file stays owned by root until it is renamed, so in
++	# the sticky config directory the daemon cannot touch it meanwhile.
++	# A symlink planted there by the daemon is removed first. mv -T renames
++	# onto $dst itself, a plain mv would move the file into a directory
++	# that such a symlink points to.
++	tmp_dst="$(mktemp "${dst}.XXXXXX")" || return 1
++	if cat "$src" > "$tmp_dst" && chmod 0600 "$tmp_dst" &&
++	   { [ ! -L "$dst" ] || rm -f "$dst"; } && mv -f -T "$tmp_dst" "$dst"; then
++		chown -h "$USER:$GROUP" "$dst"
++		return
++	fi
++	rm -f "$tmp_dst"
++	return 1
++}
++
++validate_server() {
++	local s="$1"
++	local s_enabled address port ipv6 auth_method password opt val nicks username sasl_user
++
++	config_get_bool s_enabled "$s" enabled 1
++	[ "$s_enabled" -eq 1 ] || return 0
++
++	config_get address "$s" address ''
++	if [ -z "$address" ]; then
++		log_err "server '$s': option address is missing"
++		return 1
++	fi
++
++	# The section name is the WeeChat server name. Anonymous sections get
++	# a name from their position, which changes when sections are removed.
++	case "$s" in
++		cfg[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f])
++			log_err "server section '$s' has no name, give it one (config server 'libera')"
++			return 1
++			;;
++	esac
++
++	case "$address" in
++		*[!A-Za-z0-9._:-]*)
++			log_err "server '$s': address '$address' must be a single host name or IP address"
++			return 1
++			;;
++	esac
++
++	config_get port "$s" port '6697'
++	check_port "$s.port" "$port" || return 1
++
++	config_get ipv6 "$s" ipv6 'auto'
++	case "$ipv6" in
++		auto|force|disable) ;;
++		*)
++			log_err "server '$s': ipv6 must be auto, force or disable, got '$ipv6'"
++			return 1
++			;;
++	esac
++
++	for opt in nicks username realname autojoin sasl_username; do
++		config_get val "$s" "$opt" ''
++		check_value "$s.$opt" "$val" || return 1
++	done
++
++	config_get auth_method "$s" auth_method 'none'
++	config_get password "$s" password ''
++	check_line "$s.password" "$password" || return 1
++	case "$auth_method" in
++		none) ;;
++		nickserv|sasl_plain|sasl_scram_sha_256|sasl_scram_sha_512)
++			if is_blank "$password"; then
++				log_err "server '$s': auth_method '$auth_method' needs a password"
++				return 1
++			fi
++			;;
++		*)
++			log_err "server '$s': unknown auth_method '$auth_method'"
++			return 1
++			;;
++	esac
++
++	case "$auth_method" in
++		nickserv)
++			# WeeChat replaces these in the command after decoding the password
++			# shellcheck disable=SC2016
++			case "$password" in
++				*'$nick'*|*'$channel'*|*'$server'*)
++					log_err "server '$s': a NickServ password cannot contain \$nick, \$channel or \$server, use SASL instead"
++					return 1
++					;;
++			esac
++			;;
++		sasl_*)
++			# Same default as in handle_server_config()
++			config_get nicks "$s" nicks ''
++			config_get username "$s" username ''
++			sasl_user="${nicks%%,*}"
++			config_get sasl_user "$s" sasl_username "${sasl_user:-$username}"
++			if is_blank "$sasl_user"; then
++				log_err "server '$s': SASL needs sasl_username or a nickname"
++				return 1
++			fi
++			;;
++	esac
++}
++
++validate_config() {
++	local relay_enabled relay_address relay_port relay_password relay_tls relay_cert_key
++	local log_enabled log_dir server_errors relay_address_ok
++
++	config_get_bool relay_enabled weechat relay_enabled 0
++	config_get relay_address weechat relay_address ''
++	config_get relay_port weechat relay_port '9000'
++	config_get relay_password weechat relay_password ''
++	config_get_bool relay_tls weechat relay_tls 0
++	config_get relay_cert_key weechat relay_cert_key ''
++	config_get_bool log_enabled weechat log_enabled 0
++	config_get log_dir weechat log_dir "$LOG_DIR"
++
++	# WeeChat does not listen at all if it cannot parse the bind address,
++	# so refuse what inet_pton() would refuse, like leading zeros
++	case "$relay_address" in
++		'') relay_address_ok=1 ;;
++		*:*) check_ipv6 "$relay_address" && relay_address_ok=1 || relay_address_ok=0 ;;
++		*) check_ipv4 "$relay_address" && relay_address_ok=1 || relay_address_ok=0 ;;
++	esac
++	if [ "$relay_address_ok" -ne 1 ]; then
++		log_err "option 'relay_address' must be an IPv4 or IPv6 address, got '$relay_address'"
++		return 1
++	fi
++	check_line relay_password "$relay_password" || return 1
++	[ -z "$relay_cert_key" ] || check_path relay_cert_key "$relay_cert_key" || return 1
++	check_path log_dir "$log_dir" || return 1
++	case "$log_dir" in
++		*%*)
++			log_err "option 'log_dir' must not contain '%'"
++			return 1
++			;;
++	esac
++
++	# Security: relay must not run without authentication
++	if [ "$relay_enabled" -eq 1 ]; then
++		check_port relay_port "$relay_port" || return 1
++
++		if is_blank "$relay_password"; then
++			log_err "relay enabled but no relay_password configured, refusing to start"
++			return 1
++		fi
++
++		if [ "$relay_tls" -eq 1 ]; then
++			[ -n "$relay_cert_key" ] || relay_cert_key="$TLS_DIR/relay.pem"
++			if [ ! -f "$relay_cert_key" ]; then
++				log_err "TLS relay enabled but '$relay_cert_key' does not exist, refusing to start"
++				return 1
++			fi
++		fi
++	fi
++
++	# Secrets are hex encoded with hexdump, see weechat_secret()
++	if ! command -v hexdump >/dev/null; then
++		log_err "hexdump is required to write WeeChat passwords"
++		return 1
++	fi
++
++	# config_foreach only returns the status of the last section
++	server_errors=0
++	validate_server_cb() {
++		validate_server "$1" || server_errors=1
++	}
++	config_foreach validate_server_cb server
++	[ "$server_errors" -eq 0 ]
++}
++
++prepare_dirs() {
++	local relay_enabled relay_tls relay_cert_key log_enabled log_dir
++
++	# Parents first, so the daemon has lost write access to them before
++	# any of their entries are inspected.
++	ensure_dir "$BASE_DIR" root:root 0755 || return 1
++	ensure_dir "$CONFIG_DIR" "root:$GROUP" 1770 || return 1
++	ensure_dir "$DATA_DIR" "$USER:$GROUP" 0700 || return 1
++	ensure_dir "$TLS_DIR" root:root 0755 || return 1
++	ensure_dir "$RUN_DIR" root:root 0755 || return 1
++	ensure_dir "$CACHE_DIR" "$USER:$GROUP" 0700 || return 1
++	ensure_dir "$RUNTIME_DIR" "$USER:$GROUP" 0700 || return 1
++
++	# Let the daemon read, but not replace, a certificate in the managed directory
++	config_get_bool relay_enabled weechat relay_enabled 0
++	config_get_bool relay_tls weechat relay_tls 0
++	config_get relay_cert_key weechat relay_cert_key "$TLS_DIR/relay.pem"
++	if [ "$relay_enabled" -eq 1 ] && [ "$relay_tls" -eq 1 ] &&
++	   [ "${relay_cert_key%/*}" = "$TLS_DIR" ] &&
++	   [ -f "$relay_cert_key" ] && [ ! -L "$relay_cert_key" ]; then
++		chown -h "root:$GROUP" "$relay_cert_key" || return 1
++		chmod 0640 "$relay_cert_key" || return 1
++	fi
++
++	# A missing log directory only costs the chat logs, not the service
++	config_get_bool log_enabled weechat log_enabled 0
++	config_get log_dir weechat log_dir "$LOG_DIR"
++	if [ "$log_enabled" -eq 1 ] && [ ! -d "$log_dir" ]; then
++		if [ "${log_dir%/}" = "$LOG_DIR" ]; then
++			create_log_dir || log_err "could not create log directory '$LOG_DIR'"
++		else
++			log_err "log directory '$log_dir' does not exist, create it and make it writable for the weechat user"
++		fi
++	fi
++	return 0
++}
++
++generate_weechat_configs() {
++	local relay_enabled relay_address relay_port relay_tls relay_cert_key relay_password
++	local log_enabled log_dir tmp_dir cfg family
++
++	config_get_bool relay_enabled weechat relay_enabled 0
++	config_get relay_address weechat relay_address ''
++	config_get relay_port weechat relay_port '9000'
++	config_get_bool relay_tls weechat relay_tls 0
++	config_get relay_cert_key weechat relay_cert_key ''
++	config_get relay_password weechat relay_password ''
++
++	config_get_bool log_enabled weechat log_enabled 0
++	config_get log_dir weechat log_dir "$LOG_DIR"
++
++	tmp_dir="$(mktemp -d /tmp/weechat_cfg.XXXXXX)"
++	[ -n "$tmp_dir" ] && [ -d "$tmp_dir" ] || return 1
++	trap 'rm -rf "$tmp_dir"' EXIT INT TERM
++
++	# 1. logger.conf
++	cat <<EOF > "$tmp_dir/logger.conf"
++# logger.conf - generated from /etc/config/weechat
++[file]
++auto_log = $( [ "$log_enabled" -eq 1 ] && echo "on" || echo "off" )
++flush_delay = 120
++path = "$log_dir"
++EOF
++
++	# 2. relay.conf
++	cat <<EOF > "$tmp_dir/relay.conf"
++# relay.conf - generated from /etc/config/weechat
++config_version = 2
++[network]
++EOF
++	[ -n "$relay_address" ] && printf 'bind_address = "%s"\n' "$relay_address" >> "$tmp_dir/relay.conf"
++	[ -n "$relay_password" ] && printf 'password = "%s"\n' "$(weechat_secret "$relay_password")" >> "$tmp_dir/relay.conf"
++	if [ "$relay_tls" -eq 1 ]; then
++		printf 'tls_cert_key = "%s"\n' "${relay_cert_key:-$TLS_DIR/relay.pem}" >> "$tmp_dir/relay.conf"
++	fi
++
++	# WeeChat listens on IPv4 and IPv6 by default and refuses to start the
++	# relay when the bind address does not fit both, so pin the family.
++	# An IPv4-mapped IPv6 address only binds on the dual-stack socket.
++	case "$relay_address" in
++		''|*:*.*) family='' ;;
++		*:*) family='ipv6.' ;;
++		*) family='ipv4.' ;;
++	esac
++
++	echo "[port]" >> "$tmp_dir/relay.conf"
++	if [ "$relay_enabled" -eq 1 ] && [ -n "$relay_port" ]; then
++		if [ "$relay_tls" -eq 1 ]; then
++			echo "${family}tls.weechat = $relay_port" >> "$tmp_dir/relay.conf"
++		else
++			echo "${family}weechat = $relay_port" >> "$tmp_dir/relay.conf"
++		fi
++	fi
++
++	# 3. irc.conf
++	cat <<EOF > "$tmp_dir/irc.conf"
++# irc.conf - generated from /etc/config/weechat
++config_version = 5
++[server_default]
++
++[server]
++EOF
++
++	handle_server_config() {
++		local s_name="$1"
++		local s_enabled address port ssl ipv6 autoconnect nicks username realname auth_method password autojoin
++
++		config_get_bool s_enabled "$s_name" enabled 1
++		[ "$s_enabled" -eq 1 ] || return 0
++
++		config_get address "$s_name" address ''
++		[ -n "$address" ] || return 0
++
++		config_get port "$s_name" port '6697'
++		config_get_bool ssl "$s_name" ssl 1
++		config_get ipv6 "$s_name" ipv6 'auto'
++		config_get_bool autoconnect "$s_name" autoconnect 1
++		config_get nicks "$s_name" nicks ''
++		config_get username "$s_name" username ''
++		config_get realname "$s_name" realname ''
++		config_get auth_method "$s_name" auth_method 'none'
++		config_get password "$s_name" password ''
++		config_get autojoin "$s_name" autojoin ''
++
++		{
++			printf '%s.addresses = "%s/%s"\n' "$s_name" "$address" "$port"
++			printf '%s.tls = %s\n' "$s_name" "$( [ "$ssl" -eq 1 ] && echo "on" || echo "off" )"
++			printf '%s.autoconnect = %s\n' "$s_name" "$( [ "$autoconnect" -eq 1 ] && echo "on" || echo "off" )"
++			[ -n "$ipv6" ] && printf '%s.ipv6 = %s\n' "$s_name" "$ipv6"
++			[ -n "$nicks" ] && printf '%s.nicks = "%s"\n' "$s_name" "$nicks"
++			[ -n "$username" ] && printf '%s.username = "%s"\n' "$s_name" "$username"
++			[ -n "$realname" ] && printf '%s.realname = "%s"\n' "$s_name" "$realname"
++			[ -n "$autojoin" ] && printf '%s.autojoin = "%s"\n' "$s_name" "$autojoin"
++
++			case "$auth_method" in
++				nickserv)
++					if [ -n "$password" ]; then
++						printf '%s.command = "/msg nickserv identify %s"\n' "$s_name" "$(weechat_secret "$password")"
++					fi
++					;;
++				sasl_plain|sasl_scram_sha_256|sasl_scram_sha_512)
++					if [ -n "$password" ]; then
++						local mech="plain"
++						[ "$auth_method" = "sasl_scram_sha_256" ] && mech="scram-sha-256"
++						[ "$auth_method" = "sasl_scram_sha_512" ] && mech="scram-sha-512"
++						# The account defaults to the first nickname
++						local sasl_user="${nicks%%,*}"
++						config_get sasl_user "$s_name" sasl_username "${sasl_user:-$username}"
++						printf '%s.sasl_mechanism = %s\n' "$s_name" "$mech"
++						printf '%s.sasl_username = "%s"\n' "$s_name" "$sasl_user"
++						printf '%s.sasl_password = "%s"\n' "$s_name" "$(weechat_secret "$password")"
++					fi
++					;;
++			esac
++		} >> "$tmp_dir/irc.conf"
++	}
++	config_foreach handle_server_config server
++
++	# Install generated configs atomically; fail on any error
++	for cfg in logger.conf relay.conf irc.conf; do
++		install_conf "$tmp_dir/$cfg" "$CONFIG_DIR/$cfg" || {
++			rm -rf "$tmp_dir"
++			trap - EXIT INT TERM
++			return 1
++		}
++	done
++
++	rm -rf "$tmp_dir"
++	trap - EXIT INT TERM
++	return 0
++}
++
++start_service() {
++	local enabled
++
++	config_load weechat
++
++	config_get_bool enabled weechat enabled 0
++	if [ "$enabled" -ne 1 ]; then
++		logger -t weechat -p daemon.info "service is disabled in /etc/config/weechat (option enabled '0')"
++		return 0
++	fi
++
++	validate_config || return 1
++
++	prepare_dirs || {
++		log_err "failed to prepare weechat directories"
++		return 1
++	}
++
++	# Generate native WeeChat configurations from UCI
++	generate_weechat_configs || {
++		log_err "failed to generate weechat configurations"
++		return 1
++	}
++
++	procd_open_instance "weechat"
++	procd_set_param command "$PROG" --stdout \
++		--dir "$CONFIG_DIR:$DATA_DIR:$CACHE_DIR:$RUNTIME_DIR"
++	procd_set_param file /etc/config/weechat
++
++	procd_set_param user "$USER"
++	procd_set_param group "$GROUP"
++	procd_set_param respawn
++
++	procd_set_param stdout 1
++	procd_set_param stderr 1
++
++	procd_close_instance
++}
++
++# Stop WeeChat before regenerating its files. It saves its configuration
++# when it quits, while a plain reload regenerates the files first and only
++# then lets procd restart the process (which in testing did not even get
++# to quit cleanly).
++reload_service() {
++	stop
++	start
++}
++
++service_triggers() {
++	procd_add_reload_trigger "weechat"
++}
+diff --git a/net/weechat/test.sh b/net/weechat/test.sh
+new file mode 100755
+index 0000000..bacd18e
+--- /dev/null
++++ b/net/weechat/test.sh
+@@ -0,0 +1,529 @@
++#!/bin/sh
++# shellcheck shell=busybox
++# shellcheck disable=SC1091,SC2030,SC2031,SC2329
++
++pkg="${1:-${PKG_NAME:-weechat}}"
++
++test_binary() {
++	local bin="$1"
++	[ -x "$bin" ] || { echo "FAIL: $bin is not executable"; exit 1; }
++	"$bin" --help | grep -i "Usage:" || { echo "FAIL: $bin --help failed"; exit 1; }
++	"$bin" --build-info | grep -i "Build options:" || { echo "FAIL: $bin --build-info failed"; exit 1; }
++}
++
++test_plugins() {
++	local dir=/usr/lib/weechat/plugins
++	[ -d "$dir" ] || { echo "FAIL: plugins directory missing"; exit 1; }
++	for p in irc relay buflist; do
++		[ -f "$dir/$p.so" ] || { echo "FAIL: $p plugin missing"; exit 1; }
++	done
++}
++
++# Run start_service from the init script against a test UCI directory.
++# procd is not available here, so its helpers are stubbed and only the
++# init script's own checks can make it fail. The stubs record the
++# instance parameters in $td/procd.args.
++run_start_service() {
++	local td="$1" uci_dir="$2"
++	(
++		export WEECHAT_BASE_DIR="$td/etc"
++		export WEECHAT_RUN_DIR="$td/run"
++		export WEECHAT_LOG_DIR="$td/log/weechat"
++		export UCI_CONFIG_DIR="$uci_dir"
++		. /lib/functions.sh
++		. /etc/init.d/weechat
++		procd_open_instance() { : > "$td/procd.args"; }
++		procd_set_param() { printf '%s\n' "$*" >> "$td/procd.args"; }
++		procd_close_instance() { :; }
++		start_service
++	) 2>/dev/null
++}
++
++check_mode_owner() {
++	local path="$1" want="$2" got
++	# shellcheck disable=SC2012
++	got="$(ls -ld "$path" | awk '{print $1, $3, $4}')"
++	[ "$got" = "$want" ] || { echo "FAIL: $path is '$got', expected '$want'"; exit 1; }
++}
++
++# Print the value WeeChat sees for an option after evaluation, as hex
++run_eval_hex() {
++	local bin="$1" dirs="$2" option="$3"
++	"$bin" --dir "$dirs" --no-connect \
++		-r "/eval /print -stdout HEX=\${base_encode:16,\${eval:\${$option}}}\\n;/quit" 2>/dev/null |
++		sed -n 's/.*HEX=\([0-9A-F]*\).*/\1/p'
++}
++
++test_config_generation() {
++	local td="$1" bin="$2"
++	local cfg="$td/etc/config" dirs
++	mkdir -p "$td/uci"
++
++	# Valid config with three enabled servers, one disabled, passwords that
++	# WeeChat would otherwise split on ';' or evaluate as ${...}, and other
++	# values with quotes and backslashes, which WeeChat reads as they are
++	cat <<'UCI' > "$td/uci/weechat"
++config weechat 'weechat'
++	option enabled '1'
++	option relay_enabled '1'
++	option relay_address '127.0.0.1'
++	option relay_port '39013'
++	option relay_tls '0'
++	option relay_password 'p"ass\word;/print x ${info:version}'
++	option log_enabled '1'
++
++config server 'oftc'
++	option enabled '1'
++	option address 'irc.oftc.net'
++	option port '6697'
++	option ssl '1'
++	option autoconnect '1'
++	option nicks 'test"nick\foo'
++	option username 'foo"bar\baz'
++	option realname 'Foo "bar" \ baz'
++	option auth_method 'nickserv'
++	option password 'nick\pass;/exec -sh id'
++	option autojoin '#foo,#bar k\ey'
++
++config server 'libera'
++	option enabled '1'
++	option address 'irc.libera.chat'
++	option port '6697'
++	option ssl '1'
++	option autoconnect '1'
++	option nicks 'libnick,libnick_'
++	option username 'libuser'
++	option auth_method 'sasl_scram_sha_256'
++	option password 'sasl"pass}${info:version}789'
++	option autojoin '#openwrt,#openwrt-devel'
++
++config server 'sasl2'
++	option address 'irc.example.net'
++	option auth_method 'sasl_plain'
++	option sasl_username 'acc"ount\x'
++	option password 'secret'
++
++config server 'disabled'
++	option enabled '0'
++	option address 'irc.disabled.example'
++	option port '6667'
++UCI
++
++	run_start_service "$td" "$td/uci" || { echo "FAIL: start_service rejected a valid config"; exit 1; }
++
++	# The daemon runs as weechat with the generated directories
++	grep -x 'user weechat' "$td/procd.args" || { echo "FAIL: daemon does not run as user weechat"; exit 1; }
++	grep -x 'group weechat' "$td/procd.args" || { echo "FAIL: daemon does not run as group weechat"; exit 1; }
++	dirs="$(sed -n 's/^command .* --dir \([^ ]*\).*$/\1/p' "$td/procd.args")"
++	[ "$dirs" = "$cfg:$td/etc/data:$td/run/cache:$td/run/runtime" ] ||
++		{ echo "FAIL: unexpected --dir '$dirs'"; exit 1; }
++
++	# Directory layout and ownership
++	check_mode_owner "$td/etc" "drwxr-xr-x root root"
++	check_mode_owner "$cfg" "drwxrwx--T root weechat"
++	check_mode_owner "$td/etc/data" "drwx------ weechat weechat"
++	check_mode_owner "$td/etc/tls" "drwxr-xr-x root root"
++	check_mode_owner "$td/run" "drwxr-xr-x root root"
++	check_mode_owner "$td/run/cache" "drwx------ weechat weechat"
++	check_mode_owner "$td/run/runtime" "drwx------ weechat weechat"
++	check_mode_owner "$cfg/irc.conf" "-rw------- weechat weechat"
++	check_mode_owner "$td/log" "drwxr-xr-x root root"
++	check_mode_owner "$td/log/weechat" "drwxr-x--- weechat weechat"
++
++	# Verify relay.conf
++	[ -f "$cfg/relay.conf" ] || { echo "FAIL: relay.conf not generated"; exit 1; }
++	grep -F 'ipv4.weechat = 39013' "$cfg/relay.conf" || { echo "FAIL: relay.conf port"; exit 1; }
++
++	# Verify irc.conf
++	[ -f "$cfg/irc.conf" ] || { echo "FAIL: irc.conf not generated"; exit 1; }
++	grep -F 'oftc.addresses = "irc.oftc.net/6697"' "$cfg/irc.conf" || { echo "FAIL: irc.conf oftc address"; exit 1; }
++	grep -F 'libera.sasl_mechanism = scram-sha-256' "$cfg/irc.conf" || { echo "FAIL: irc.conf libera sasl"; exit 1; }
++	grep -F 'libera.sasl_username = "libnick"' "$cfg/irc.conf" || { echo "FAIL: SASL account is not the first nick"; exit 1; }
++
++	# WeeChat splits the command on ';' before evaluating it, which the
++	# eval checks below cannot see, so the password must be encoded
++	# shellcheck disable=SC2016
++	grep -xF 'oftc.command = "/msg nickserv identify ${base_decode:16,6e69636b5c706173733b2f65786563202d7368206964}"' "$cfg/irc.conf" ||
++		{ echo "FAIL: NickServ password is not encoded"; exit 1; }
++
++	# Verify disabled server is NOT in irc.conf
++	if grep 'disabled\.' "$cfg/irc.conf"; then
++		echo "FAIL: disabled server should not appear in irc.conf"
++		exit 1
++	fi
++
++	# Verify logger.conf
++	[ -f "$cfg/logger.conf" ] || { echo "FAIL: logger.conf not generated"; exit 1; }
++	grep -F 'auto_log = on' "$cfg/logger.conf" || { echo "FAIL: logger.conf auto_log"; exit 1; }
++	grep -F "path = \"$td/log/weechat\"" "$cfg/logger.conf" || { echo "FAIL: logger.conf path"; exit 1; }
++
++	# Verify what WeeChat itself reads back, compared as hex of the UCI values
++	[ "$(run_eval_hex "$bin" "$dirs" relay.network.password)" = \
++	  "70226173735C776F72643B2F7072696E74207820247B696E666F3A76657273696F6E7D" ] ||
++		{ echo "FAIL: WeeChat reads a different relay password"; exit 1; }
++	[ "$(run_eval_hex "$bin" "$dirs" irc.server.oftc.nicks)" = "74657374226E69636B5C666F6F" ] ||
++		{ echo "FAIL: WeeChat reads different nicks"; exit 1; }
++	[ "$(run_eval_hex "$bin" "$dirs" irc.server.oftc.username)" = "666F6F226261725C62617A" ] ||
++		{ echo "FAIL: WeeChat reads a different username"; exit 1; }
++	[ "$(run_eval_hex "$bin" "$dirs" irc.server.oftc.realname)" = "466F6F202262617222205C2062617A" ] ||
++		{ echo "FAIL: WeeChat reads a different real name"; exit 1; }
++	[ "$(run_eval_hex "$bin" "$dirs" irc.server.oftc.autojoin)" = "23666F6F2C23626172206B5C6579" ] ||
++		{ echo "FAIL: WeeChat reads a different autojoin"; exit 1; }
++	[ "$(run_eval_hex "$bin" "$dirs" irc.server.sasl2.sasl_username)" = "616363226F756E745C78" ] ||
++		{ echo "FAIL: WeeChat reads a different SASL username"; exit 1; }
++	[ "$(run_eval_hex "$bin" "$dirs" irc.server.oftc.command)" = \
++	  "2F6D7367206E69636B73657276206964656E74696679206E69636B5C706173733B2F65786563202D7368206964" ] ||
++		{ echo "FAIL: WeeChat reads a different NickServ command"; exit 1; }
++	[ "$(run_eval_hex "$bin" "$dirs" irc.server.libera.sasl_password)" = \
++	  "7361736C22706173737D247B696E666F3A76657273696F6E7D373839" ] ||
++		{ echo "FAIL: WeeChat reads a different SASL password"; exit 1; }
++
++	# The relay must listen on 127.0.0.1:39013 (0x9865). /proc/net/tcp
++	# prints the address in host byte order, and the socket has to belong
++	# to the WeeChat started here.
++	local pid inode fd tries=10 listening=0
++	# Through cat, as grep fails on a missing tcp6 even after a match
++	if cat /proc/net/tcp /proc/net/tcp6 2>/dev/null | grep -E ':9865 [0-9A-F]+:0000 0A'; then
++		echo "FAIL: port 39013 is already in use, cannot check the relay"
++		exit 1
++	fi
++	"$bin" --dir "$dirs" --no-connect >/dev/null 2>&1 &
++	pid=$!
++	while [ "$tries" -gt 0 ]; do
++		inode="$(awk '$2 ~ /^(0100007F|7F000001):9865$/ && $4 == "0A" { print $10 }' /proc/net/tcp)"
++		if [ -n "$inode" ]; then
++			for fd in "/proc/$pid/fd/"*; do
++				[ "$(readlink "$fd")" = "socket:[$inode]" ] && listening=1
++			done
++		fi
++		[ "$listening" -eq 1 ] && break
++		tries=$((tries - 1))
++		sleep 1
++	done
++	kill "$pid"
++	wait "$pid"
++	[ "$listening" -eq 1 ] || { echo "FAIL: relay does not listen on 127.0.0.1:39013"; exit 1; }
++
++	# A symlink to a directory planted by the daemon must not make root
++	# move the generated file into that directory
++	mkdir "$td/trap"
++	rm -f "$cfg/irc.conf"
++	ln -s "$td/trap" "$cfg/irc.conf"
++	run_start_service "$td" "$td/uci" || { echo "FAIL: start_service failed after irc.conf was replaced by a symlink"; exit 1; }
++	[ -z "$(ls -A "$td/trap")" ] || { echo "FAIL: root moved a generated file into a symlinked directory"; exit 1; }
++	[ -f "$cfg/irc.conf" ] && [ ! -L "$cfg/irc.conf" ] || { echo "FAIL: irc.conf was not regenerated"; exit 1; }
++
++	# A file with the right content but a changed mode or owner, and a
++	# symlink to a file with the right content, must be replaced
++	chmod 0644 "$cfg/relay.conf"
++	chown root:root "$cfg/relay.conf"
++	cp "$cfg/irc.conf" "$td/irc.copy"
++	rm -f "$cfg/irc.conf"
++	ln -s "$td/irc.copy" "$cfg/irc.conf"
++	run_start_service "$td" "$td/uci" || { echo "FAIL: start_service failed with changed config files"; exit 1; }
++	check_mode_owner "$cfg/relay.conf" "-rw------- weechat weechat"
++	[ -f "$cfg/irc.conf" ] && [ ! -L "$cfg/irc.conf" ] || { echo "FAIL: symlinked irc.conf was kept"; exit 1; }
++	check_mode_owner "$cfg/irc.conf" "-rw------- weechat weechat"
++}
++
++# Each config must be refused before start_service touches the filesystem.
++# The parent directory exists, so without the check start_service would
++# succeed, which the last case below confirms.
++expect_refused() {
++	local td="$1" msg="$2"
++
++	if run_start_service "$td/sec" "$td/uci_sec"; then
++		echo "FAIL: $msg"
++		exit 1
++	fi
++	if [ -e "$td/sec/etc" ] || [ -e "$td/sec/run" ]; then
++		echo "FAIL: rejected config still touched the filesystem ($msg)"
++		exit 1
++	fi
++}
++
++test_security_validation() {
++	local td="$1"
++	mkdir -p "$td/uci_sec" "$td/sec"
++
++	cat <<'UCI' > "$td/uci_sec/weechat"
++config weechat 'weechat'
++	option enabled '1'
++	option relay_enabled '1'
++	option relay_password ''
++UCI
++	expect_refused "$td" "should refuse relay without password"
++
++	cat <<'UCI' > "$td/uci_sec/weechat"
++config weechat 'weechat'
++	option enabled '1'
++	option relay_enabled '1'
++	option relay_password 'secret'
++	option relay_tls '1'
++	option relay_cert_key '/nonexistent/tls/relay.pem'
++UCI
++	expect_refused "$td" "should refuse relay TLS without certificate"
++
++	# A newline must not be able to add lines to the generated files
++	cat <<'UCI' > "$td/uci_sec/weechat"
++config weechat 'weechat'
++	option enabled '1'
++
++config server 'x'
++	option address 'irc.example.org'
++	option realname 'a
++x.command = "/exec -sh id"'
++UCI
++	expect_refused "$td" "should refuse a newline in a server option"
++
++	# A valid server after the broken one must not hide the error
++	cat <<'UCI' > "$td/uci_sec/weechat"
++config weechat 'weechat'
++	option enabled '1'
++
++config server 'x'
++	option address 'irc.example.org'
++	option realname 'a
++x.command = "/exec -sh id"'
++
++config server 'y'
++	option address 'irc.example.net'
++UCI
++	expect_refused "$td" "should refuse a broken server followed by a valid one"
++
++	# NickServ without a password must fail instead of silently skipping auth
++	cat <<'UCI' > "$td/uci_sec/weechat"
++config weechat 'weechat'
++	option enabled '1'
++
++config server 'x'
++	option address 'irc.example.org'
++	option auth_method 'nickserv'
++UCI
++	expect_refused "$td" "should refuse NickServ without a password"
++
++	cat <<'UCI' > "$td/uci_sec/weechat"
++config weechat 'weechat'
++	option enabled '1'
++	option relay_enabled '1'
++	option relay_address '192.168.1.1/24'
++	option relay_password 'secret'
++UCI
++	expect_refused "$td" "should refuse a relay address that is not an IP address"
++
++	# WeeChat cannot bind to this and would silently not listen
++	cat <<'UCI' > "$td/uci_sec/weechat"
++config weechat 'weechat'
++	option enabled '1'
++	option relay_enabled '1'
++	option relay_address '127.000.000.001'
++	option relay_password 'secret'
++UCI
++	expect_refused "$td" "should refuse an IPv4 address with leading zeros"
++
++	# WeeChat cannot bind to an address with a zone either
++	cat <<'UCI' > "$td/uci_sec/weechat"
++config weechat 'weechat'
++	option enabled '1'
++	option relay_enabled '1'
++	option relay_address 'fe80::1%br-lan'
++	option relay_password 'secret'
++UCI
++	expect_refused "$td" "should refuse an IPv6 address with a zone"
++
++	local addr
++	for addr in ':' '1:' '::::' '1:::2' '1::2::3' '12345::'; do
++		cat <<UCI > "$td/uci_sec/weechat"
++config weechat 'weechat'
++	option enabled '1'
++	option relay_enabled '1'
++	option relay_address '$addr'
++	option relay_password 'secret'
++UCI
++		expect_refused "$td" "should refuse the relay address '$addr'"
++	done
++
++	# Blank passwords count as missing
++	cat <<'UCI' > "$td/uci_sec/weechat"
++config weechat 'weechat'
++	option enabled '1'
++	option relay_enabled '1'
++	option relay_password '   '
++UCI
++	expect_refused "$td" "should refuse a relay password made of spaces"
++
++	cat <<'UCI' > "$td/uci_sec/weechat"
++config weechat 'weechat'
++	option enabled '1'
++
++config server 'x'
++	option address 'irc.example.org'
++	option auth_method 'nickserv'
++	option password '  '
++UCI
++	expect_refused "$td" "should refuse a NickServ password made of spaces"
++
++	# UCI decides which servers exist, an enabled one needs an address
++	cat <<'UCI' > "$td/uci_sec/weechat"
++config weechat 'weechat'
++	option enabled '1'
++
++config server 'x'
++	option enabled '1'
++	option nicks 'someone'
++UCI
++	expect_refused "$td" "should refuse an enabled server without address"
++
++	# WeeChat replaces $nick, $channel and $server in the NickServ command
++	cat <<'UCI' > "$td/uci_sec/weechat"
++config weechat 'weechat'
++	option enabled '1'
++
++config server 'x'
++	option address 'irc.example.org'
++	option auth_method 'nickserv'
++	option password 'pa$nick'
++UCI
++	expect_refused "$td" "should refuse a NickServ password that WeeChat would alter"
++
++	# WeeChat would evaluate this and send secured data as the real name
++	cat <<'UCI' > "$td/uci_sec/weechat"
++config weechat 'weechat'
++	option enabled '1'
++
++config server 'x'
++	option address 'irc.example.org'
++	option realname '${sec.data.relay}'
++UCI
++	expect_refused "$td" "should refuse an expression in a server option"
++
++	# The section name becomes the WeeChat server name
++	cat <<'UCI' > "$td/uci_sec/weechat"
++config weechat 'weechat'
++	option enabled '1'
++
++config server
++	option address 'irc.example.org'
++UCI
++	expect_refused "$td" "should refuse an anonymous server section"
++
++	cat <<'UCI' > "$td/uci_sec/weechat"
++config weechat 'weechat'
++	option enabled '1'
++
++config server 'x'
++	option address 'irc.example.org'
++	option auth_method 'sasl_plain'
++	option password 'secret'
++UCI
++	expect_refused "$td" "should refuse SASL without an account name"
++
++	# The account defaults to the first nickname, which is empty here
++	cat <<'UCI' > "$td/uci_sec/weechat"
++config weechat 'weechat'
++	option enabled '1'
++
++config server 'x'
++	option address 'irc.example.org'
++	option nicks ',second'
++	option auth_method 'sasl_plain'
++	option password 'secret'
++UCI
++	expect_refused "$td" "should refuse SASL when the first nickname is empty"
++
++	cat <<'UCI' > "$td/uci_sec/weechat"
++config weechat 'weechat'
++	option enabled '1'
++
++config server 'x'
++	option address 'irc.example.org'
++	option nicks 'someone'
++	option sasl_username '  '
++	option auth_method 'sasl_plain'
++	option password 'secret'
++UCI
++	expect_refused "$td" "should refuse a SASL username made of spaces"
++
++	# Control: the same setup with a valid config must start. Root must not
++	# create a log directory other than the default one.
++	cat <<UCI > "$td/uci_sec/weechat"
++config weechat 'weechat'
++	option enabled '1'
++	option relay_enabled '1'
++	option relay_password 'secret'
++	option log_enabled '1'
++	option log_dir '$td/sec/logs'
++
++config server 'x'
++	option address 'irc.example.org'
++	option auth_method 'nickserv'
++	option password 'secret'
++UCI
++	run_start_service "$td/sec" "$td/uci_sec" || { echo "FAIL: start_service rejected a valid config"; exit 1; }
++	if [ -e "$td/sec/logs" ]; then
++		echo "FAIL: root created a log directory other than the default one"
++		exit 1
++	fi
++
++	# Valid relay addresses must be accepted
++	for addr in '2001:db8::1' '::' '::ffff:192.168.1.1' '192.168.1.1'; do
++		mkdir -p "$td/addr"
++		cat <<UCI > "$td/uci_sec/weechat"
++config weechat 'weechat'
++	option enabled '1'
++	option relay_enabled '1'
++	option relay_address '$addr'
++	option relay_password 'secret'
++UCI
++		run_start_service "$td/addr" "$td/uci_sec" || { echo "FAIL: start_service rejected the relay address '$addr'"; exit 1; }
++	done
++}
++
++test_runtime() {
++	local td="$1" bin="$2"
++
++	# Clean startup and exit
++	"$bin" --stdout --dir "$td/plain" -r "/quit" >/dev/null 2>&1 || {
++		echo "FAIL: $bin execution test failed"; exit 1;
++	}
++}
++
++# --- Main ---
++
++case "$pkg" in
++weechat-minimal)
++	test_binary /usr/bin/weechat-headless
++	;;
++weechat-full)
++	test_binary /usr/bin/weechat
++	test_binary /usr/bin/weechat-headless
++	;;
++weechat)
++	[ -x /usr/bin/weechat-headless ] && test_binary /usr/bin/weechat-headless
++	[ -x /usr/bin/weechat ] && test_binary /usr/bin/weechat
++	;;
++*)
++	exit 0
++	;;
++esac
++
++test_plugins
++
++[ -x /etc/init.d/weechat ] || { echo "FAIL: init script missing"; exit 1; }
++[ -f /etc/config/weechat ] || { echo "FAIL: UCI config missing"; exit 1; }
++[ -d /etc/weechat ] || { echo "FAIL: /etc/weechat directory missing"; exit 1; }
++
++BIN=/usr/bin/weechat-headless
++TEST_DIR="$(mktemp -d /tmp/weechat_test.XXXXXX)"
++[ -d "$TEST_DIR" ] || { echo "FAIL: could not create temp directory"; exit 1; }
++trap 'rm -rf "$TEST_DIR"' EXIT
++chmod 0755 "$TEST_DIR"
++
++test_runtime "$TEST_DIR" "$BIN"
++
++if [ -s /lib/functions.sh ] && [ -s /etc/rc.common ]; then
++	test_security_validation "$TEST_DIR"
++	test_config_generation "$TEST_DIR" "$BIN"
++fi
++
++echo "$pkg: functional tests PASSED"
+diff --git a/utils/librespeed-cli-rust/Makefile b/utils/librespeed-cli-rust/Makefile
+index ba0d504..35a9861 100644
+--- a/utils/librespeed-cli-rust/Makefile
++++ b/utils/librespeed-cli-rust/Makefile
+@@ -9,7 +9,7 @@ include $(TOPDIR)/rules.mk
+ 
+ PKG_NAME:=librespeed-cli-rust
+ PKG_VERSION:=0.1.1
+-PKG_RELEASE:=1
++PKG_RELEASE:=2
+ 
+ PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION).tar.gz
+ PKG_SOURCE_URL:=https://codeload.github.com/BKPepe/speedtest-cli-rust/tar.gz/refs/tags/v$(PKG_VERSION)?
+@@ -32,8 +32,9 @@ define Package/librespeed-cli-rust
+   TITLE:=Command line client for LibreSpeed (Rust)
+   URL:=https://github.com/BKPepe/speedtest-cli-rust
+   DEPENDS:=$(RUST_ARCH_DEPENDS) +libopenssl
+-  PROVIDES:=librespeed-cli
++  PROVIDES:=@librespeed-cli
+   CONFLICTS:=librespeed-cli
++  DEFAULT_VARIANT:=1
+ endef
+ 
+ define Package/librespeed-cli-rust/description
+diff --git a/utils/librespeed-common/LICENSE b/utils/librespeed-common/LICENSE
+new file mode 100644
+index 0000000..4d90dc1
+--- /dev/null
++++ b/utils/librespeed-common/LICENSE
+@@ -0,0 +1,355 @@
++Valid-License-Identifier: GPL-2.0-only
++Valid-License-Identifier: GPL-2.0
++Valid-License-Identifier: GPL-2.0-or-later
++Valid-License-Identifier: GPL-2.0+
++SPDX-URL: https://spdx.org/licenses/GPL-2.0.html
++Usage-Guide:
++  To use this license in source code, put one of the following SPDX
++  tag/value pairs into a comment according to the placement
++  guidelines in the licensing rules documentation.
++  For 'GNU General Public License (GPL) version 2 only' use:
++    SPDX-License-Identifier: GPL-2.0-only
++  For 'GNU General Public License (GPL) version 2 or any later version' use:
++    SPDX-License-Identifier: GPL-2.0-or-later
++License-Text:
++
++		    GNU GENERAL PUBLIC LICENSE
++		       Version 2, June 1991
++
++ Copyright (C) 1989, 1991 Free Software Foundation, Inc.
++                       51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
++ Everyone is permitted to copy and distribute verbatim copies
++ of this license document, but changing it is not allowed.
++
++			    Preamble
++
++  The licenses for most software are designed to take away your
++freedom to share and change it.  By contrast, the GNU General Public
++License is intended to guarantee your freedom to share and change free
++software--to make sure the software is free for all its users.  This
++General Public License applies to most of the Free Software
++Foundation's software and to any other program whose authors commit to
++using it.  (Some other Free Software Foundation software is covered by
++the GNU Library General Public License instead.)  You can apply it to
++your programs, too.
++
++  When we speak of free software, we are referring to freedom, not
++price.  Our General Public Licenses are designed to make sure that you
++have the freedom to distribute copies of free software (and charge for
++this service if you wish), that you receive source code or can get it
++if you want it, that you can change the software or use pieces of it
++in new free programs; and that you know you can do these things.
++
++  To protect your rights, we need to make restrictions that forbid
++anyone to deny you these rights or to ask you to surrender the rights.
++These restrictions translate to certain responsibilities for you if you
++distribute copies of the software, or if you modify it.
++
++  For example, if you distribute copies of such a program, whether
++gratis or for a fee, you must give the recipients all the rights that
++you have.  You must make sure that they, too, receive or can get the
++source code.  And you must show them these terms so they know their
++rights.
++
++  We protect your rights with two steps: (1) copyright the software, and
++(2) offer you this license which gives you legal permission to copy,
++distribute and/or modify the software.
++
++  Also, for each author's protection and ours, we want to make certain
++that everyone understands that there is no warranty for this free
++software.  If the software is modified by someone else and passed on, we
++want its recipients to know that what they have is not the original, so
++that any problems introduced by others will not reflect on the original
++authors' reputations.
++
++  Finally, any free program is threatened constantly by software
++patents.  We wish to avoid the danger that redistributors of a free
++program will individually obtain patent licenses, in effect making the
++program proprietary.  To prevent this, we have made it clear that any
++patent must be licensed for everyone's free use or not licensed at all.
++
++  The precise terms and conditions for copying, distribution and
++modification follow.
++
++		    GNU GENERAL PUBLIC LICENSE
++   TERMS AND CONDITIONS FOR COPYING, DISTRIBUTION AND MODIFICATION
++
++  0. This License applies to any program or other work which contains
++a notice placed by the copyright holder saying it may be distributed
++under the terms of this General Public License.  The "Program", below,
++refers to any such program or work, and a "work based on the Program"
++means either the Program or any derivative work under copyright law:
++that is to say, a work containing the Program or a portion of it,
++either verbatim or with modifications and/or translated into another
++language.  (Hereinafter, translation is included without limitation in
++the term "modification".)  Each licensee is addressed as "you".
++
++Activities other than copying, distribution and modification are not
++covered by this License; they are outside its scope.  The act of
++running the Program is not restricted, and the output from the Program
++is covered only if its contents constitute a work based on the
++Program (independent of having been made by running the Program).
++Whether that is true depends on what the Program does.
++
++  1. You may copy and distribute verbatim copies of the Program's
++source code as you receive it, in any medium, provided that you
++conspicuously and appropriately publish on each copy an appropriate
++copyright notice and disclaimer of warranty; keep intact all the
++notices that refer to this License and to the absence of any warranty;
++and give any other recipients of the Program a copy of this License
++along with the Program.
++
++You may charge a fee for the physical act of transferring a copy, and
++you may at your option offer warranty protection in exchange for a fee.
++
++  2. You may modify your copy or copies of the Program or any portion
++of it, thus forming a work based on the Program, and copy and
++distribute such modifications or work under the terms of Section 1
++above, provided that you also meet all of these conditions:
++
++    a) You must cause the modified files to carry prominent notices
++    stating that you changed the files and the date of any change.
++
++    b) You must cause any work that you distribute or publish, that in
++    whole or in part contains or is derived from the Program or any
++    part thereof, to be licensed as a whole at no charge to all third
++    parties under the terms of this License.
++
++    c) If the modified program normally reads commands interactively
++    when run, you must cause it, when started running for such
++    interactive use in the most ordinary way, to print or display an
++    announcement including an appropriate copyright notice and a
++    notice that there is no warranty (or else, saying that you provide
++    a warranty) and that users may redistribute the program under
++    these conditions, and telling the user how to view a copy of this
++    License.  (Exception: if the Program itself is interactive but
++    does not normally print such an announcement, your work based on
++    the Program is not required to print an announcement.)
++
++These requirements apply to the modified work as a whole.  If
++identifiable sections of that work are not derived from the Program,
++and can be reasonably considered independent and separate works in
++themselves, then this License, and its terms, do not apply to those
++sections when you distribute them as separate works.  But when you
++distribute the same sections as part of a whole which is a work based
++on the Program, the distribution of the whole must be on the terms of
++this License, whose permissions for other licensees extend to the
++entire whole, and thus to each and every part regardless of who wrote it.
++
++Thus, it is not the intent of this section to claim rights or contest
++your rights to work written entirely by you; rather, the intent is to
++exercise the right to control the distribution of derivative or
++collective works based on the Program.
++
++In addition, mere aggregation of another work not based on the Program
++with the Program (or with a work based on the Program) on a volume of
++a storage or distribution medium does not bring the other work under
++the scope of this License.
++
++  3. You may copy and distribute the Program (or a work based on it,
++under Section 2) in object code or executable form under the terms of
++Sections 1 and 2 above provided that you also do one of the following:
++
++    a) Accompany it with the complete corresponding machine-readable
++    source code, which must be distributed under the terms of Sections
++    1 and 2 above on a medium customarily used for software interchange; or,
++
++    b) Accompany it with a written offer, valid for at least three
++    years, to give any third party, for a charge no more than your
++    cost of physically performing source distribution, a complete
++    machine-readable copy of the corresponding source code, to be
++    distributed under the terms of Sections 1 and 2 above on a medium
++    customarily used for software interchange; or,
++
++    c) Accompany it with the information you received as to the offer
++    to distribute corresponding source code.  (This alternative is
++    allowed only for noncommercial distribution and only if you
++    received the program in object code or executable form with such
++    an offer, in accord with Subsection b above.)
++
++The source code for a work means the preferred form of the work for
++making modifications to it.  For an executable work, complete source
++code means all the source code for all modules it contains, plus any
++associated interface definition files, plus the scripts used to
++control compilation and installation of the executable.  However, as a
++special exception, the source code distributed need not include
++anything that is normally distributed (in either source or binary
++form) with the major components (compiler, kernel, and so on) of the
++operating system on which the executable runs, unless that component
++itself accompanies the executable.
++
++If distribution of executable or object code is made by offering
++access to copy from a designated place, then offering equivalent
++access to copy the source code from the same place counts as
++distribution of the source code, even though third parties are not
++compelled to copy the source along with the object code.
++
++  4. You may not copy, modify, sublicense, or distribute the Program
++except as expressly provided under this License.  Any attempt
++otherwise to copy, modify, sublicense or distribute the Program is
++void, and will automatically terminate your rights under this License.
++However, parties who have received copies, or rights, from you under
++this License will not have their licenses terminated so long as such
++parties remain in full compliance.
++
++  5. You are not required to accept this License, since you have not
++signed it.  However, nothing else grants you permission to modify or
++distribute the Program or its derivative works.  These actions are
++prohibited by law if you do not accept this License.  Therefore, by
++modifying or distributing the Program (or any work based on the
++Program), you indicate your acceptance of this License to do so, and
++all its terms and conditions for copying, distributing or modifying
++the Program or works based on it.
++
++  6. Each time you redistribute the Program (or any work based on the
++Program), the recipient automatically receives a license from the
++original licensor to copy, distribute or modify the Program subject to
++these terms and conditions.  You may not impose any further
++restrictions on the recipients' exercise of the rights granted herein.
++You are not responsible for enforcing compliance by third parties to
++this License.
++
++  7. If, as a consequence of a court judgment or allegation of patent
++infringement or for any other reason (not limited to patent issues),
++conditions are imposed on you (whether by court order, agreement or
++otherwise) that contradict the conditions of this License, they do not
++excuse you from the conditions of this License.  If you cannot
++distribute so as to satisfy simultaneously your obligations under this
++License and any other pertinent obligations, then as a consequence you
++may not distribute the Program at all.  For example, if a patent
++license would not permit royalty-free redistribution of the Program by
++all those who receive copies directly or indirectly through you, then
++the only way you could satisfy both it and this License would be to
++refrain entirely from distribution of the Program.
++
++If any portion of this section is held invalid or unenforceable under
++any particular circumstance, the balance of the section is intended to
++apply and the section as a whole is intended to apply in other
++circumstances.
++
++It is not the purpose of this section to induce you to infringe any
++patents or other property right claims or to contest validity of any
++such claims; this section has the sole purpose of protecting the
++integrity of the free software distribution system, which is
++implemented by public license practices.  Many people have made
++generous contributions to the wide range of software distributed
++through that system in reliance on consistent application of that
++system; it is up to the author/donor to decide if he or she is willing
++to distribute software through any other system and a licensee cannot
++impose that choice.
++
++This section is intended to make thoroughly clear what is believed to
++be a consequence of the rest of this License.
++
++  8. If the distribution and/or use of the Program is restricted in
++certain countries either by patents or by copyrighted interfaces, the
++original copyright holder who places the Program under this License
++may add an explicit geographical distribution limitation excluding
++those countries, so that distribution is permitted only in or among
++countries not thus excluded.  In such case, this License incorporates
++the limitation as if written in the body of this License.
++
++  9. The Free Software Foundation may publish revised and/or new versions
++of the General Public License from time to time.  Such new versions will
++be similar in spirit to the present version, but may differ in detail to
++address new problems or concerns.
++
++Each version is given a distinguishing version number.  If the Program
++specifies a version number of this License which applies to it and "any
++later version", you have the option of following the terms and conditions
++either of that version or of any later version published by the Free
++Software Foundation.  If the Program does not specify a version number of
++this License, you may choose any version ever published by the Free Software
++Foundation.
++
++  10. If you wish to incorporate parts of the Program into other free
++programs whose distribution conditions are different, write to the author
++to ask for permission.  For software which is copyrighted by the Free
++Software Foundation, write to the Free Software Foundation; we sometimes
++make exceptions for this.  Our decision will be guided by the two goals
++of preserving the free status of all derivatives of our free software and
++of promoting the sharing and reuse of software generally.
++
++			    NO WARRANTY
++
++  11. BECAUSE THE PROGRAM IS LICENSED FREE OF CHARGE, THERE IS NO WARRANTY
++FOR THE PROGRAM, TO THE EXTENT PERMITTED BY APPLICABLE LAW.  EXCEPT WHEN
++OTHERWISE STATED IN WRITING THE COPYRIGHT HOLDERS AND/OR OTHER PARTIES
++PROVIDE THE PROGRAM "AS IS" WITHOUT WARRANTY OF ANY KIND, EITHER EXPRESSED
++OR IMPLIED, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
++MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE.  THE ENTIRE RISK AS
++TO THE QUALITY AND PERFORMANCE OF THE PROGRAM IS WITH YOU.  SHOULD THE
++PROGRAM PROVE DEFECTIVE, YOU ASSUME THE COST OF ALL NECESSARY SERVICING,
++REPAIR OR CORRECTION.
++
++  12. IN NO EVENT UNLESS REQUIRED BY APPLICABLE LAW OR AGREED TO IN WRITING
++WILL ANY COPYRIGHT HOLDER, OR ANY OTHER PARTY WHO MAY MODIFY AND/OR
++REDISTRIBUTE THE PROGRAM AS PERMITTED ABOVE, BE LIABLE TO YOU FOR DAMAGES,
++INCLUDING ANY GENERAL, SPECIAL, INCIDENTAL OR CONSEQUENTIAL DAMAGES ARISING
++OUT OF THE USE OR INABILITY TO USE THE PROGRAM (INCLUDING BUT NOT LIMITED
++TO LOSS OF DATA OR DATA BEING RENDERED INACCURATE OR LOSSES SUSTAINED BY
++YOU OR THIRD PARTIES OR A FAILURE OF THE PROGRAM TO OPERATE WITH ANY OTHER
++PROGRAMS), EVEN IF SUCH HOLDER OR OTHER PARTY HAS BEEN ADVISED OF THE
++POSSIBILITY OF SUCH DAMAGES.
++
++		     END OF TERMS AND CONDITIONS
++
++	    How to Apply These Terms to Your New Programs
++
++  If you develop a new program, and you want it to be of the greatest
++possible use to the public, the best way to achieve this is to make it
++free software which everyone can redistribute and change under these terms.
++
++  To do so, attach the following notices to the program.  It is safest
++to attach them to the start of each source file to most effectively
++convey the exclusion of warranty; and each file should have at least
++the "copyright" line and a pointer to where the full notice is found.
++
++    <one line to give the program's name and a brief idea of what it does.>
++    Copyright (C) <year>  <name of author>
++
++    This program is free software; you can redistribute it and/or modify
++    it under the terms of the GNU General Public License as published by
++    the Free Software Foundation; either version 2 of the License, or
++    (at your option) any later version.
++
++    This program is distributed in the hope that it will be useful,
++    but WITHOUT ANY WARRANTY; without even the implied warranty of
++    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++    GNU General Public License for more details.
++
++    You should have received a copy of the GNU General Public License
++    along with this program; if not, write to the Free Software
++    Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
++
++
++Also add information on how to contact you by electronic and paper mail.
++
++If the program is interactive, make it output a short notice like this
++when it starts in an interactive mode:
++
++    Gnomovision version 69, Copyright (C) year name of author
++    Gnomovision comes with ABSOLUTELY NO WARRANTY; for details type `show w'.
++    This is free software, and you are welcome to redistribute it
++    under certain conditions; type `show c' for details.
++
++The hypothetical commands `show w' and `show c' should show the appropriate
++parts of the General Public License.  Of course, the commands you use may
++be called something other than `show w' and `show c'; they could even be
++mouse-clicks or menu items--whatever suits your program.
++
++You should also get your employer (if you work as a programmer) or your
++school, if any, to sign a "copyright disclaimer" for the program, if
++necessary.  Here is a sample; alter the names:
++
++  Yoyodyne, Inc., hereby disclaims all copyright interest in the program
++  `Gnomovision' (which makes passes at compilers) written by James Hacker.
++
++  <signature of Ty Coon>, 1 April 1989
++  Ty Coon, President of Vice
++
++This General Public License does not permit incorporating your program into
++proprietary programs.  If your program is a subroutine library, you may
++consider it more useful to permit linking proprietary applications with the
++library.  If this is what you want to do, use the GNU Library General
++Public License instead of this License.
+diff --git a/utils/librespeed-common/Makefile b/utils/librespeed-common/Makefile
+new file mode 100644
+index 0000000..678644c
+--- /dev/null
++++ b/utils/librespeed-common/Makefile
+@@ -0,0 +1,78 @@
++#
++# Copyright (C) 2026 Josef Schlehofer
++#
++# This is free software, licensed under the GNU General Public License v2.
++# See /LICENSE for more information.
++#
++
++include $(TOPDIR)/rules.mk
++
++PKG_NAME:=librespeed-common
++PKG_VERSION:=1.0.0
++PKG_RELEASE:=2
++
++PKG_MAINTAINER:=Josef Schlehofer <pepe.schlehofer@gmail.com>
++PKG_LICENSE:=GPL-2.0-only
++PKG_LICENSE_FILES:=LICENSE
++
++include $(INCLUDE_DIR)/package.mk
++
++define Package/librespeed-common
++  SECTION:=utils
++  CATEGORY:=Utilities
++  TITLE:=LibreSpeed measurement orchestration
++  DEPENDS:=librespeed-cli +rpcd-mod-ucode +jsonfilter +ucode +ucode-mod-fs \
++	+ucode-mod-uci +jshn
++  PKGARCH:=all
++endef
++
++define Package/librespeed-common/description
++  Runs LibreSpeed measurements from UCI configuration: a single entry point
++  used both interactively and from cron, a schedule kept in step with UCI by
++  the init script, and results recorded as JSON for anything that wants to
++  read them, such as luci-app-librespeed, and a ubus interface for anything else.
++endef
++
++define Package/librespeed-common/conffiles
++/etc/config/librespeed
++endef
++
++# rpcd only enumerates its plugin directory at startup, so the librespeed ubus
++# object appears (and disappears) with a reload, not with the file.
++define Package/librespeed-common/postinst
++#!/bin/sh
++[ -n "$${IPKG_INSTROOT}" ] || /etc/init.d/rpcd reload
++exit 0
++endef
++
++define Package/librespeed-common/postrm
++#!/bin/sh
++[ -n "$${IPKG_INSTROOT}" ] || /etc/init.d/rpcd reload
++exit 0
++endef
++
++# No source archive to unpack: the license text ships beside the Makefile and
++# is staged so PKG_LICENSE_FILES points at a real file.
++define Build/Prepare
++	$(INSTALL_DATA) ./LICENSE $(PKG_BUILD_DIR)/
++endef
++
++define Build/Compile
++endef
++
++define Package/librespeed-common/install
++	$(INSTALL_DIR) $(1)/usr/libexec
++	$(INSTALL_BIN) ./files/librespeed-run $(1)/usr/libexec/librespeed-run
++	$(INSTALL_BIN) ./files/librespeed-aggregate $(1)/usr/libexec/librespeed-aggregate
++	$(SED) 's/%%VERSION%%/$(PKG_VERSION)-$(PKG_RELEASE)/g' \
++		$(1)/usr/libexec/librespeed-run \
++		$(1)/usr/libexec/librespeed-aggregate
++	$(INSTALL_DIR) $(1)/usr/share/rpcd/ucode
++	$(INSTALL_DATA) ./files/librespeed.uc $(1)/usr/share/rpcd/ucode/librespeed.uc
++	$(INSTALL_DIR) $(1)/etc/config
++	$(INSTALL_CONF) ./files/librespeed.config $(1)/etc/config/librespeed
++	$(INSTALL_DIR) $(1)/etc/init.d
++	$(INSTALL_BIN) ./files/librespeed.init $(1)/etc/init.d/librespeed
++endef
++
++$(eval $(call BuildPackage,librespeed-common))
+diff --git a/utils/librespeed-common/files/librespeed-aggregate b/utils/librespeed-common/files/librespeed-aggregate
+new file mode 100755
+index 0000000..2c3a078
+--- /dev/null
++++ b/utils/librespeed-common/files/librespeed-aggregate
+@@ -0,0 +1,200 @@
++#!/usr/bin/env ucode
++// Reduces completed days of raw measurement history to one line per day --
++// min/avg/max over that day's samples, not a measurement itself -- and
++// appends them to the archive on persistent storage. Runs from cron shortly
++// after midnight; librespeed.init keeps that entry in step with UCI.
++//
++// Only days strictly before today are archived: a day's aggregate is written
++// once and never revisited, which is what makes reruns idempotent without any
++// marker file -- a day already present in the archive is simply skipped.
++// Today's raw measurements stay in RAM only; if power is lost they are gone,
++// which the Settings page says out loud.
++
++'use strict';
++
++import { open, readfile, rename, mkdir, unlink, error } from 'fs';
++
++// Packaging checks probe every executable for these.
++if (length(ARGV) > 0) {
++	if (ARGV[0] == '--version') {
++		print("librespeed-common %%VERSION%%\n");
++		exit(0);
++	}
++	print("Usage: librespeed-aggregate\n" +
++		"Reduces completed days of measurement history to daily min/avg/max\n" +
++		"aggregates. Runs from cron; takes no arguments.\n");
++	exit(0);
++}
++import { cursor } from 'uci';
++
++const METRICS = [ 'download_mbps', 'upload_mbps', 'ping_ms', 'jitter_ms' ];
++
++const uci = cursor();
++
++function conf(section, option, fallback) {
++	const v = uci.get('librespeed', section, option);
++
++	return (v == null || v == '') ? fallback : v;
++}
++
++if (conf('history', 'enabled', '1') == '0')
++	exit(0);
++
++const raw_path = conf('history', 'path', '/tmp/librespeed/history.jsonl');
++const archive_path = conf('history', 'archive_path', '');
++const archive_days = int(conf('history', 'archive_retention', '365d')) || 365;
++
++if (archive_path == '')
++	exit(0);
++
++function read_lines(path) {
++	const out = [];
++	const f = open(path, 'r');
++
++	if (!f)
++		return out;
++
++	for (let line = f.read('line'); length(line); line = f.read('line')) {
++		try {
++			push(out, json(line));
++		}
++		catch (e) {
++			continue;
++		}
++	}
++
++	f.close();
++
++	return out;
++}
++
++function day_key(epoch) {
++	const lt = localtime(epoch);
++
++	return sprintf('%04d-%02d-%02d', lt.year, lt.mon, lt.mday);
++}
++
++function day_start(key) {
++	const p = split(key, '-');
++
++	return timelocal({
++		year: int(p[0]), mon: int(p[1]), mday: int(p[2]),
++		hour: 0, min: 0, sec: 0
++	});
++}
++
++function round2(v) {
++	return int(v * 100 + 0.5) / 100.0;
++}
++
++const today = day_key(time());
++
++// Which days the archive already holds. Entries carry the day in `timestamp`.
++const archive = read_lines(archive_path);
++const have = {};
++
++for (let e in archive)
++	have[e.timestamp] = true;
++
++// Group raw lines by local calendar day, completed days only.
++const days = {};
++
++for (let e in read_lines(raw_path)) {
++	const epoch = int(e?.epoch ?? 0);
++
++	if (!epoch)
++		continue;
++
++	const key = day_key(epoch);
++
++	if (key >= today || have[key])
++		continue;
++
++	days[key] = days[key] ?? [];
++	push(days[key], e);
++}
++
++let changed = false;
++
++for (let key in sort(keys(days))) {
++	const entry = {
++		timestamp: key,
++		epoch: day_start(key),
++		samples: length(days[key])
++	};
++
++	for (let m in METRICS) {
++		let lo = null, hi = null, sum = 0.0, n = 0;
++
++		for (let e in days[key]) {
++			const v = e[m];
++
++			if (type(v) != 'double' && type(v) != 'int')
++				continue;
++
++			lo = (lo == null || v < lo) ? v : lo;
++			hi = (hi == null || v > hi) ? v : hi;
++			sum += v;
++			n++;
++		}
++
++		if (n > 0) {
++			// The mean lives in the plain field so a consumer that only knows
++			// raw entries keeps working; min and max sit beside it.
++			entry[m] = round2(sum / n);
++			entry[`${m}_min`] = lo;
++			entry[`${m}_max`] = hi;
++		}
++	}
++
++	push(archive, entry);
++	changed = true;
++}
++
++// Archive retention: integer comparison on the day-start epoch.
++const cutoff = time() - archive_days * 86400;
++const kept = filter(archive, e => int(e?.epoch ?? 0) >= cutoff);
++
++if (length(kept) != length(archive))
++	changed = true;
++
++if (!changed)
++	exit(0);
++
++let tmp = `${archive_path}.tmp`;
++let out = '';
++
++for (let e in sort(kept, (a, b) => int(a.epoch) - int(b.epoch)))
++	out += sprintf('%J\n', e);
++
++// The last component only, never the whole tree: archive_path commonly
++// points at external storage, and with the mount down a recursive mkdir
++// would build the path on the overlay and write every night's aggregate to
++// internal flash, to be shadowed once the disk is back. Failing here leaves
++// the location as the user prepared it.
++const dir = replace(archive_path, /\/[^\/]+$/, '');
++if (dir != '' && dir != archive_path)
++	mkdir(dir, 0o755);
++
++// Atomic: a reader never sees a half-written archive. Written by hand
++// rather than writefile(), which drops fclose()'s status and would let a
++// full disk truncate the archive in silence -- flush() is where a short
++// write surfaces. A failed write goes to syslog: this runs from cron,
++// where stderr has nowhere to go. The reason comes along, since a missing
++// mount, a read-only filesystem and a full disk each want something
++// different from whoever reads that log.
++const af = open(tmp, 'w');
++let wrote = af != null && af.write(out) == length(out);
++
++if (af) {
++	wrote = af.flush() != null && wrote;
++	af.close();
++}
++
++if (wrote)
++	rename(tmp, archive_path);
++else {
++	system(['logger', '-t', 'librespeed',
++		`aggregate: cannot write ${tmp}: ${error()}`]);
++	unlink(tmp);
++}
+diff --git a/utils/librespeed-common/files/librespeed-run b/utils/librespeed-common/files/librespeed-run
+new file mode 100755
+index 0000000..61423b0
+--- /dev/null
++++ b/utils/librespeed-common/files/librespeed-run
+@@ -0,0 +1,417 @@
++#!/bin/sh
++#
++# Runs one LibreSpeed measurement and records the result.
++#
++# The only thing that starts a measurement: LuCI reaches it through rpcd, the
++# scheduler calls it directly. Holding the lock for the whole run means a second
++# invocation from either side fails instead of measuring against the first.
++
++# Packaging checks probe every executable for these; a runner that ignored
++# them would start a measurement instead of answering.
++case "$1" in
++--version)
++	echo "librespeed-common %%VERSION%%"
++	exit 0
++	;;
++--help|-h)
++	cat <<'EOF'
++Usage: librespeed-run
++Runs one LibreSpeed measurement according to /etc/config/librespeed and
++records the result for the ubus interface. Started by LuCI or cron; takes
++no arguments.
++EOF
++	exit 0
++	;;
++esac
++
++. /lib/functions.sh
++. /lib/functions/network.sh
++. /usr/share/libubox/jshn.sh
++
++CLI=/usr/bin/librespeed-cli
++STATE_DIR=/tmp/librespeed
++STATE="$STATE_DIR/state.json"
++RESULT="$STATE_DIR/result.json"
++LOCK=/var/lock/librespeed.lock
++
++mkdir -p "$STATE_DIR"
++
++# Writes $2 to $1 without ever leaving a half-written file for a reader.
++atomic_write() {
++	local target="$1" tmp="$1.$$"
++	printf '%s\n' "$2" > "$tmp" && mv "$tmp" "$target"
++}
++
++write_state() {
++	json_init
++	json_add_boolean running "$1"
++	[ -n "$2" ] && json_add_int pid "$2"
++	[ -n "$3" ] && json_add_int started "$3"
++	[ -n "$4" ] && json_add_int last_finished "$4"
++	json_add_string last_error "${5:-}"
++	json_add_string phase "${6:-}"
++	[ -n "$7" ] && json_add_double mbps "$7"
++	[ -n "$8" ] && json_add_int progress "$8"
++	atomic_write "$STATE" "$(json_dump)"
++}
++
++# Approximates progress from the interface byte counters, one sample a second.
++#
++# The fallback narrator for clients that cannot stream: it reads the whole
++# interface, not the test, so it is honest only while the test dominates the
++# link -- which is exactly the situation a progress line describes. Whichever
++# direction carries the traffic names the phase.
++sampler() {
++	local dev="$1" rx tx prx ptx phase mbps
++	[ -r "/sys/class/net/$dev/statistics/rx_bytes" ] || return 0
++	prx=$(cat "/sys/class/net/$dev/statistics/rx_bytes")
++	ptx=$(cat "/sys/class/net/$dev/statistics/tx_bytes")
++	while :; do
++		sleep 1
++		rx=$(cat "/sys/class/net/$dev/statistics/rx_bytes" 2>/dev/null) || return 0
++		tx=$(cat "/sys/class/net/$dev/statistics/tx_bytes" 2>/dev/null) || return 0
++		set -- $(awk -v rx="$rx" -v prx="$prx" -v tx="$tx" -v ptx="$ptx" 'BEGIN {
++			drx = (rx - prx) * 8 / 1000000
++			dtx = (tx - ptx) * 8 / 1000000
++			if (drx >= dtx && drx > 1)      printf "download %.1f", drx
++			else if (dtx > 1)               printf "upload %.1f", dtx
++			else                            printf "- -"
++		}')
++		prx=$rx; ptx=$tx
++		# The runner may die without reaching its kill (SIGKILL, a trap that
++		# never ran); without this check the sampler would rewrite state.json
++		# forever and mask every later run's result.
++		kill -0 $$ 2>/dev/null || return 0
++		# An idle second keeps the last phase: the frontend reads an empty
++		# phase as "not started yet" and would collapse mid-run.
++		if [ "$1" = "-" ]; then
++			write_state 1 $$ "$started" "" "" "$phase" ""
++		else
++			phase=$1
++			write_state 1 $$ "$started" "" "" "$1" "$2"
++		fi
++	done
++}
++
++fail() {
++	# A run that failed with the cached server drops the cache: the next run
++	# rediscovers instead of failing against the same dead choice forever.
++	[ "${used_cache:-0}" = 1 ] && rm -f "$LIST_CACHE" "$LIST_CACHE.src" "$CHOICE_CACHE"
++	write_state 0 "" "" "$(date +%s)" "$1"
++	logger -t librespeed "measurement failed: $1"
++	exit 1
++}
++
++# One measurement at a time. The descriptor stays open for the whole run, so the
++# kernel releases the lock even if this script is killed -- there is no stale
++# state to time out.
++exec 9>"$LOCK"
++flock -n 9 || {
++	echo "already running" >&2
++	exit 3
++}
++
++config_load librespeed
++config_get iface main interface wan
++config_get server main server auto
++config_get scheme main scheme auto
++config_get server_list main server_list ''
++config_get_bool hist_enabled history enabled 1
++config_get hist_path history path "$STATE_DIR/history.jsonl"
++config_get hist_retention history retention 30d
++
++# --interface takes a device, and UCI carries a logical interface name.
++dev=""
++network_get_device dev "$iface" 2>/dev/null
++
++[ -x "$CLI" ] || fail "librespeed-cli is not installed"
++
++# The Rust client reports progress as NDJSON under --json-stream; the Go one
++# does not have the flag yet. Asking --help is one extra exec per measurement
++# and keeps one script driving either client.
++stream=0
++if "$CLI" --help 2>&1 | grep -q -- '--json-stream'; then
++	stream=1
++	set -- "$CLI" --json-stream
++else
++	set -- "$CLI" --json
++fi
++# The router-side counterpart of the web UI remembering its chosen server:
++# after an automatic run the picked server's id and the downloaded list are
++# cached, and later runs go straight to the same server with --server and
++# --local-json instead of fetching the list and pinging everything on it.
++LIST_CACHE="$STATE_DIR/servers.json"
++CHOICE_CACHE="$STATE_DIR/server-choice"
++CACHE_TTL=86400
++# Where the list comes from: a self-hosted deployment -- Turris runs
++# https://librespeed.turris.cz/servers.json -- replaces the official one.
++LIST_URL="${server_list:-https://librespeed.org/backend-servers/servers.php}"
++
++cache_fresh=0
++c_id=""
++if [ -s "$LIST_CACHE" ] && [ -s "$CHOICE_CACHE" ]; then
++	read -r c_epoch c_id < "$CHOICE_CACHE"
++	# Both halves are checked before the arithmetic: a non-numeric value there
++	# is a fatal error in ash, and the run would die before writing any state.
++	case "$c_id" in ""|*[!0-9]*) c_id="" ;; esac
++	case "$c_epoch" in ""|*[!0-9]*) c_id="" ;; esac
++	[ -n "$c_id" ] && [ $(( $(date +%s) - c_epoch )) -lt "$CACHE_TTL" ] || c_id=""
++	# A cache fetched from another list is no cache at all.
++	[ "$(cat "$LIST_CACHE.src" 2>/dev/null)" = "$LIST_URL" ] || c_id=""
++fi
++[ -n "$c_id" ] && cache_fresh=1
++
++used_cache=0
++if [ "$server" != "auto" ]; then
++	set -- "$@" --server "$server"
++	# An explicit id still needs the list to resolve it; the cached copy
++	# saves that download too.
++	if [ "$cache_fresh" = 1 ]; then
++		set -- "$@" --local-json "$LIST_CACHE"
++		used_cache=1
++	elif [ -n "$server_list" ]; then
++		set -- "$@" --server-json "$LIST_URL"
++	fi
++elif [ "$cache_fresh" = 1 ]; then
++	set -- "$@" --server "$c_id" --local-json "$LIST_CACHE"
++	used_cache=1
++elif [ -n "$server_list" ]; then
++	set -- "$@" --server-json "$LIST_URL"
++fi
++[ -n "$dev" ] && set -- "$@" --interface "$dev"
++# TLS itself can bound the result on routers without AES acceleration, so the
++# scheme is a measurement setting, not just a transport detail.
++case "$scheme" in
++https) set -- "$@" --secure ;;
++http) set -- "$@" --insecure ;;
++esac
++# Never --bytes: it switches the report to MB/s and the history would end up
++# holding two units that cannot be told apart afterwards.
++
++started=$(date +%s)
++write_state 1 $$ "$started"
++
++# stop kills our whole process group, so librespeed-cli dies with us; ash runs
++# this trap once the foreground child has exited, and it records that the run
++# was stopped rather than pretending the measurement failed.
++trap '[ -n "$sampler_pid" ] && kill "$sampler_pid" 2>/dev/null
++	write_state 0 "" "" "$(date +%s)" "stopped"; exit 1' TERM
++sampler_pid=
++
++if [ "$stream" = 1 ]; then
++	# The while runs in a subshell, so the reports cannot come back in a
++	# variable; they land in a file instead. State updates are throttled to
++	# nothing -- one arrives a second and state.json lives in tmpfs.
++	rm -f "$STATE_DIR/reports.json"
++	"$@" 2>"$STATE_DIR/stderr.log" < /dev/null | while IFS= read -r line; do
++		case "$line" in
++		*'"event":"result"'*)
++			printf '%s' "$line" | jsonfilter -e '@.reports' \
++				> "$STATE_DIR/reports.json" 2>/dev/null
++			;;
++		*'"event":"progress"'*)
++			write_state 1 $$ "$started" "" "" \
++				"$(printf '%s' "$line" | jsonfilter -e '@.phase' 2>/dev/null)" \
++				"$(printf '%s' "$line" | jsonfilter -e '@.mbps' 2>/dev/null)" \
++				"$(printf '%s' "$line" | jsonfilter -e '@.progress' 2>/dev/null)"
++			;;
++		*'"event":"phase"'*)
++			write_state 1 $$ "$started" "" "" \
++				"$(printf '%s' "$line" | jsonfilter -e '@.phase' 2>/dev/null)" ""
++			;;
++		esac
++	done
++	# The pipeline's status is the reader's, so success is judged by what the
++	# stream delivered: a client that failed never emitted a result event.
++	out=$(cat "$STATE_DIR/reports.json" 2>/dev/null)
++	rm -f "$STATE_DIR/reports.json"
++	if [ -z "$out" ]; then
++		# tail succeeds on an empty file, so the substitution guards the
++		# value, not the command: an empty log still reports a failure.
++		err=$(tail -n 1 "$STATE_DIR/stderr.log" 2>/dev/null)
++		fail "${err:-measurement failed}"
++	fi
++else
++	if [ -n "$dev" ]; then
++		sampler "$dev" &
++		sampler_pid=$!
++	fi
++	out=$("$@" 2>"$STATE_DIR/stderr.log" < /dev/null); rc=$?
++	[ -n "$sampler_pid" ] && kill "$sampler_pid" 2>/dev/null
++	if [ "$rc" != 0 ]; then
++		err=$(tail -n 1 "$STATE_DIR/stderr.log" 2>/dev/null)
++		fail "${err:-measurement failed (exit $rc)}"
++	fi
++fi
++
++finished=$(date +%s)
++
++[ -n "$out" ] || fail "no output from librespeed-cli"
++# Both clients print an array of reports, one per server tested: the Go
++# client marshals []report.JSONReport, and the Rust port mirrors that shape.
++# jshn cannot load a bare array -- blobmsg wants an object at the top -- so the
++# report array is wrapped before parsing. Found the hard way on a router: this
++# is exactly the step no macOS test could reach.
++json_load "{ \"reports\": $out }" 2>/dev/null || fail "unparseable output from librespeed-cli"
++json_select reports 2>/dev/null || fail "unparseable output from librespeed-cli"
++
++# The report is an array with one entry per server tested.
++json_select 1 2>/dev/null || fail "empty report"
++
++json_get_var ts timestamp
++json_get_var ping ping
++json_get_var jitter jitter
++json_get_var download download
++json_get_var upload upload
++json_get_var bsent bytes_sent
++json_get_var brecv bytes_received
++json_get_var share share
++
++srv_id=""; srv_name=""; srv_url=""
++if json_select server 2>/dev/null; then
++	json_get_var srv_id id
++	json_get_var srv_name name
++	json_get_var srv_url url
++	json_select ..
++fi
++
++cli_ip=""; cli_org=""
++if json_select client 2>/dev/null; then
++	json_get_var cli_ip ip
++	json_get_var cli_org org
++	json_select ..
++fi
++
++# The family of the address the backend saw is the family the test ran over.
++# Derived here rather than asked of the CLI, so it works with any client; a
++# redacted or missing address simply leaves the field out.
++family=""
++case "$cli_ip" in
++*:*) family="ipv6" ;;
++*.*) family="ipv4" ;;
++esac
++
++# Whether the run was encrypted is visible from the URL the CLI settled on;
++# stored per measurement because the scheme option can change between runs.
++proto=""
++case "$srv_url" in
++https:*) proto="https" ;;
++http:*) proto="http" ;;
++esac
++
++# result.json -- the last completed measurement, not a database.
++json_init
++json_add_string timestamp "$ts"
++json_add_int started "$started"
++json_add_int finished "$finished"
++json_add_string interface "$iface"
++json_add_object server
++	# Absent until the CLI reports it; consumers treat null as unknown.
++	[ -n "$srv_id" ] && json_add_int id "$srv_id"
++	json_add_string name "$srv_name"
++	json_add_string url "$srv_url"
++json_close_object
++json_add_object client
++	json_add_string ip "$cli_ip"
++	json_add_string org "$cli_org"
++json_close_object
++[ -n "$family" ] && json_add_string family "$family"
++[ -n "$proto" ] && json_add_string proto "$proto"
++json_add_double download_mbps "$download"
++json_add_double upload_mbps "$upload"
++json_add_double ping_ms "$ping"
++json_add_double jitter_ms "$jitter"
++json_add_int bytes_sent "$bsent"
++json_add_int bytes_received "$brecv"
++json_add_string share "$share"
++result="$(json_dump)"
++atomic_write "$RESULT" "$result"
++
++if [ "$hist_enabled" = "1" ]; then
++	mkdir -p "$(dirname "$hist_path")"
++
++	json_init
++	json_add_string timestamp "$ts"
++	json_add_int epoch "$finished"
++	json_add_string interface "$iface"
++	json_add_object server
++		[ -n "$srv_id" ] && json_add_int id "$srv_id"
++		json_add_string name "$srv_name"
++		json_add_string url "$srv_url"
++	json_close_object
++	[ -n "$family" ] && json_add_string family "$family"
++	[ -n "$proto" ] && json_add_string proto "$proto"
++	json_add_double download_mbps "$download"
++	json_add_double upload_mbps "$upload"
++	json_add_double ping_ms "$ping"
++	json_add_double jitter_ms "$jitter"
++	printf '%s\n' "$(json_dump)" >> "$hist_path"
++
++	# Retention. The epoch above makes this an integer comparison, so no date(1)
++	# runs here -- a year of history is thousands of lines and forking once per
++	# line is not something a router should be asked to do.
++	days=${hist_retention%d}
++	case "$days" in
++	''|*[!0-9]*) days=0 ;;
++	esac
++	if [ "$days" -gt 0 ]; then
++		cutoff=$(( finished - days * 86400 ))
++
++		# Compacting rewrites the whole file, so it happens in batches rather
++		# than whenever a single line falls out. Past the retention window every
++		# run expires something, and rewriting on each of them would push about
++		# a gigabyte a year through the flash instead of a few megabytes. The
++		# file therefore holds somewhat more than the window, and is trimmed
++		# once enough has accumulated to be worth the write.
++		# jshn writes '"epoch": 175...' with a space, so the match is
++		# tolerant and the digits are extracted rather than offset-counted.
++		expired=$(awk -v c="$cutoff" '
++			match($0, /"epoch":[[:space:]]*[0-9]+/) {
++				v = substr($0, RSTART, RLENGTH); gsub(/[^0-9]/, "", v)
++				if (v + 0 < c) n++
++			}
++			END { print n + 0 }
++		' "$hist_path")
++		total=$(wc -l < "$hist_path")
++
++		if [ "$expired" -ge 50 ] || [ "$expired" -ge $(( total / 2 )) ] && [ "$expired" -gt 0 ]; then
++			tmp="$hist_path.$$"
++			awk -v c="$cutoff" '
++				match($0, /"epoch":[[:space:]]*[0-9]+/) {
++					v = substr($0, RSTART, RLENGTH); gsub(/[^0-9]/, "", v)
++					if (v + 0 < c) next
++				}
++				{ print }
++			' "$hist_path" > "$tmp" && mv "$tmp" "$hist_path"
++		fi
++	fi
++fi
++
++write_state 0 "" "" "$finished" ""
++
++# Refresh the server cache after the run, so the next one starts instantly:
++# at most one list download a day, and the choice is the server this run
++# actually used, looked up by the name the report carries.
++if [ "$cache_fresh" = 0 ]; then
++	if uclient-fetch -q -T 15 -O "$LIST_CACHE.tmp" "$LIST_URL" 2>/dev/null \
++		&& [ -s "$LIST_CACHE.tmp" ]; then
++		mv "$LIST_CACHE.tmp" "$LIST_CACHE"
++		printf '%s\n' "$LIST_URL" > "$LIST_CACHE.src"
++	else
++		rm -f "$LIST_CACHE.tmp"
++	fi
++	if [ -s "$LIST_CACHE" ] && [ -n "$srv_name" ]; then
++		new_id=$(LIST="$LIST_CACHE" NAME="$srv_name" ucode -e '
++			let fs = require("fs");
++			let list = json(fs.readfile(getenv("LIST")) || "[]");
++			for (s in list)
++				if (s.name == getenv("NAME")) { print(s.id); break; }
++		' 2>/dev/null)
++		case "$new_id" in
++		''|*[!0-9]*) ;;
++		*) atomic_write "$CHOICE_CACHE" "$(date +%s) $new_id" ;;
++		esac
++	fi
++fi
++logger -t librespeed "measurement done: ${download} Mbps down, ${upload} Mbps up"
++exit 0
+diff --git a/utils/librespeed-common/files/librespeed.config b/utils/librespeed-common/files/librespeed.config
+new file mode 100644
+index 0000000..3fa1afa
+--- /dev/null
++++ b/utils/librespeed-common/files/librespeed.config
+@@ -0,0 +1,18 @@
++config librespeed 'main'
++	option interface 'wan'
++	option server 'auto'
++	option scheme 'auto'
++	option server_list ''
++
++config librespeed 'schedule'
++	option enabled '0'
++	option interval '1d'
++	option days '*'
++	option hours '2-5'
++
++config librespeed 'history'
++	option enabled '1'
++	option path '/tmp/librespeed/history.jsonl'
++	option retention '30d'
++	option archive_path ''
++	option archive_retention '365d'
+diff --git a/utils/librespeed-common/files/librespeed.init b/utils/librespeed-common/files/librespeed.init
+new file mode 100644
+index 0000000..a1a87d6
+--- /dev/null
++++ b/utils/librespeed-common/files/librespeed.init
+@@ -0,0 +1,148 @@
++#!/bin/sh /etc/rc.common
++# Keeps the scheduled-measurement cron entry in step with UCI. There is no
++# daemon here: measurements are one-shot runs of librespeed-run, and the rpcd
++# interface needs no service of its own.
++
++START=95
++USE_PROCD=1
++
++CRONTAB=/etc/crontabs/root
++RUN=/usr/libexec/librespeed-run
++AGG=/usr/libexec/librespeed-aggregate
++
++# Builds the cron time fields from UCI. For sub-daily intervals `hours`
++# restricts when measurements may run; for a daily one it is the window a
++# random time is drawn from, drawn here at sync time. That keeps the herd
++# apart -- every router lands on its own minute -- without any process
++# sleeping through the night, at the cost of re-drawing on every reload.
++# Every comma-separated part must be a number or an ascending range within
++# [0, max]; the caller already reduced the alphabet to digits, commas and
++# dashes.
++valid_field() {
++	local val="$1" max="$2" part a b oifs="$IFS"
++	IFS=','
++	for part in $val; do
++		IFS="$oifs"
++		a=${part%-*}; b=${part#*-}
++		# Each half on its own: concatenated, '5-' and '-5' hide their empty
++		# side and the arithmetic below would print a shell error where the
++		# caller promises a silent fallback.
++		case "$a" in ''|*[!0-9]*) return 1 ;; esac
++		case "$b" in ''|*[!0-9]*) return 1 ;; esac
++		[ "$a" -le "$max" ] && [ "$b" -le "$max" ] && [ "$a" -le "$b" ] || return 1
++	done
++	IFS="$oifs"
++	return 0
++}
++
++cron_expr() {
++	local interval="$1" days="$2" hours="$3"
++	local start end m h v
++
++	case "$interval" in
++	*m)
++		v=${interval%m}
++		case "$v" in ''|0|*[!0-9]*) return 1 ;; esac
++		[ "$v" -le 59 ] || return 1
++		echo "*/$v ${hours:-*} * * $days"
++		;;
++	*h)
++		v=${interval%h}
++		case "$v" in ''|0|*[!0-9]*) return 1 ;; esac
++		[ "$v" -le 23 ] || return 1
++		if [ -n "$hours" ]; then
++			echo "0 $hours/$v * * $days"
++		else
++			echo "0 */$v * * $days"
++		fi
++		;;
++	1d|24h)
++		start=${hours%-*}; end=${hours#*-}
++		[ -n "$hours" ] || { start=0; end=23; }
++		# A window wrapping midnight (22-4) is not supported; treat it as the
++		# single starting hour rather than guessing.
++		[ "$end" -ge "$start" ] 2>/dev/null || end=$start
++		# Time xor pid as the seed: seconds-granular srand() alone would give
++		# two syncs in the same second the same draw.
++		set -- $(awk -v a="$start" -v b="$end" -v s="$(( $(date +%s) ^ $$ ))" 'BEGIN {
++			srand(s)
++			printf "%d %d", int(rand() * 60), a + int(rand() * (b - a + 1))
++		}')
++		echo "$1 $2 * * $days"
++		;;
++	*)
++		return 1
++		;;
++	esac
++}
++
++restart_cron() {
++	# Unconditional: on a stock system the crontab dir starts empty, so crond
++	# is not running at all -- restart starts a stopped procd service, and a
++	# guard on "running" would mean the schedule never fires until reboot.
++	/etc/init.d/cron restart >/dev/null 2>&1
++	return 0
++}
++
++sync_cron() {
++	local enabled interval days hours expr hist_enabled archive_path
++
++	config_load librespeed
++	config_get_bool enabled schedule enabled 0
++	config_get interval schedule interval 1d
++	config_get days schedule days '*'
++	config_get hours schedule hours ''
++	config_get_bool hist_enabled history enabled 1
++	config_get archive_path history archive_path ''
++
++	# These end up verbatim in root's crontab, so anything unexpected becomes
++	# the harmless default rather than a cron field it was not meant to be.
++	# Values are checked as well as characters: '99' is made of digits, but
++	# as an hour it would turn a daily schedule into an hourly one.
++	case "$days" in *[!0-9,-]*|'') days='*' ;; esac
++	if [ "$days" != '*' ] && ! valid_field "$days" 6; then
++		days='*'
++	fi
++	case "$hours" in *[!0-9-]*) hours='' ;; esac
++	if [ -n "$hours" ] && ! valid_field "$hours" 23; then
++		hours=''
++	fi
++
++	mkdir -p "${CRONTAB%/*}"
++	touch "$CRONTAB"
++	sed -i "\\#$RUN#d;\\#$AGG#d" "$CRONTAB"
++
++	# The day completes at midnight; five past, it is reduced to one archive
++	# line. A missed run costs nothing to catch up: raw lives in RAM, so after
++	# a power cut there is nothing left to aggregate anyway.
++	if [ "$hist_enabled" = 1 ] && [ -n "$archive_path" ]; then
++		echo "5 0 * * * $AGG" >> "$CRONTAB"
++	fi
++
++	if [ "$enabled" = 1 ]; then
++		if expr=$(cron_expr "$interval" "$days" "$hours"); then
++			echo "$expr $RUN" >> "$CRONTAB"
++		else
++			logger -t librespeed "unsupported schedule interval '$interval'"
++		fi
++	fi
++
++	restart_cron
++}
++
++start_service() {
++	sync_cron
++}
++
++stop_service() {
++	sed -i "\\#$RUN#d;\\#$AGG#d" "$CRONTAB"
++	restart_cron
++}
++
++service_triggers() {
++	procd_add_reload_trigger "librespeed"
++}
++
++reload_service() {
++	sync_cron
++}
+diff --git a/utils/librespeed-common/files/librespeed.uc b/utils/librespeed-common/files/librespeed.uc
+new file mode 100644
+index 0000000..fee8b97
+--- /dev/null
++++ b/utils/librespeed-common/files/librespeed.uc
+@@ -0,0 +1,357 @@
++#!/usr/bin/env ucode
++// ubus interface for LibreSpeed measurements.
++//
++// Runs inside rpcd, which is exactly why it never measures anything itself: a
++// measurement takes tens of seconds and would stall rpcd's event loop -- and
++// with it every rpcd consumer on the system. Anything long-lived is handed to
++// librespeed-run as a detached process.
++
++'use strict';
++
++import { open, readfile, stat } from 'fs';
++import { cursor } from 'uci';
++
++const STATE_DIR = '/tmp/librespeed';
++const STATE = `${STATE_DIR}/state.json`;
++const RESULT = `${STATE_DIR}/result.json`;
++const LOCK = '/var/lock/librespeed.lock';
++const RUN = '/usr/libexec/librespeed-run';
++
++function read_json(path) {
++	const text = readfile(path);
++
++	if (text == null)
++		return null;
++
++	let value = null;
++
++	try {
++		value = json(text);
++	}
++	catch (e) {
++		value = null;
++	}
++
++	return value;
++}
++
++// The process group of a pid, read from /proc: the runner is spawned detached
++// (start-stop-daemon -b or setsid), so its group holds the whole measurement
++// tree and nothing else. Parsed after the comm field's closing parenthesis,
++// the one place a process can put spaces.
++function pgid_of(pid) {
++	const st = readfile(`/proc/${pid}/stat`);
++
++	if (!st)
++		return 0;
++
++	const f = split(trim(substr(st, rindex(st, ')') + 1)), ' ');
++
++	return int(f[2] ?? 0);
++}
++
++// The lock says whether a measurement runs, not a field in a file: a process
++// that dies takes its lock with it, so there is no stale state to age out.
++function is_running() {
++	const f = open(LOCK, 'r');
++
++	if (!f)
++		return false;
++
++	const acquired = f.lock('xn');
++
++	if (acquired)
++		f.lock('u');
++
++	f.close();
++
++	return !acquired;
++}
++
++function config_get(uci, section, option, fallback) {
++	const v = uci.get('librespeed', section, option);
++
++	return (v == null || v == '') ? fallback : v;
++}
++
++// Next occurrences of the drawn cron line, computed here rather than in the
++// browser: the schedule fires in the router's timezone, and the browser may
++// well sit in another one. Understands only the shapes librespeed.init
++// emits: numbers, ranges, ranges with a step, star, and comma lists.
++// Hoisted: ucode recompiles a regex literal on every evaluation, and these
++// two dominate cron_next's cost inside rpcd, which must never stall.
++const CRON_STEP = /^(.+)\/([0-9]+)$/;
++const CRON_RANGE = /^([0-9]+)-([0-9]+)$/;
++
++function cron_next(line, count) {
++	const f = split(trim(line ?? ''), /\s+/);
++
++	if (length(f) < 5)
++		return [];
++
++	const match_field = function(pat, val) {
++		for (let part in split(pat, ',')) {
++			let step = 1;
++			let m = match(part, CRON_STEP);
++
++			if (m) {
++				part = m[1];
++				step = int(m[2]);
++			}
++
++			let a, b;
++
++			if (part == '*') {
++				a = 0;
++				b = 59;
++			}
++			else {
++				m = match(part, CRON_RANGE);
++				if (m) {
++					a = int(m[1]);
++					b = int(m[2]);
++				}
++				else {
++					a = int(part);
++					b = a;
++				}
++			}
++
++			if (val >= a && val <= b && (val - a) % step == 0)
++				return true;
++		}
++
++		return false;
++	};
++
++	const out = [];
++	let t = time();
++	t -= t % 60;
++
++	// A miss skips the rest of the day or hour instead of walking its
++	// minutes; that keeps this cheap inside rpcd's event loop, and cheap
++	// enough for a five-week horizon, which a weekly schedule needs to
++	// fill three rows where eight days could not. The day jump aims at
++	// 23:00, not midnight: it is computed in local minutes but applied as
++	// real ones, and across a spring-forward that lands an hour long --
++	// from 23:00 the hour branch walks the last hour and cannot overshoot
++	// into minutes that were never examined.
++	for (let i = 0; i < 35 * 24 * 60 && length(out) < count; ) {
++		t += 60;
++		const lt = localtime(t);
++		let skip;
++
++		// % 7 folds both weekday conventions onto cron's 0-6 with Sunday 0.
++		if (!match_field(f[4], lt.wday % 7)) {
++			skip = (24 - lt.hour) * 60 - lt.min - 60;
++			if (skip <= 0)
++				skip = 60 - lt.min;
++		}
++		else if (!match_field(f[1], lt.hour))
++			skip = 60 - lt.min;
++		else {
++			if (match_field(f[0], lt.min))
++				push(out, t);
++			i++;
++			continue;
++		}
++
++		t += (skip - 1) * 60;
++		i += skip;
++	}
++
++	return out;
++}
++
++const methods = {
++	start: {
++		call: function() {
++			if (is_running())
++				return { error: 'already running' };
++
++			if (!stat(RUN))
++				return { error: 'not installed' };
++
++			// Detached: the frontend polls status instead of waiting here.
++			system(`start-stop-daemon -S -b -x ${RUN} >/dev/null 2>&1 || ( setsid ${RUN} >/dev/null 2>&1 & )`);
++
++			return { started: true };
++		}
++	},
++
++	stop: {
++		call: function() {
++			const st = read_json(STATE);
++
++			// Kill the whole process group, not just the wrapper shell:
++			// librespeed-cli and the sampler must die with it, or a "stopped"
++			// answer would leave the measurement running on inherited fds.
++			// busybox kill takes the negative pgid without `--`.
++			if (is_running() && st?.pid) {
++				const pg = pgid_of(int(st.pid));
++
++				if (pg > 0)
++					system(`kill -TERM -${pg} 2>/dev/null`);
++				else
++					system(`kill -TERM ${int(st.pid)} 2>/dev/null`);
++			}
++
++			return { stopped: true };
++		}
++	},
++
++	status: {
++		call: function() {
++			const st = read_json(STATE) ?? {};
++
++			if (is_running()) {
++				const out = { running: true, phase: st.phase ?? '' };
++
++				if (st.pid)
++					out.pid = int(st.pid);
++				if (st.started) {
++					out.started = int(st.started);
++					// Elapsed is computed here, on the clock that stamped
++					// started: the browser's clock may sit anywhere.
++					out.elapsed = time() - int(st.started);
++				}
++				if (st.mbps != null)
++					out.mbps = st.mbps + 0.0;
++				if (st.progress != null)
++					out.progress = int(st.progress);
++
++				return out;
++			}
++
++			const out = { running: false, last_error: st.last_error ?? '' };
++
++			if (st.last_finished)
++				out.last_finished = int(st.last_finished);
++
++			return out;
++		}
++	},
++
++	result: {
++		call: function() {
++			return read_json(RESULT) ?? {};
++		}
++	},
++
++	// Contract: one response comes from exactly one source. A range that fits
++	// the raw retention window returns raw measurements; an older range is
++	// served from the daily archive at 1d resolution (completed days only, so
++	// today is absent there). The two never mix in one response --
++	// `resolution` names the source, and a consumer comparing two windows
++	// must compare like with like.
++	history: {
++		args: { from: 0, to: 0, limit: 0 },
++		call: function(request) {
++			const from = int(request.args?.from ?? 0);
++			const to = int(request.args?.to ?? 0);
++			const limit = int(request.args?.limit ?? 0);
++
++			const uci = cursor();
++			const raw_path = config_get(uci, 'history', 'path',
++				`${STATE_DIR}/history.jsonl`);
++			const archive_path = config_get(uci, 'history', 'archive_path', '');
++			const raw_days = int(config_get(uci, 'history', 'retention', '30d')) || 30;
++			uci.unload('librespeed');
++
++			// Ranges the raw window can answer come from raw; anything reaching
++			// further back is served from the daily archive when one is kept.
++			// The hour of slack keeps the boundary request -- "the last 30
++			// days" against a 30-day window -- from flapping between sources
++			// over clock skew.
++			let resolution = 'raw';
++			let path = raw_path;
++
++			if (archive_path != '' && stat(archive_path) &&
++			    (from == 0 || from < time() - raw_days * 86400 - 3600)) {
++				resolution = '1d';
++				path = archive_path;
++			}
++
++			const entries = [];
++			const f = open(path, 'r');
++
++			if (f) {
++				for (let line = f.read('line'); length(line); line = f.read('line')) {
++					let e = null;
++
++					try {
++						e = json(line);
++					}
++					catch (err) {
++						continue;
++					}
++
++					if (from > 0 && int(e?.epoch ?? 0) < from)
++						continue;
++					if (to > 0 && int(e?.epoch ?? 0) > to)
++						continue;
++
++					push(entries, e);
++				}
++
++				f.close();
++			}
++
++			// Newest N, still oldest first.
++			const kept = (limit > 0 && length(entries) > limit)
++				? slice(entries, -limit) : entries;
++
++			return { resolution: resolution, entries: kept };
++		}
++	},
++
++	config: {
++		call: function() {
++			const uci = cursor();
++
++			// The drawn schedule lives in the crontab, not in UCI: for a daily
++			// interval the time is picked at sync. Handing the line out lets
++			// the frontend show when measurements will actually run.
++			let cron = '';
++			const cf = open('/etc/crontabs/root', 'r');
++
++			if (cf) {
++				for (let line = cf.read('line'); length(line); line = cf.read('line'))
++					if (index(line, '/usr/libexec/librespeed-run') >= 0)
++						cron = trim(line);
++				cf.close();
++			}
++
++			const out = {
++				interface: config_get(uci, 'main', 'interface', 'wan'),
++				server: config_get(uci, 'main', 'server', 'auto'),
++				scheme: config_get(uci, 'main', 'scheme', 'auto'),
++				server_list: config_get(uci, 'main', 'server_list', ''),
++				schedule: {
++					// What the crontab holds, not what UCI intends: a
++					// hand-set 'true' satisfies the init script's bool but
++					// not a string compare, and the page would say No while
++					// cron fires. The line is the one source of truth.
++					enabled: cron != '',
++					interval: config_get(uci, 'schedule', 'interval', '1d'),
++					days: config_get(uci, 'schedule', 'days', '*'),
++					hours: config_get(uci, 'schedule', 'hours', ''),
++					cron: cron,
++					next_runs: cron != '' ? cron_next(cron, 3) : []
++				},
++				history: {
++					enabled: config_get(uci, 'history', 'enabled', '1') != '0',
++					path: config_get(uci, 'history', 'path',
++						`${STATE_DIR}/history.jsonl`),
++					retention: config_get(uci, 'history', 'retention', '30d')
++				}
++			};
++
++			uci.unload('librespeed');
++
++			return out;
++		}
++	}
++};
++
++return { librespeed: methods };
+diff --git a/utils/librespeed-common/test.sh b/utils/librespeed-common/test.sh
+new file mode 100755
+index 0000000..bc33849
+--- /dev/null
++++ b/utils/librespeed-common/test.sh
+@@ -0,0 +1,35 @@
++#!/bin/sh
++# The package ships scripts and an rpcd plugin, no binary of its own, so the
++# generic --version probe cannot apply; check the installed pieces instead.
++
++fail() { echo "FAIL: $1"; exit 1; }
++
++[ -x /usr/libexec/librespeed-run ] || fail "librespeed-run not installed"
++[ -x /usr/libexec/librespeed-aggregate ] || fail "librespeed-aggregate not installed"
++[ -f /usr/share/rpcd/ucode/librespeed.uc ] || fail "rpcd plugin not installed"
++[ -f /etc/config/librespeed ] || fail "UCI config not installed"
++[ -x /etc/init.d/librespeed ] || fail "init script not installed"
++
++sh -n /usr/libexec/librespeed-run || fail "librespeed-run does not parse"
++/usr/libexec/librespeed-run --version | grep librespeed-common \
++	|| fail "librespeed-run --version"
++/usr/libexec/librespeed-aggregate --version | grep librespeed-common \
++	|| fail "librespeed-aggregate --version"
++sh -n /etc/init.d/librespeed || fail "init script does not parse"
++
++# The plugin file has no side effects at load time: it defines its methods
++# and returns them. Run as a file, the way rpcd loads it -- include() cannot
++# be used here, it rejects the module import statements the plugin needs.
++ucode /usr/share/rpcd/ucode/librespeed.uc >/dev/null \
++	|| fail "rpcd plugin does not load"
++
++# Retention must recognise epoch as jshn actually writes it -- with a space
++# after the colon. The fixture comes from json_dump itself, so the check
++# breaks if either side changes shape.
++line=$(. /usr/share/libubox/jshn.sh; json_init; json_add_int epoch 1; json_dump) \
++	|| fail "jshn not usable"
++echo "$line" | awk 'match($0, /"epoch":[[:space:]]*[0-9]+/) { ok = 1 }
++	{ print }
++	END { exit !ok }' || fail "retention regex does not match jshn output"
++
++echo "librespeed-common: installed files OK"
+diff --git a/utils/sane-backends/Makefile b/utils/sane-backends/Makefile
+index e60a530..cabb652 100644
+--- a/utils/sane-backends/Makefile
++++ b/utils/sane-backends/Makefile
+@@ -129,7 +129,7 @@ $(call Package/sane-backends/Default)
+   CATEGORY:=Utilities
+   DEPENDS:=+libsane
+   TITLE+= (network daemon)
+-  USERID:=saned:scanner
++  USERID:=saned:scanner=47
+ endef
+ 
+ define Package/sane-daemon/description

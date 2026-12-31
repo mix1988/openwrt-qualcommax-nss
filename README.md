@@ -10,7 +10,8 @@
 - **NSS 补丁栈**：`package/kernel/mac80211/patches/nss/` 共 125 个补丁，比上游 qosmio 的 98 个净增 27 个，相关适配包括 IPQ50xx 双 radio、AP_VLAN、WDS 等。
 - **安全与稳定**：软件包安全升级、Linux 6.18.71 内核基线并回移 50 条内核 CVE，mac80211 6.18.67 并回移 10 条无线 CVE（另 3 条内核 CVE 经源码核实不适用），以及内存调优和 coldboot 根因分析。
 - **内核/mac80211 补丁告警清零**：全栈 1,134 次应用中的 917 条 patch 告警逐条复核并全部清零；修复 999-906/999-907/371 的 4 处 hunk 错位与 984/0902 的格式缺陷，37 个 fuzz 补丁重生成上下文，163 个补丁的 603 条仅 offset hunk 做了机械行号刷新，最终 0 fuzz、0 offset、0 失败，补丁栈 `.rej=0`、`.orig=0`。
-- **包层补丁告警清零（已重编验证）**：2026-12-31 验证编译暴露 5 个包 / 22 个包补丁的 40 条诊断（3 条格式告警，37 条 hunk 告警：32 条纯 offset、5 条含 fuzz 且其中 1 条同时 offset），已全部根因修复；修复后清理 5 个受影响包并重编 `xiaomi_cr880x`，117 个补丁全部重新应用、0 补丁告警、`.orig/.rej=0`，产物 sha256 校验通过。日志仍有非补丁类上游/工具链 warning，详见工程记录 §8.9。
+- **包层补丁告警清零（已重编验证）**：2026-12-31 验证编译暴露 5 个包 / 22 个包补丁的 40 条诊断（3 条格式告警，37 条 hunk 告警：32 条纯 offset、5 条含 fuzz 且其中 1 条同时 offset），已全部根因修复；修复后清理 5 个受影响包并重编 `xiaomi_cr880x`，117 个补丁全部重新应用、0 补丁告警、`.orig/.rej=0`，产物 sha256 校验通过。当时日志仍有非补丁类上游/工具链 warning，随后已在独立一轮中根因清零并重编验证（见下条与工程记录 §8.10）。
+- **既有非补丁类 warning 根因清零（181 条目标口径，clean 重编验证）**：对上一轮 r2 日志的 181 条非补丁类 warning（Makefile 依赖 47、modpost 描述 90、iproute2 UAPI 宏重定义 23、ninja 6、ppp libtool 6、ld.bfd 2、kmod 空包 2、make jobserver 2、libmnl #warning 1、kconf format-overflow 2）和旧全量 577 条既有编译器 warning 逐类根因修复；回移 OpenWrt package-metadata 自引用 rank 修复，并清空整个 KERNEL_BUILD_DIR 后执行 `./build-ver.sh xiaomi_cr880x 20261231 cleanwifi` 完整重编。最终 clean 日志中 181 类、编译器 `[-W]`、patch 应用告警与 fatal 均为 0；93 个主 `.ko` 的 `description=` 全部保留。日志另有 72 条非本轮口径的 autotools/libtool/configure/时钟工具提示，以及 1 条 msd_lite CMake CMP0177 开发提示和 2 条 FIT dtc 配置命名提示（均未用 `-Wno`/过滤屏蔽；后两类不在原 75 行脚本口径内），详见工程记录 §8.10。未刷机。
 - **附加组件**：`gh-ipopt`（GitHub IP 优选）、`q6dumpd`（Q6 固件崩溃转储守护）与 fullcone 支持。
 
 ## 支持与实测状态
@@ -29,12 +30,12 @@
 | 组件 | 版本 |
 |---|---|
 | Linux | 6.18.71（50 条内核 CVE 回移；3 条经源码核实不适用） |
-| mac80211 / backports | 6.18.67（296 个补丁，含 10 条无线 CVE 回移） |
+| mac80211 / backports | 6.18.67（297 个补丁，含 10 条无线 CVE 回移） |
 | NSS | 12.5（qca-nss-drv / qca-nss-dp / qca-nss-ecm） |
 | OpenWrt | 25.12 系列（qosmio `swconfig-6.18` 分支） |
 | 交换 | SSDK / swconfig（非 DSA） |
 
-> **验证范围**：已复核 2026-12-16–12-30 的 1,174 条 linux-cve-announce 公告；Linux 6.18.71 与上述 CVE 回移、内核/mac80211 的 917 条补丁告警以及包层 22 个补丁的 40 条诊断均已完成源码/补丁级复核并清零（补丁栈 `.rej=0`、`.orig=0`，1,134 次内核/mac80211 应用及 117 次包补丁应用均 0 失败）。2026-12-31 首次 `xiaomi_cr880x` / `20261231` / `cleanwifi` 验证编译暴露了上述包层诊断；修复后清理 5 个受影响包并再次执行 `./build-ver.sh xiaomi_cr880x 20261231 cleanwifi`，编译成功：117 个补丁全部重新应用，补丁告警 0、`.orig/.rej=0`，`sha256sum -c` 通过。**未刷机、未实机验证**；正式构建日志仍有 181 条非补丁类历史 warning（如 90 条 modpost `missing MODULE_DESCRIPTION()` 等，详见工程记录 §8.9），本轮未处理该范围。支持与实测状态表仍对应 6.18.68 已发布基线。
+> **验证范围**：已复核 2026-12-16–12-30 的 1,174 条 linux-cve-announce 公告；Linux 6.18.71 与上述 CVE 回移、内核/mac80211 的 917 条补丁告警以及包层 22 个补丁的 40 条诊断均已完成源码/补丁级复核并清零（补丁栈 `.rej=0`、`.orig=0`，1,134 次内核/mac80211 应用及 117 次包补丁应用均 0 失败）。2026-12-31 首次 `xiaomi_cr880x` / `20261231` / `cleanwifi` 验证编译暴露了上述包层诊断；修复后清理 5 个受影响包并再次执行 `./build-ver.sh xiaomi_cr880x 20261231 cleanwifi`，编译成功：117 个补丁全部重新应用，补丁告警 0、`.orig/.rej=0`，`sha256sum -c` 通过。**未刷机、未实机验证**；上一轮正式日志中的 181 条非补丁类 warning 与旧全量 577 条既有编译器 warning 已随后完成根因清零，并做了最终 clean 重编验证（181 类 0、编译器 `[-W]` 0；残留非范围工具提示及 CMake/FIT dtc 提示见 §8.10）。支持与实测状态表仍对应 6.18.68 已发布基线。
 
 ## 文档
 

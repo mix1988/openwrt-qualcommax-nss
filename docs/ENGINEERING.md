@@ -17,7 +17,7 @@
 
 > **已知限制**：eDPD / DPD 双频（2.4 GHz、5 GHz）尚未解决；详见 [§10.2](#102-已知限制)。
 
-> **当前源码分支状态（2026-12-31）**：测试分支 `kernel-6.18.71` 已完成 Linux 6.18.71 源码升级、扩展 CVE 复核，以及内核/mac80211 和包层补丁告警的根因清零：累计回移 50 条内核 CVE（53 个补丁）与 10 条无线 CVE（12 个补丁），3 条内核 CVE 经源码核实不适用；对 2026-12-16–12-30 的 1,174 条 linux-cve-announce 公告完成版本与 6.18.y 修复证据交叉检查。内核/mac80211 的 917 条 patch 告警已逐条清零：修复 4 处 hunk 错位，37 个 fuzz 补丁重生成上下文，163 个补丁的 603 条仅 offset hunk 按行号刷新；1,134 次应用 0 fuzz、0 offset、0 失败，完整补丁栈 `.rej=0`、`.orig=0`，最终源码树逐字节一致。2026-12-31 首次 `xiaomi_cr880x` / `20261231` / `cleanwifi` 验证编译暴露 5 个包 22 个补丁的 40 条诊断；这些诊断已根因修复（5 个包 117 个补丁完整重放 0 告警、源码一致），修复后清理受影响包并重编成功：117 个补丁重新应用 0 告警、`.orig/.rej=0`，产物 sha256 校验通过（正式日志仍有 181 条非补丁类历史 warning，详见 §8.9）。**未刷机、未实机验证，main 未动**；已发布并实测的固件仍是 6.18.68 基线。详见 §8.5–§8.9。
+> **当前源码分支状态（2026-12-31）**：测试分支 `kernel-6.18.71` 已完成 Linux 6.18.71 源码升级、扩展 CVE 复核，以及内核/mac80211 和包层补丁告警的根因清零：累计回移 50 条内核 CVE（53 个补丁）与 10 条无线 CVE（12 个补丁），3 条内核 CVE 经源码核实不适用；对 2026-12-16–12-30 的 1,174 条 linux-cve-announce 公告完成版本与 6.18.y 修复证据交叉检查。内核/mac80211 的 917 条 patch 告警已逐条清零：修复 4 处 hunk 错位，37 个 fuzz 补丁重生成上下文，163 个补丁的 603 条仅 offset hunk 按行号刷新；1,134 次应用 0 fuzz、0 offset、0 失败，完整补丁栈 `.rej=0`、`.orig=0`，最终源码树逐字节一致。2026-12-31 首次 `xiaomi_cr880x` / `20261231` / `cleanwifi` 验证编译暴露 5 个包 22 个补丁的 40 条诊断；这些诊断已根因修复（5 个包 117 个补丁完整重放 0 告警、源码一致），修复后清理受影响包并重编成功：117 个补丁重新应用 0 告警、`.orig/.rej=0`，产物 sha256 校验通过（当时的 181 条非补丁类 warning 已在 §8.10 完成根因清零；最终 clean 重编验证见 §8.10）。**未刷机、未实机验证，main 未动**；已发布并实测的固件仍是 6.18.68 基线。详见 §8.5–§8.10。
 
 ---
 
@@ -70,7 +70,7 @@ package/kernel/mac80211/patches/nss/
   ⇒ 净增 27 个（IPQ50xx 双 radio、AP_VLAN、WDS、mesh offload 等）
 ```
 
-全部 mac80211 补丁现为 296 个（新增 `patches/security/` 12 条无线 CVE 回移，`nss/` 仍为 125 个）。
+全部 mac80211 补丁现为 297 个（`patches/security/` 12 条无线 CVE 回移、`patches/build/006-fix-kconf-confdata-buffer-overflow.patch` 1 条 kconf warning 修复，`nss/` 仍为 125 个）。
 
 ### 1.4 安全加固（一次性完成，覆盖 25 个组件）
 
@@ -142,8 +142,8 @@ package/kernel/mac80211/patches/nss/
 
 | 组件 | 版本 | 说明 |
 |---|---|---|
-| **内核** | **6.18.71** | 源码级升级完成；回移 50 条内核 CVE（另 3 条经源码核实不适用）；53 个内核 CVE 补丁文件；内核/mac80211 的 917 条补丁告警及包层 22 个补丁的 40 条诊断全部清零（0 fuzz、0 offset、0 失败）；2026-12-31 首次 xiaomi_cr880x 验证编译暴露包层诊断，修复后再次编译成功（117 个补丁 0 告警、产物校验通过） |
-| **backports / mac80211** | **6.18.67** | 含 296 个补丁（`nss/` 125 个；`security/` 12 个无线 CVE 回移） |
+| **内核** | **6.18.71** | 源码级升级完成；回移 50 条内核 CVE（另 3 条经源码核实不适用）；53 个内核 CVE 补丁文件；内核/mac80211 的 917 条补丁告警及包层 22 个补丁的 40 条诊断全部清零（0 fuzz、0 offset、0 失败）；2026-12-31 首次 xiaomi_cr880x 验证编译暴露包层诊断，修复后再次编译成功（117 个补丁 0 告警、产物校验通过）；最终 clean 重编与 181/577 warning 清零见 §8.10 |
+| **backports / mac80211** | **6.18.67** | 含 297 个补丁（含本轮 `build/006`；`nss/` 125 个；`security/` 12 个无线 CVE 回移） |
 | **NSS 驱动** | 12.5 | qca-nss-drv（63 个补丁）/ qca-nss-dp / qca-nss-ecm |
 | **ath11k 固件** | WLAN.HK.2.7.0.1-01744 | `ath11k-firmware-ipq5018-qcn6122` |
 | **交换方案** | SSDK / swconfig | **非 DSA** |
@@ -513,7 +513,7 @@ ipq50xx QCA8337 DSA 回归           → 使用 SSDK/swconfig，DTS 中 DSA 节�
 #### 8.4.4 本轮不升级 mac80211 7.2
 
 - OpenWrt main 已使用 mac80211 **7.2**，但这是 2026-08-31 的大版本更新（`backports-v7.2` 发布于 2026-08-21），不是 6.18.71 的一部分；它带来 Wi-Fi 7/MLO 等栈变化与 API 改动。
-- 升级前本树 mac80211 有 284 个补丁（nss 125、ath11k 27 等），升级后为 296 个（新增 `security/` 12 条 CVE 回移）及本树自己的 NSS Kconfig 开关；若升 7.2 需要整体重基。且 7.2 的发布日期早于 6.18.69 安全批次，不能假定它包含那 10 条无线修复，仍需单独核对/回移。
+- 升级前本树 mac80211 有 284 个补丁（nss 125、ath11k 27 等），升级后为 296 个（新增 `security/` 12 条 CVE 回移；本轮 warning 清理又新增 `build/006`，当前共 297 个）及本树自己的 NSS Kconfig 开关；若升 7.2 需要整体重基。且 7.2 的发布日期早于 6.18.69 安全批次，不能假定它包含那 10 条无线修复，仍需单独核对/回移。
 - 结论：本轮保持 mac80211 6.18.67 + 10 条 CVE 补丁。7.2 作为后续独立项目，另行评估；详见归档 `mac80211-7.2-briefing.md` 与 HANDOFF §388.0。
 
 #### 8.4.5 验收标准
@@ -584,7 +584,60 @@ ipq50xx QCA8337 DSA 回归           → 使用 SSDK/swconfig，DTS 中 DSA 节�
 - **补丁**：日志中 117 个补丁全部重新应用（qca-ssdk 7、qca-nss-dp 4、qca-nss-drv 63、qca-nss-ecm 22、iproute2 21），补丁格式/hunk/fuzz/offset 告警为 0，失败 0；构建树 `.orig/.rej=0`；实际构建源码与上一轮 clean-source 重放 postimage 一致；`build-ver.sh` 自检通过（`reo_status_poll` 无、998 `0x5d8`=3、TID=1）；`sha256sum -c sha256sums` 全部 OK。
 - **产物**：`factory.ubi` 18,087,936 B SHA256 `9ebde0e455b38107f0decec8943b7c1b085af5be1528b29ca86c6547557fa7ba`；`sysupgrade.bin` 17,131,861 B SHA256 `0f7a1cee41050fdcfcf3508f480c3ee8a6d82e8172ecb4c11007da97e163e702`；`initramfs-uImage.itb` 17,029,760 B SHA256 `1f0f428d270ed23dc0a6ecabe2ff5e86774cd9521f7b6c60a925fb0d4cc0a853`；manifest 中 kernel 6.18.71、kmod-ath11k/kmod-mac80211 6.18.71.6.18.67-r1。详细哈希与归档：`E:\work\archive\kernel-6.18.71-build-20261231-r2\BUILD-RESULT-20261231-r2-xiaomi_cr880x.md`。
 - **warning 审计**：正式日志仍有 181 条 warning 类文本：90 条 modpost `missing MODULE_DESCRIPTION()`、47 条 OpenWrt Makefile 依赖告警、23 条 iproute2/musl UAPI 宏重定义、6 条 ninja jobserver、6 条 libtool、2 条 ld.bfd `-z retpolineplt`、2 条 kmod 空包、2 条 make jobserver、1 条 libnetlink `#warning`、2 条宿主 kconfig `confdata.c` format-overflow。上述类别都在上一轮全量日志中出现过（modpost 旧集合 93 个，本轮 90 个全部包含于旧集合；iproute2 宏重定义旧 29 条、本轮 23 条），没有新增告警类别；这些属于上游内核/工具链/构建元数据项，不是这 22 个补丁引入的告警。本轮是增量重建，未重编的其它软件包在上一轮全量日志中的既有编译器告警（如 403 条带 `-W` 的条目）不会在本轮重现，不能据此宣称全树所有 warning 为 0。
-- **边界**：修复后已重新编译成功，未刷机、未实机验证；`.config` 已恢复为开工前的 `cmcc_rax3000q / 20261229 / CONFIG_KERNEL_SLUB_DEBUG=y`，`main` 未动。是否进一步清除上述非补丁类 warning，需另立范围。
+- **边界**：修复后已重新编译成功，未刷机、未实机验证；`.config` 已恢复为开工前的 `cmcc_rax3000q / 20261229 / CONFIG_KERNEL_SLUB_DEBUG=y`，`main` 未动。上述 181 条已在后续 §8.10 完成根因清理并通过 clean 重编验证。
+
+
+### 8.10 既有非补丁类 warning 与旧全量编译器告警根因清零（181 + 577 目标口径，2026-12-31，clean 重编验证）
+
+**范围与最终结果**
+
+- 目标：上一轮 r2 正式日志的 **181 条非补丁类 warning**，以及旧全量日志 `build-xiaomi_cr880x-20261231.log` 中的 **577 条既有编译器 warning**。
+- 先在 `kernel-6.18.71`（base `f926da2d87` + 工作树改动）执行 `make target/linux/clean` 清空 `build_dir/target-aarch64_cortex-a53_musl/linux-qualcommax_ipq50xx`，再 clean `ucode`/`uhttpd`/`msd_lite`/`miniupnpd`，然后执行 `./build-ver.sh xiaomi_cr880x 20261231 cleanwifi`（普通版，`SLUB_DEBUG` 关闭）。构建时间 18:37:53–18:48:47 CST，rc=0，654 秒；最终日志 20,597 行，SHA256 `bd6143864e4801126748f4550f79c1522aaa721552620e070dc471fe5a5a9e72`。
+- 中间一次验证构建失败（18:22:32–18:28:35）：`linux-atm` 的 707 补丁同时修改生成的 `.c`，导致 flex 未重新生成、`qgen` 链接缺 `yywrap`。根因修复是 707 只改四个 `.l`（由 flex 生成 `.c`），随后 linux-atm 单项 clean+compile 通过，最终完整 clean 构建成功；失败日志与修复测试日志保留在 `r3-build/`。
+- 最终 `build-r3-final.log` 审计：181 类逐项 **全部 0**（Makefile 依赖 47、modpost description 90、iproute2 UAPI 重定义 23、ninja 6、ppp libtool 6、ld.bfd 2、kmod 空包 2、make jobserver 2、libmnl #warning 1、kconf confdata 2）；编译器 `[-W]` 告警 0；patch 应用告警 0；fatal/error 0。
+- 6 个旧告警包都在最终日志中实际重编：linux-atm、iptables、miniupnpd、mac80211、iproute2、ppp。93 个主 `.ko`（79 内核 + 4 QCA + 7 backports + gpio-button-hotplug/ovpn/qca-nss-pppoe）全部含 `description=`；`CONFIG_MODULE_STRIPPED=y` 保持，`module.h` 仍为 `MODULE_INFO(description, _description)`；构建树 `.orig/.rej=0`。
+- 构建由未提交工作树完成，产物 base-files 为 `2~f926da2d87`；随后改动提交为 `af2121f084`（构建/kernel warning 根因）与 `fbf14031af`（包层编译器 warning）。
+
+**181 类的根因与修复**
+
+| 类别 | 条数 | 根因/修复 |
+|---|---:|---|
+| Makefile 依赖 | 47 | 未导入 upstream hardware-support、缺 panthor firmware/kmod-lib-crc32c/kmod-echo、废弃的 crc32c/conntrack6 依赖；导入 `package/system/hardware-support`（含 scanner-support）与 `linux-firmware/arm.mk`，恢复 kmod 定义并修正 nat46/firewall/x86/jool/openvswitch/batman-adv/dahdi feed 依赖 |
+| modpost 描述 | 90 | `204-module_strip.patch` 把 `MODULE_DESCRIPTION()` 改成 `MODULE_INFO_STRIP`，在 `CONFIG_MODULE_STRIPPED=y` 下被裁掉；保留其 `MODULE_INFO`，其余 strip 行为不变，并给唯一真缺的 `swconfig.c` 加 `MODULE_DESCRIPTION("Switch configuration API")` |
+| iproute2 UAPI 重定义 + libmnl | 23 + 1 | 501 给 bundled sockios.h/if.h 加 `#ifndef`；所有 iproute2 变体 `+libmnl`、`HAVE_MNL:=y` |
+| ninja jobserver | 6 | `rules.mk` 不再把 GNU pipe jobserver 传给 ninja（`MAKEFLAGS=`） |
+| ppp libtool | 6 | staging DESTDIR 下 libtool `--finish` 为误报；仅 install 阶段加 `LIBTOOLFLAGS=--no-warnings`，编译/链接告警保留 |
+| ld.bfd retpoline | 2 | msd_lite 新增 001，只在 x86 探测 `-z retpolineplt` |
+| kmod 空包 | 2 | crypto-kpp 的 KCONFIG 改为实际启用 kpp.ko 的 `CONFIG_CRYPTO_KPP2`；kernel.mk 的 `kconfig_filter` 过滤所有显式 `=` 的 KCONFIG 项 |
+| make jobserver | 2 | subdir.mk 对 flags 含 `-j1` 的子 make 清 MAKEFLAGS；kernel-defaults.mk 的 Initramfs 递归配方加 `+` |
+| 构建阻断（额外发现） | — | 25.12 feed 的 provider rank 被 re-emit 进 `depends on` 形成自环（weechat/mpd）；回移 OpenWrt `87215b42ce`，并应用 weechat 上游冲突修复 |
+
+**旧全量 577 条目标编译器 warning**
+
+- linux-atm 452：补丁 702–714（702/703/704 + 705–714）；clean 构建额外暴露 `arpd/arp.c` 2 条 SIOCGSTAMP 重定义（补入 702）和两条宿主编译器告警（新增 715）。707 只改 `.l` 让 flex 生成 `.c`，确保 `200-no_libfl` 的 `yywrap` 进入生成代码。
+- iptables 96：810/820/830（inline、header/poll、NO_LEGACY guard）。
+- iproute2 24：501 + libmnl/HAVE_MNL 覆盖。
+- backports kconf 2：mac80211 006。miniupnpd 2：feed `net/miniupnpd/patches/001-miniupnpd-remove-unused-tmp_p.patch`。ppp 1：503。
+
+**残留工具提示与口径外 warning（不在 181/577 口径内）**
+
+- 按本轮审计脚本口径（匹配 `warning:` 或 `WARNING`），最终日志有 75 行 warning/WARNINGS 文本：其中 3 行是 `autoreconf: export WARNINGS=` 环境输出（不是告警）；其余 72 条为 35 条 libtool staging 通知（linux-atm 29、iptables 6）、20 条 linux-atm autoconf/automake 弃用提示、11 条 configure 提示、6 条 ppp 构建时宿主机时钟跳变产生的 Clock skew（`pptp.la`/`minconn_la-minconn.lo` 的 mtime 快 0.59/0.64 秒；构建仍完成且产物校验通过）。
+- 上述口径之外，日志还有 1 条 msd_lite 的 CMake CMP0177 开发者策略提示（`CMakeLists.txt:84`，带 3 行提示文本；旧全量日志与 r2 日志同样存在）和 2 条 FIT 生成时的 dtc `unit_address_vs_reg` 提示（`/configurations/config@mp02.1`，普通/initramfs 两个 ITB 各 1 条；来自 qualcommax 既有的 `DEVICE_DTS_CONFIG := config@mp02.1`，旧全量日志与 r2 日志同样存在）。这两类也不在 181/577 的口径内，且不是编译器 `[-W]` 告警。
+- 本轮没有为这些残留新增 `-Wno`、编译参数或日志过滤。CMake 项是上游 CMakeLists 对 4.2 新策略未作显式选择；dtc 项源于 FIT 配置节点命名约定，改节点名可能影响 U-Boot 按配置名选择启动项，在未刷机验证前不改。若要求日志全零，需要为旧 autotools/libtool staging/configure 以及 CMake/FIT 命名另立范围（FIT 配置名改动需实机启动验证）。
+
+**r3 产物与归档**
+
+- factory.ubi 18,087,936 B，SHA256 `8a55b08893c2827103294e0281be92a8359dd1866e152280e5cf7df5ccce8b66`。
+- sysupgrade.bin 17,142,101 B，SHA256 `18ed58cb59ee6eb8f30020936c835b9df74cbcada79fde78d564fd43c6264d71`。
+- initramfs-uImage.itb 17,038,144 B，SHA256 `78b818a30f32484a4d63c2bc03aa3229aec2632a35ed844ce8c45b77fb351ca7`。
+- manifest 7,985 B，SHA256 `6658c5eab6e64855dc4a4c96ed8bafd72fd3b837c74d6988dcad0d915a2c0e70`；kernel 6.18.71、kmod-ath11k/kmod-mac80211 6.18.71.6.18.67-r1。`sha256sum -c sha256sums` 全部 OK（8 个条目）。
+- `build-ver.sh` 自检：`reo_status_poll` 无、998 碎片修复 `0x000005d8`=3、TID 修复 `rx_tid[params->tid]`=1。日志、配置、分析、模块审计、产物在 `E:\work\archive\kernel-6.18.71-build-20261231-nonpatch-warn\r3-build\`；总报告为同目录的 `WARNINGS-CLEANUP-REPORT.md`。
+
+**feeds、配置与边界**
+
+- feeds 本地改动：packages 22 个文件（含原有 curl 3 文件）、routing 1、telephony 9，feed HEAD 均未变；完整 diff 在 `feeds-state/` 并随文档提交。NSS feed 的既有本地改动未动、未纳入本记录。
+- `.config` 已恢复为 HEAD 的 `cmcc_rax3000q / 20261229 / CONFIG_KERNEL_SLUB_DEBUG=y`；本次只构建 `xiaomi_cr880x` 普通版。未刷机、未实机验证。
+- 已知边界：hardware-support 导入只完成包/元数据闭环，旧 procd 仍不支持 `/etc/hotplug.json.d/*.json` glob，完整组归属迁移和 44 个 6.12 target 的同步未做；详见 `missing-deps-root-cause.md` §3.4。feeds 改动只在本地工作树，尚未提交到各自上游 feed。
 
 ---
 
@@ -646,7 +699,7 @@ grep -nE 'error:' /tmp/build-<机型>.log      # 真实错误（不要只看 tai
 | **cr881x / cmcc_rax3000q** | ✅ `slab_max_order=1` 已同步到两台机型的 DTS bootargs（三机型一致） |
 | **IPQ807x / 红米 AX6 实机验证** | 全部 IPQ807x 机型（含 `Device/redmi_ax6`）均未编译、未实机测试 |
 | **Mesh NSS offload（12.5 固件补丁）** | ⏳ **待评估移植**：本树已有基础 `ath11k` mesh offload 补丁，但当前 `.config` 中 `CONFIG_ATH11K_NSS_MESH_SUPPORT` 未设置、`ath.mk` 仍绑 `NSS_FIRMWARE_VERSION_11_4`；kuncy7 当前 std（12.5）/256m（12.2）镜像均已启用 mesh offload，并已有崩溃恢复与多跳修复补丁。先评估/移植其 12.x 依赖修正、相关补丁及内存成本，详见 HANDOFF §375.0。 |
-| **内核安全基线（6.18.68+7 → 6.18.71）** | ✅ **源码/补丁级完成，已重编验证（2026-12-31）**：已升级至 6.18.71；累计回移 50 条内核 CVE + 10 条无线 CVE（12 个补丁），3 条内核 CVE 经源码核实不适用；扩展复核覆盖 1,174 条公告且无缺证据漏网；内核/mac80211 的 917 条补丁告警与包层 22 个补丁的 40 条诊断已全部清零（内核 0 fuzz/0 offset/0 失败，包层 117 个补丁 0 告警；完整补丁栈 `.rej=0`、`.orig=0`）；2026-12-31 首次验证编译暴露包层诊断，修复后再次编译成功（产物校验通过；正式日志仍有 181 条非补丁类历史 warning，见 §8.9）。mac80211 保持 6.18.67。分支 `kernel-6.18.71` 已推送，未提交给 main。详见 §8.6–§8.9。 |
+| **内核安全基线（6.18.68+7 → 6.18.71）** | ✅ **源码/补丁级完成，已重编验证（2026-12-31）**：已升级至 6.18.71；累计回移 50 条内核 CVE + 10 条无线 CVE（12 个补丁），3 条内核 CVE 经源码核实不适用；扩展复核覆盖 1,174 条公告且无缺证据漏网；内核/mac80211 的 917 条补丁告警与包层 22 个补丁的 40 条诊断已全部清零（内核 0 fuzz/0 offset/0 失败，包层 117 个补丁 0 告警；完整补丁栈 `.rej=0`、`.orig=0`）；2026-12-31 首次验证编译暴露包层诊断，修复后再次编译成功（产物校验通过；当时的 181 条非补丁类 warning 已在 §8.10 完成根因清零并重编验证）。mac80211 保持 6.18.67。分支 `kernel-6.18.71` 已推送，未提交给 main。详见 §8.5–§8.10。 |
 
 ### 10.2 已知限制
 
