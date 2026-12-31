@@ -21,7 +21,7 @@ restores the build without touching any source file.
 Signed-off-by: OpenWrt qualcommax <dev@openwrt.org>
 --- a/make/linux_opt.mk
 +++ b/make/linux_opt.mk
-@@ -787,7 +787,7 @@
+@@ -787,6 +787,6 @@
  ####################################################################
  # 			cflags for LNX Modules-Style Makefile
  ####################################################################
@@ -29,4 +29,3 @@ Signed-off-by: OpenWrt qualcommax <dev@openwrt.org>
 +LNX_LOCAL_CFLAGS = $(MODULE_INC) $(MODULE_CFLAG) ${EXTRA_INC} $(EXTRA_CFLAGS) -DFALLTHROUGH
  export LNX_LOCAL_CFLAGS
  
- ####################################################################

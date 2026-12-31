@@ -1,6 +1,6 @@
 --- a/nss_dp_main.c
 +++ b/nss_dp_main.c
-@@ -837,6 +837,15 @@
+@@ -841,6 +841,15 @@
  			netdev_dbg(netdev, "Data plane set link up failed\n");
  			return;
  		}

@@ -1,6 +1,6 @@
 --- a/include/uapi/linux/pkt_sched.h
 +++ b/include/uapi/linux/pkt_sched.h
-@@ -119,6 +119,251 @@ enum {
+@@ -119,6 +119,251 @@
  
  #define TCA_STAB_MAX (__TCA_STAB_MAX - 1)
  
@@ -254,7 +254,7 @@
  struct tc_fifo_qopt {
 --- a/tc/Makefile
 +++ b/tc/Makefile
-@@ -77,6 +77,7 @@ TCMODULES += q_etf.o
+@@ -78,6 +78,7 @@
  TCMODULES += q_taprio.o
  TCMODULES += q_plug.o
  TCMODULES += q_ets.o

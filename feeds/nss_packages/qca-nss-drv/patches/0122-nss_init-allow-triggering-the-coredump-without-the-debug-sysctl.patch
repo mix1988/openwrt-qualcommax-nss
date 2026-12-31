@@ -12,7 +12,7 @@ action.
 
 --- a/nss_init.c
 +++ b/nss_init.c
-@@ -403,7 +403,7 @@ static int nss_coredump_handler(compat_const struct ctl_table *ctl, int write, v
+@@ -391,7 +391,7 @@
  		 * when NSS FW crashes, so OEM/ODM have a chance to use mdump
  		 * to dump crash dump (coredump) and send dump to us for analysis.
  		 */

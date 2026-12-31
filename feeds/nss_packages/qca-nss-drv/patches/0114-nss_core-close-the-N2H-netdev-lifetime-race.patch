@@ -69,11 +69,9 @@ manager is built.
 
 Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
 
-Index: qca-nss-drv-14.0.2026.04.10~d7ef98b1d3d31346981d3a1abff5152a206374af/nss_core.c
-===================================================================
---- qca-nss-drv-14.0.2026.04.10~d7ef98b1d3d31346981d3a1abff5152a206374af.orig/nss_core.c
-+++ qca-nss-drv-14.0.2026.04.10~d7ef98b1d3d31346981d3a1abff5152a206374af/nss_core.c
-@@ -402,6 +402,18 @@ void nss_core_unregister_subsys_dp(struc
+--- a/nss_core.c
++++ b/nss_core.c
+@@ -383,6 +383,18 @@
  	reg->ndev = NULL;
  	reg->features = 0;
  	reg->type = 0;
@@ -92,8 +90,8 @@ Index: qca-nss-drv-14.0.2026.04.10~d7ef98b1d3d31346981d3a1abff5152a206374af/nss_
  }
  
  /*
---- qca-nss-drv-14.0.2026.04.10~d7ef98b1d3d31346981d3a1abff5152a206374af.orig/nss_rmnet_rx.c
-+++ qca-nss-drv-14.0.2026.04.10~d7ef98b1d3d31346981d3a1abff5152a206374af/nss_rmnet_rx.c
+--- a/nss_rmnet_rx.c
++++ b/nss_rmnet_rx.c
 @@ -388,9 +388,7 @@
  		return NSS_TX_FAILURE_NOT_READY;
  	}
@@ -112,8 +110,8 @@ Index: qca-nss-drv-14.0.2026.04.10~d7ef98b1d3d31346981d3a1abff5152a206374af/nss_
  	dev_put(dev);
  
  	status = nss_rmnet_rx_handle_destroy_sync(handle);
---- qca-nss-drv-14.0.2026.04.10~d7ef98b1d3d31346981d3a1abff5152a206374af.orig/nss_virt_if.c
-+++ qca-nss-drv-14.0.2026.04.10~d7ef98b1d3d31346981d3a1abff5152a206374af/nss_virt_if.c
+--- a/nss_virt_if.c
++++ b/nss_virt_if.c
 @@ -489,9 +489,7 @@
  		return NSS_TX_FAILURE_NOT_READY;
  	}
