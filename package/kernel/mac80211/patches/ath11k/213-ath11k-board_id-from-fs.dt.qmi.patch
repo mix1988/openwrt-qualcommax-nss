@@ -24,12 +24,12 @@ Signed-off-by: mix1988 <44569027+mix1988@users.noreply.github.com>
 ---
 --- a/drivers/net/wireless/ath/ath11k/qmi.c
 +++ b/drivers/net/wireless/ath/ath11k/qmi.c
-@@ -7,3 +7,4 @@
+@@ -2259,3 +2259,4 @@
  	int r;
 +	u32 board_id;
  	char *fw_build_id;
  	int fw_build_id_mask_len;
-@@ -15,8 +16,36 @@
+@@ -2301,8 +2302,36 @@
  
 -	if (resp.board_info_valid)
 -		ab->qmi.target.board_id = resp.board_info.board_id;

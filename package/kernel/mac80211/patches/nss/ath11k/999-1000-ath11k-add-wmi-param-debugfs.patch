@@ -28,7 +28,7 @@ Signed-off-by: OpenWrt Board Support <bsp@localhost>
 ---
 --- a/drivers/net/wireless/ath/ath11k/debugfs.c
 +++ b/drivers/net/wireless/ath/ath11k/debugfs.c
-@@ -1313,6 +1313,84 @@
+@@ -1311,6 +1311,84 @@
  	.open = simple_open
  };
  
@@ -113,7 +113,7 @@ Signed-off-by: OpenWrt Board Support <bsp@localhost>
  static ssize_t ath11k_debug_dump_dbr_entries(struct file *file,
  					     char __user *user_buf,
  					     size_t count, loff_t *ppos)
-@@ -1859,6 +1937,10 @@
+@@ -1857,6 +1935,10 @@
  			    ar->debug.debugfs_pdev, ar,
  			    &fops_send_unit_test);
  

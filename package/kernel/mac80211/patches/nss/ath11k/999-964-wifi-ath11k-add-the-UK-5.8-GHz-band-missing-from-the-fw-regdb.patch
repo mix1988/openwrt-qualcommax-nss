@@ -50,7 +50,7 @@ wireless-regdb rule.
  static const struct ieee80211_regdomain ath11k_world_regd = {
  	.n_reg_rules = 3,
  	.alpha2 =  "00",
-@@ -512,6 +533,53 @@ ath11k_reg_ap_pwr_convert(enum ieee80211_ap_reg_power power_type)
+@@ -501,6 +522,53 @@ ath11k_reg_ap_pwr_convert(enum ieee80211_ap_reg_power power_type)
  	}
  }
  
@@ -104,7 +104,7 @@ wireless-regdb rule.
  struct ieee80211_regdomain *
  ath11k_reg_build_regd(struct ath11k_base *ab,
  		      struct cur_regulatory_info *reg_info,
-@@ -567,6 +635,8 @@ ath11k_reg_build_regd(struct ath11k_base *ab,
+@@ -556,6 +624,8 @@ ath11k_reg_build_regd(struct ath11k_base *ab,
  	if (reg_info->dfs_region == ATH11K_DFS_REG_ETSI)
  		num_rules += 2;
  
@@ -113,7 +113,7 @@ wireless-regdb rule.
  	new_regd =  kzalloc(sizeof(*new_regd) +
  			(num_rules * sizeof(struct ieee80211_reg_rule)),
  			GFP_ATOMIC);
-@@ -657,7 +727,7 @@ ath11k_reg_build_regd(struct ath11k_base *ab,
+@@ -646,7 +716,7 @@ ath11k_reg_build_regd(struct ath11k_base *ab,
  		}
  	}
  

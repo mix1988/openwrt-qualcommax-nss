@@ -30,7 +30,7 @@ which is the normal configuration on the SoCs this driver serves.
 Signed-off-by: OpenWrt qualcommax <dev@openwrt.org>
 --- a/drivers/net/wireless/ath/ath11k/ahb.c
 +++ b/drivers/net/wireless/ath/ath11k/ahb.c
-@@ -1020,12 +1020,21 @@
+@@ -1110,12 +1110,21 @@
  
  	ab_ahb->fw.dev = &pdev->dev;
  

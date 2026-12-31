@@ -22,7 +22,7 @@ Signed-off-by: Adriel Santos <adriel@adriel.eu>
 ---
 --- a/drivers/net/wireless/ath/ath11k/mac.c
 +++ b/drivers/net/wireless/ath/ath11k/mac.c
-@@ -7225,6 +7225,24 @@
+@@ -7258,6 +7258,24 @@
  		goto err;
  	}
  

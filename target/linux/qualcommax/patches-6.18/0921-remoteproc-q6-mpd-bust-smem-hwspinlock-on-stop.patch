@@ -22,7 +22,7 @@ unaffected.
 
 --- a/drivers/remoteproc/qcom_q6v5_mpd.c
 +++ b/drivers/remoteproc/qcom_q6v5_mpd.c
-@@ -222,6 +222,18 @@
+@@ -213,6 +213,18 @@
  	}
  	qcom_q6v5_unprepare(&wcss->q6);
  

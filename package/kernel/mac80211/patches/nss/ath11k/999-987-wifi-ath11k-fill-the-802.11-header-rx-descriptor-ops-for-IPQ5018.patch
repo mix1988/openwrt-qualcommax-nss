@@ -15,7 +15,7 @@ Refs: ADCDS/openwrt-xiaomi-ax3000t-rd03v2#47
 ---
 --- a/drivers/net/wireless/ath/ath11k/hw.c
 +++ b/drivers/net/wireless/ath/ath11k/hw.c
-@@ -1476,6 +1476,10 @@
+@@ -1493,6 +1493,10 @@
  	.rx_desc_get_mpdu_ppdu_id = ath11k_hw_qcn9074_rx_desc_get_mpdu_ppdu_id,
  	.rx_desc_set_msdu_len = ath11k_hw_qcn9074_rx_desc_set_msdu_len,
  	.rx_desc_get_attention = ath11k_hw_qcn9074_rx_desc_get_attention,

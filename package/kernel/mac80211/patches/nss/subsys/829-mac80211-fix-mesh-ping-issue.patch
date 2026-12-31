@@ -10,7 +10,7 @@ Signed-off-by: Aaradhana Sahu <quic_aarasahu@quicinc.com>
 
 --- a/net/mac80211/rx.c
 +++ b/net/mac80211/rx.c
-@@ -4697,16 +4697,14 @@
+@@ -4705,16 +4705,14 @@
  
  		break;
  	case NL80211_IFTYPE_MESH_POINT:
@@ -30,7 +30,7 @@ Signed-off-by: Aaradhana Sahu <quic_aarasahu@quicinc.com>
  	default:
  		goto clear;
  	}
-@@ -4928,10 +4926,7 @@
+@@ -4936,10 +4934,7 @@
  		u8 sa[ETH_ALEN];
  	} addrs __aligned(2);
  	struct ieee80211_sta_rx_stats *stats;
@@ -41,7 +41,7 @@ Signed-off-by: Aaradhana Sahu <quic_aarasahu@quicinc.com>
  	u32 encoded_rate;
  
  	/* for parallel-rx, we need to have DUP_VALIDATED, otherwise we write
-@@ -4982,37 +4977,6 @@
+@@ -4990,37 +4985,6 @@
  		snap_offs += IEEE80211_CCMP_HDR_LEN;
  	}
  
@@ -79,7 +79,7 @@ Signed-off-by: Aaradhana Sahu <quic_aarasahu@quicinc.com>
  	if (!ieee80211_vif_is_mesh(&rx->sdata->vif) &&
  	    !(status->rx_flags & IEEE80211_RX_AMSDU)) {
  		if (!pskb_may_pull(skb, snap_offs + sizeof(*payload)))
-@@ -5053,30 +5017,6 @@
+@@ -5061,30 +5025,6 @@
  			goto drop;
  
  		return true;

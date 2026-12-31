@@ -38,7 +38,7 @@ Signed-off-by: CR880x coldboot investigation <noreply@localhost>
 ---
 --- a/drivers/remoteproc/qcom_q6v5_wcss_sec.c
 +++ b/drivers/remoteproc/qcom_q6v5_wcss_sec.c
-@@ -12,6 +12,7 @@
+@@ -13,6 +13,7 @@
  #include <linux/of_reserved_mem.h>
  #include <linux/platform_device.h>
  #include <linux/soc/qcom/mdt_loader.h>
@@ -46,7 +46,7 @@ Signed-off-by: CR880x coldboot investigation <noreply@localhost>
  
  #include "qcom_common.h"
  #include "qcom_q6v5.h"
-@@ -22,6 +23,12 @@
+@@ -20,6 +21,12 @@
  
  #define WCSS_CRASH_REASON		421
  
@@ -59,7 +59,7 @@ Signed-off-by: CR880x coldboot investigation <noreply@localhost>
  #define WCSS_PAS_ID			0x6
  #define MPD_WCSS_PAS_ID			0xd
  
-@@ -78,6 +85,15 @@
+@@ -62,6 +69,15 @@
  	if (ret)
  		return ret;
  
@@ -75,7 +75,7 @@ Signed-off-by: CR880x coldboot investigation <noreply@localhost>
  	if (wcss->desc->use_tmelcom) {
  		struct tmel_sec_auth tsa;
  		struct tmel_qmp_msg tqm;
-@@ -136,6 +152,24 @@
+@@ -120,6 +136,24 @@
  
  	qcom_q6v5_unprepare(&wcss->q6);
  

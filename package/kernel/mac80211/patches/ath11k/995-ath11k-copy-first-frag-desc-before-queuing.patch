@@ -20,7 +20,7 @@ ath11k has the same code (openwrt-xiaomi-ax3000t-rd03v2 #55).
 ---
 --- a/drivers/net/wireless/ath/ath11k/dp_rx.c
 +++ b/drivers/net/wireless/ath/ath11k/dp_rx.c
-@@ -4476,6 +4476,21 @@
+@@ -3718,6 +3718,21 @@
  		goto out_unlock;
  	}
  
@@ -42,7 +42,7 @@ ath11k has the same code (openwrt-xiaomi-ax3000t-rd03v2 #55).
  	if (!rx_tid->rx_frag_bitmap || (frag_no > __fls(rx_tid->rx_frag_bitmap)))
  		__skb_queue_tail(&rx_tid->rx_frags, msdu);
  	else
-@@ -4485,18 +4500,9 @@
+@@ -3727,18 +3742,9 @@
  	if (!more_frags)
  		rx_tid->last_frag_no = frag_no;
  

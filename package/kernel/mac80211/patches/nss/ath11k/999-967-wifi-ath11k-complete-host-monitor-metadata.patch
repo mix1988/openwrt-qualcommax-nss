@@ -12,7 +12,7 @@ default-filter restoration. No buffer or ring count is enlarged.
 ---
 --- a/drivers/net/wireless/ath/ath11k/nss.c
 +++ b/drivers/net/wireless/ath/ath11k/nss.c
-@@ -226,6 +226,9 @@
+@@ -225,6 +225,9 @@
  {
  	if (ab->nss.enabled)
  		tlv_filter->rx_filter |= HTT_RX_FILTER_TLV_FLAGS_PPDU_END_USER_STATS;
@@ -24,7 +24,7 @@ default-filter restoration. No buffer or ring count is enlarged.
  static u32 ath11k_nss_cipher_type(struct ath11k_base *ab, u32 cipher)
 --- a/drivers/net/wireless/ath/ath11k/dp_tx.c
 +++ b/drivers/net/wireless/ath/ath11k/dp_tx.c
-@@ -1446,6 +1446,7 @@
+@@ -1434,6 +1434,7 @@
  					HTT_RX_MON_FILTER_TLV_FLAGS_MON_STATUS_RING;
  		} else {
  			tlv_filter = ath11k_mac_mon_status_filter_default;

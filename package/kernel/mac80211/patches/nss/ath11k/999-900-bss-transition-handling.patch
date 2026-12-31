@@ -1,6 +1,6 @@
 --- a/drivers/net/wireless/ath/ath11k/core.c
 +++ b/drivers/net/wireless/ath/ath11k/core.c
-@@ -2526,10 +2526,10 @@ void ath11k_core_pre_reconfigure_recover
+@@ -2525,10 +2525,10 @@ void ath11k_core_pre_reconfigure_recover
  		ar->monitor_vdev_id = -1;
  		clear_bit(ATH11K_FLAG_MONITOR_STARTED, &ar->monitor_flags);
  		clear_bit(ATH11K_FLAG_MONITOR_VDEV_CREATED, &ar->monitor_flags);
@@ -12,7 +12,7 @@
  
  	reinit_completion(&ab->driver_recovery);
  }
-@@ -2880,7 +2880,6 @@ struct ath11k_base *ath11k_core_alloc(st
+@@ -2876,7 +2876,6 @@ struct ath11k_base *ath11k_core_alloc(st
  		goto err_free_wq;
  
  	mutex_init(&ab->core_lock);
@@ -20,7 +20,7 @@
  	mutex_init(&ab->base_ast_lock);
  	spin_lock_init(&ab->base_lock);
  	mutex_init(&ab->vdev_id_11d_lock);
-@@ -2888,8 +2887,6 @@ struct ath11k_base *ath11k_core_alloc(st
+@@ -2884,8 +2883,6 @@ struct ath11k_base *ath11k_core_alloc(st
  	init_completion(&ab->reconfigure_complete);
  	init_completion(&ab->recovery_start);
  
@@ -900,7 +900,7 @@
  		if (peer)
  			peer->is_authorized = false;
  
-@@ -10947,9 +10947,9 @@
+@@ -10939,9 +10939,9 @@
  			continue;
  
  		__ath11k_mac_unregister(ar);
@@ -913,7 +913,7 @@
  }
  
  static int __ath11k_mac_register(struct ath11k *ar)
-@@ -11233,15 +11233,15 @@
+@@ -11225,15 +11225,15 @@
  	ab->cc_freq_hz = IPQ8074_CC_FREQ_HERTZ;
  	ab->free_vdev_map = (1LL << (ab->num_radios * TARGET_NUM_VDEVS(ab))) - 1;
  
@@ -932,7 +932,7 @@
  		if (ab->pdevs_macaddr_valid) {
  			ether_addr_copy(ar->mac_addr, pdev->mac_addr);
  		} else {
-@@ -11269,9 +11269,9 @@
+@@ -11261,9 +11261,9 @@
  		pdev = &ab->pdevs[i];
  		ar = pdev->ar;
  		__ath11k_mac_unregister(ar);
@@ -945,7 +945,7 @@
  
  	return ret;
  }
-@@ -11315,9 +11315,12 @@
+@@ -11307,9 +11307,12 @@
  		ar->num_rx_chains = get_num_chains(pdev->cap.rx_chain_mask);
  
  		pdev->ar = ar;
@@ -2415,7 +2415,7 @@
  {
 --- a/drivers/net/wireless/ath/ath11k/wmi.c
 +++ b/drivers/net/wireless/ath/ath11k/wmi.c
-@@ -7636,10 +7636,12 @@ static void ath11k_wmi_event_peer_sta_ps
+@@ -7663,10 +7663,12 @@ static void ath11k_wmi_event_peer_sta_ps
  	struct ieee80211_sta *sta;
  	struct ath11k_peer *peer;
  	struct ath11k *ar;
@@ -2428,7 +2428,7 @@
  
  	tb = ath11k_wmi_tlv_parse_alloc(ab, skb, GFP_ATOMIC);
  	if (IS_ERR(tb)) {
-@@ -7663,69 +7665,65 @@ static void ath11k_wmi_event_peer_sta_ps
+@@ -7690,69 +7692,65 @@ static void ath11k_wmi_event_peer_sta_ps
  
  	rcu_read_lock();
  
@@ -2540,7 +2540,7 @@
  	rcu_read_unlock();
  	kfree(tb);
  }
-@@ -7840,9 +7838,9 @@ static void ath11k_mgmt_rx_event(struct
+@@ -7867,9 +7865,9 @@ static void ath11k_mgmt_rx_event(struct
  
  	spin_lock_bh(&ab->base_lock);
  
@@ -2552,7 +2552,7 @@
  	if (!peer) {
  		spin_unlock_bh(&ab->base_lock);
  		goto skip_mgmt_stats;
-@@ -8071,8 +8069,10 @@ static void ath11k_peer_sta_kickout_even
+@@ -8098,8 +8096,10 @@ static void ath11k_peer_sta_kickout_even
  	struct wmi_peer_sta_kickout_arg arg = {};
  	struct ieee80211_sta *sta;
  	struct ath11k_peer *peer;
@@ -2564,7 +2564,7 @@
  
  	if (ath11k_pull_peer_sta_kickout_ev(ab, skb, &arg) != 0) {
  		ath11k_warn(ab, "failed to extract peer sta kickout event");
-@@ -8083,40 +8083,30 @@ static void ath11k_peer_sta_kickout_even
+@@ -8110,40 +8110,30 @@ static void ath11k_peer_sta_kickout_even
  
  	spin_lock_bh(&ab->base_lock);
  

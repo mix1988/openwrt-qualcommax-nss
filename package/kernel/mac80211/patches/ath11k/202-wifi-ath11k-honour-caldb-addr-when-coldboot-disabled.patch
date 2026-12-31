@@ -30,7 +30,7 @@ Signed-off-by: OpenWrt CR880x work <noreply@localhost>
 
 --- a/drivers/net/wireless/ath/ath11k/qmi.c
 +++ b/drivers/net/wireless/ath/ath11k/qmi.c
-@@ -2105,6 +2105,31 @@
+@@ -2103,6 +2103,31 @@
  					ab->qmi.target_mem[idx].paddr = addr;
  					ab->qmi.target_mem[idx].iaddr = NULL;
  				}

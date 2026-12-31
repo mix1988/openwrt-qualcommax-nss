@@ -40,7 +40,7 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
  	enum ath11k_wmi_peer_ps_state peer_ps_state;
 --- a/drivers/net/wireless/ath/ath11k/dp_rx.c
 +++ b/drivers/net/wireless/ath/ath11k/dp_rx.c
-@@ -4337,6 +4337,10 @@
+@@ -4371,6 +4371,10 @@
  		key_idx = peer->mcast_keyidx;
  
  	key_conf = peer->keys[key_idx];
@@ -133,7 +133,7 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
  
  		switch (key->cipher) {
  		case WLAN_CIPHER_SUITE_TKIP:
-@@ -10728,6 +10778,9 @@
+@@ -10748,6 +10798,9 @@
  		}
  	} else if (old_state == IEEE80211_STA_AUTHORIZED &&
  		   new_state == IEEE80211_STA_ASSOC) {
@@ -143,7 +143,7 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
  		spin_lock_bh(&ar->ab->base_lock);
  
  		peer = ath11k_peer_find(ar, arvif->vdev_id, sta->addr);
-@@ -11309,6 +11362,12 @@
+@@ -11329,6 +11382,12 @@
  
  	wiphy_ext_feature_set(ar->hw->wiphy, NL80211_EXT_FEATURE_CQM_RSSI_LIST);
  	wiphy_ext_feature_set(ar->hw->wiphy, NL80211_EXT_FEATURE_STA_TX_PWR);

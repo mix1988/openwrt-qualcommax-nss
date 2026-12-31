@@ -19,7 +19,7 @@ Signed-off-by: Ram Chandra Jangir <quic_rjangir@quicinc.com>
 
 --- a/drivers/mtd/ubi/cdev.c
 +++ b/drivers/mtd/ubi/cdev.c
-@@ -1003,7 +1003,7 @@ static long ubi_cdev_ioctl(struct file *
+@@ -1073,7 +1073,7 @@ static long ubi_cdev_ioctl(struct file *
  static long ctrl_cdev_ioctl(struct file *file, unsigned int cmd,
  			    unsigned long arg)
  {
@@ -28,7 +28,7 @@ Signed-off-by: Ram Chandra Jangir <quic_rjangir@quicinc.com>
  	void __user *argp = (void __user *)arg;
  
  	if (!capable(CAP_SYS_RESOURCE))
-@@ -1054,6 +1054,10 @@ static long ctrl_cdev_ioctl(struct file
+@@ -1124,6 +1124,10 @@ static long ctrl_cdev_ioctl(struct file
  	}
  
  	/* Detach an MTD device command */
@@ -39,7 +39,7 @@ Signed-off-by: Ram Chandra Jangir <quic_rjangir@quicinc.com>
  	case UBI_IOCDET:
  	{
  		int ubi_num;
-@@ -1066,7 +1070,7 @@ static long ctrl_cdev_ioctl(struct file
+@@ -1136,7 +1140,7 @@ static long ctrl_cdev_ioctl(struct file
  		}
  
  		mutex_lock(&ubi_devices_mutex);
@@ -50,7 +50,7 @@ Signed-off-by: Ram Chandra Jangir <quic_rjangir@quicinc.com>
  	}
 --- a/include/uapi/mtd/ubi-user.h
 +++ b/include/uapi/mtd/ubi-user.h
-@@ -184,6 +184,7 @@
+@@ -186,6 +186,7 @@
  #define UBI_IOCATT _IOW(UBI_CTRL_IOC_MAGIC, 64, struct ubi_attach_req)
  /* Detach an MTD device */
  #define UBI_IOCDET _IOW(UBI_CTRL_IOC_MAGIC, 65, __s32)

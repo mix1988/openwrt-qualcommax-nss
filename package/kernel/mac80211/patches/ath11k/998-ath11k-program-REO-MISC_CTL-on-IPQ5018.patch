@@ -27,7 +27,7 @@ ambiguous; the value is the same 0x5d8 that wcn6855 already uses.
 
 --- a/drivers/net/wireless/ath/ath11k/hw.c
 +++ b/drivers/net/wireless/ath/ath11k/hw.c
-@@ -1076,4 +1076,21 @@ static void ath11k_hw_ipq5018_reo_setup(struct ath11k_base *ab)
+@@ -820,4 +820,21 @@ static void ath11k_hw_ipq5018_reo_setup(struct ath11k_base *ab)
  	ath11k_hif_write32(ab, reo_base + HAL_REO1_GEN_ENABLE, val);
  
 +	/* IPQ5018 and QCN6122 take the fragment destination from

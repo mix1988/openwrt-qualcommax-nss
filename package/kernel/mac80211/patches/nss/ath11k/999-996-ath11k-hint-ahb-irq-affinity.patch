@@ -86,7 +86,7 @@ Signed-off-by: mix1988 <44569027+mix1988@users.noreply.github.com>
  		}
  
  		irq_grp->num_irq = num_irq;
-@@ -684,6 +720,7 @@
+@@ -686,6 +722,7 @@
  		}
  
  		ab->irq_num[irq_idx] = irq;

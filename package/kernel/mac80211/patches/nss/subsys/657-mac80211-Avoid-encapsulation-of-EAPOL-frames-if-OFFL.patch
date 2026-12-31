@@ -20,7 +20,7 @@ Signed-off-by: Aaradhana Sahu <quic_aarasahu@quicinc.com>
 
 --- a/net/mac80211/ieee80211_i.h
 +++ b/net/mac80211/ieee80211_i.h
-@@ -2169,6 +2169,11 @@
+@@ -2179,6 +2179,11 @@
  				       struct net_device *dev);
  netdev_tx_t ieee80211_subif_start_xmit_8023(struct sk_buff *skb,
  					    struct net_device *dev);
@@ -44,7 +44,7 @@ Signed-off-by: Aaradhana Sahu <quic_aarasahu@quicinc.com>
  /* misc utils */
  
  static __le16 ieee80211_duration(struct ieee80211_tx_data *tx,
-@@ -4522,7 +4523,7 @@
+@@ -4523,7 +4524,7 @@
  		    !is_multicast_ether_addr(skb->data)) {
  			if (sta)
  				key = rcu_dereference(sta->ptk[sta->ptk_idx]);
@@ -53,7 +53,7 @@ Signed-off-by: Aaradhana Sahu <quic_aarasahu@quicinc.com>
  			rcu_read_unlock();
  			return;
  		}
-@@ -4568,7 +4569,7 @@
+@@ -4569,7 +4570,7 @@
  		if (info->flags & IEEE80211_TX_CTL_HW_80211_ENCAP) {
  			if (sta)
  				key = rcu_dereference(sta->ptk[sta->ptk_idx]);
@@ -62,7 +62,7 @@ Signed-off-by: Aaradhana Sahu <quic_aarasahu@quicinc.com>
  		} else {
  			dev_sw_netstats_tx_add(dev, 1, skb->len);
  			ieee80211_xmit(sdata, sta, skb);
-@@ -4870,7 +4871,8 @@
+@@ -4871,7 +4872,8 @@
  
  static void ieee80211_8023_xmit(struct ieee80211_sub_if_data *sdata,
  				struct net_device *dev, struct sta_info *sta,
@@ -72,7 +72,7 @@ Signed-off-by: Aaradhana Sahu <quic_aarasahu@quicinc.com>
  {
  	struct ieee80211_tx_info *info;
  	struct ethhdr *ehdr = (struct ethhdr *)skb->data;
-@@ -4927,6 +4929,7 @@
+@@ -4928,6 +4930,7 @@
  	info = IEEE80211_SKB_CB(skb);
  	memset(info, 0, sizeof(*info));
  
@@ -80,7 +80,7 @@ Signed-off-by: Aaradhana Sahu <quic_aarasahu@quicinc.com>
  	info->hw_queue = sdata->vif.hw_queue[queue];
  
  	if (sdata->vif.type == NL80211_IFTYPE_AP_VLAN &&
-@@ -4957,10 +4960,11 @@
+@@ -4958,10 +4961,11 @@
  			memcpy(IEEE80211_SKB_CB(seg), info, sizeof(*info));
  	}
  
@@ -95,7 +95,7 @@ Signed-off-by: Aaradhana Sahu <quic_aarasahu@quicinc.com>
  		if (info->status_data)
  			info->status_data_idr = 1;
  	}
-@@ -4999,24 +5003,31 @@
+@@ -5000,24 +5004,31 @@
  	return true;
  }
  
@@ -130,7 +130,7 @@ Signed-off-by: Aaradhana Sahu <quic_aarasahu@quicinc.com>
  
  	if (ieee80211_hw_check(&sdata->local->hw, SUPPORTS_NSS_OFFLOAD)) {
  		if (unlikely(IS_ERR_OR_NULL(sta) || !sta->uploaded))
-@@ -5040,7 +5051,8 @@
+@@ -5041,7 +5052,8 @@
  		link = &sdata->deflink;
  		key = rcu_dereference(link->default_multicast_key);
  	} else if (unlikely(IS_ERR_OR_NULL(sta) || !sta->uploaded ||
@@ -140,7 +140,7 @@ Signed-off-by: Aaradhana Sahu <quic_aarasahu@quicinc.com>
  		goto skip_offload;
  	} else {
  		key = rcu_dereference(sta->ptk[sta->ptk_idx]);
-@@ -5052,13 +5064,13 @@
+@@ -5053,13 +5065,13 @@
  		goto skip_offload;
  
  	if (sdata->vif.type == NL80211_IFTYPE_AP) {
@@ -156,7 +156,7 @@ Signed-off-by: Aaradhana Sahu <quic_aarasahu@quicinc.com>
  	goto out;
  
  skip_offload:
-@@ -5069,7 +5081,8 @@
+@@ -5070,7 +5082,8 @@
  
  void ieee80211_8023_xmit_ap(struct ieee80211_sub_if_data *sdata,
  			    struct net_device *dev, struct sta_info *sta,
@@ -166,7 +166,7 @@ Signed-off-by: Aaradhana Sahu <quic_aarasahu@quicinc.com>
  {
  	struct ieee80211_tx_info *info;
  	struct ieee80211_local *local = sdata->local;
-@@ -5078,6 +5091,9 @@
+@@ -5079,6 +5092,9 @@
  	unsigned long flags;
  	int q;
  	u16 q_map;
@@ -176,7 +176,7 @@ Signed-off-by: Aaradhana Sahu <quic_aarasahu@quicinc.com>
  
  	/*
  	 * If the skb is shared we need to obtain our own copy.
-@@ -5089,11 +5105,12 @@
+@@ -5090,11 +5106,12 @@
  
  	info = IEEE80211_SKB_CB(skb);
  	memset(info, 0, sizeof(*info));
@@ -193,7 +193,7 @@ Signed-off-by: Aaradhana Sahu <quic_aarasahu@quicinc.com>
  
  	info->flags |= IEEE80211_TX_CTL_HW_80211_ENCAP;
  	info->control.vif = &sdata->vif;
-@@ -5149,9 +5166,9 @@
+@@ -5150,9 +5167,9 @@
  		__skb_queue_head_init(&queue);
  		ieee80211_convert_to_unicast(skb, dev, &queue);
  		while ((skb = __skb_dequeue(&queue)))
@@ -205,7 +205,7 @@ Signed-off-by: Aaradhana Sahu <quic_aarasahu@quicinc.com>
  	}
  
  	return NETDEV_TX_OK;
-@@ -6848,7 +6865,10 @@
+@@ -6849,7 +6866,10 @@
  
  start_xmit:
  	local_bh_disable();

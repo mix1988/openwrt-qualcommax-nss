@@ -24,7 +24,7 @@ Signed-off-by: Adriel Santos <adriel@adriel.eu>
 ---
 --- a/drivers/net/wireless/ath/ath11k/mac.c
 +++ b/drivers/net/wireless/ath/ath11k/mac.c
-@@ -8016,7 +8016,16 @@
+@@ -8033,7 +8033,16 @@
  	 * should be available for the channel switch now.
  	 */
  

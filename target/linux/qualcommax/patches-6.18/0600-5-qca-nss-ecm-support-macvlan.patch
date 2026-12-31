@@ -22,7 +22,7 @@
  };
  
  static inline void macvlan_count_rx(const struct macvlan_dev *vlan,
-@@ -107,4 +115,26 @@ static inline int macvlan_release_l2fw_o
+@@ -109,4 +117,26 @@ static inline int macvlan_release_l2fw_o
  	macvlan->accel_priv = NULL;
  	return dev_uc_add(macvlan->lowerdev, dev->dev_addr);
  }
@@ -51,7 +51,7 @@
  #endif /* _LINUX_IF_MACVLAN_H */
 --- a/drivers/net/macvlan.c
 +++ b/drivers/net/macvlan.c
-@@ -971,6 +971,34 @@ static void macvlan_uninit(struct net_de
+@@ -974,6 +974,34 @@ static void macvlan_uninit(struct net_de
  		macvlan_port_destroy(port->dev);
  }
  
@@ -86,7 +86,7 @@
  static void macvlan_dev_get_stats64(struct net_device *dev,
  				    struct rtnl_link_stats64 *stats)
  {
-@@ -1506,6 +1534,7 @@ int macvlan_common_newlink(struct net *s
+@@ -1512,6 +1540,7 @@ int macvlan_common_newlink(struct net *s
  	vlan->dev      = dev;
  	vlan->port     = port;
  	vlan->set_features = MACVLAN_FEATURES;

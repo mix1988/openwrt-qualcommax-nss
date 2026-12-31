@@ -1,6 +1,6 @@
 --- a/arch/arm64/boot/dts/qcom/ipq8074.dtsi
 +++ b/arch/arm64/boot/dts/qcom/ipq8074.dtsi
-@@ -198,6 +198,13 @@
+@@ -275,6 +275,13 @@
  			no-map;
  			reg = <0x0 0x51000000 0x0 0x100000>;
  		};

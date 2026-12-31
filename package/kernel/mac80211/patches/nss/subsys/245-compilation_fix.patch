@@ -30,7 +30,7 @@ Signed-off-by: Gautham Kumar Senthilkumaran <quic_gauthamk@quicinc.com>
  	struct ieee80211_local *local;
 --- a/net/mac80211/tx.c
 +++ b/net/mac80211/tx.c
-@@ -4884,21 +4884,23 @@
+@@ -4885,21 +4885,23 @@
  
  	ieee80211_aggr_check(sdata, sta, skb);
  
@@ -69,7 +69,7 @@ Signed-off-by: Gautham Kumar Senthilkumaran <quic_gauthamk@quicinc.com>
  	}
  
  	skb = ieee80211_tx_skb_fixup(skb, ieee80211_sdata_netdev_features(sdata));
-@@ -4986,7 +4988,7 @@
+@@ -4987,7 +4989,7 @@
  	struct ieee80211_sub_if_data *sdata = IEEE80211_DEV_TO_SUB_IF(dev);
  	struct ethhdr *ehdr = (struct ethhdr *)skb->data;
  	struct ieee80211_link_data *link;
@@ -78,7 +78,7 @@ Signed-off-by: Gautham Kumar Senthilkumaran <quic_gauthamk@quicinc.com>
  	struct sta_info *sta;
  
  	rcu_read_lock();
-@@ -4997,6 +4999,12 @@
+@@ -4998,6 +5000,12 @@
  	if (ieee80211_lookup_ra_sta(sdata, skb, &sta, false)) {
  		kfree_skb(skb);
  		goto out;
@@ -91,7 +91,7 @@ Signed-off-by: Gautham Kumar Senthilkumaran <quic_gauthamk@quicinc.com>
  	}
  
  	/*
-@@ -5027,6 +5035,7 @@
+@@ -5028,6 +5036,7 @@
  		goto skip_offload;
  
  	sk_pacing_shift_update(skb->sk, sdata->local->hw.tx_sk_pacing_shift);
@@ -99,7 +99,7 @@ Signed-off-by: Gautham Kumar Senthilkumaran <quic_gauthamk@quicinc.com>
  	ieee80211_8023_xmit(sdata, dev, sta, key, skb);
  	goto out;
  
-@@ -6756,13 +6765,7 @@
+@@ -6757,13 +6766,7 @@
  
  start_xmit:
  	local_bh_disable();

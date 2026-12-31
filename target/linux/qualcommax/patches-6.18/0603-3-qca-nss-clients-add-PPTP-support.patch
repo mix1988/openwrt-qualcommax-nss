@@ -1,6 +1,6 @@
 --- a/include/linux/if_pppox.h
 +++ b/include/linux/if_pppox.h
-@@ -36,6 +36,7 @@ struct pptp_opt {
+@@ -34,6 +34,7 @@ struct pptp_opt {
  	u32 ack_sent, ack_recv;
  	u32 seq_sent, seq_recv;
  	int ppp_flags;
@@ -8,7 +8,7 @@
  };
  #include <net/sock.h>
  
-@@ -100,8 +101,40 @@ struct pppoe_channel_ops {
+@@ -98,8 +99,40 @@ struct pppoe_channel_ops {
  	int (*get_addressing)(struct ppp_channel *, struct pppoe_opt *);
  };
  
@@ -51,7 +51,7 @@
  #endif /* !(__LINUX_IF_PPPOX_H) */
 --- a/drivers/net/ppp/ppp_generic.c
 +++ b/drivers/net/ppp/ppp_generic.c
-@@ -3771,6 +3771,28 @@ void ppp_update_stats(struct net_device
+@@ -3903,6 +3903,28 @@ void ppp_update_stats(struct net_device
  	ppp_recv_unlock(ppp);
  }
  
@@ -82,7 +82,7 @@
   */
 --- a/include/linux/ppp_channel.h
 +++ b/include/linux/ppp_channel.h
-@@ -121,6 +121,7 @@ extern int __ppp_hold_channels(struct ne
+@@ -122,6 +122,7 @@ extern int __ppp_hold_channels(struct ne
  /* Test if ppp xmit lock is locked */
  extern bool ppp_is_xmit_locked(struct net_device *dev);
  

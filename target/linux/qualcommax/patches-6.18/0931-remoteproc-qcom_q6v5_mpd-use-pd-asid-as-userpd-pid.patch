@@ -38,7 +38,7 @@ Signed-off-by: OpenWrt <openwrt@localhost>
 
 --- a/drivers/remoteproc/qcom_q6v5_mpd.c
 +++ b/drivers/remoteproc/qcom_q6v5_mpd.c
-@@ -514,7 +514,7 @@ static int share_upd_bootinfo_to_q6(stru
+@@ -424,7 +424,7 @@ static int share_upd_bootinfo_to_q6(stru
  			sizeof(upd_bootinfo) - sizeof(upd_bootinfo.header);
  
  		/* Process ID */

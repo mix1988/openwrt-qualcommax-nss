@@ -35,7 +35,7 @@ diff --git a/drivers/net/wireless/ath/ath11k/reg.c b/drivers/net/wireless/ath/at
 index a7d6bf7..b050dd4 100644
 --- a/drivers/net/wireless/ath/ath11k/reg.c
 +++ b/drivers/net/wireless/ath/ath11k/reg.c
-@@ -876,6 +876,9 @@ static enum wmi_vdev_type ath11k_reg_get_ar_vdev_type(struct ath11k *ar)
+@@ -703,6 +703,9 @@ static enum wmi_vdev_type ath11k_reg_get_ar_vdev_type(struct ath11k *ar)
  {
  	struct ath11k_vif *arvif;
  

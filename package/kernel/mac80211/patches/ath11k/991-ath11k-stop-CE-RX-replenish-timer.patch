@@ -17,7 +17,7 @@ every caller. None of them holds ce_lock, which the timer takes.
 ---
 --- a/drivers/net/wireless/ath/ath11k/ce.c
 +++ b/drivers/net/wireless/ath/ath11k/ce.c
-@@ -958,6 +958,12 @@
+@@ -867,6 +867,12 @@
  	struct ath11k_ce_pipe *pipe;
  	int pipe_num;
  
