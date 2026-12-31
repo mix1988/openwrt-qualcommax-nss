@@ -200,6 +200,10 @@ define KernelPackage/depends
   endef
 endef
 
+# KCONFIG values with an explicit assignment (=y, =m, =n, =0, ="str") are
+# forced settings rather than symbols to check for y/m availability.
+kconfig_filter = $(strip $(foreach _kconfig_symbol,$(1),$(if $(findstring =,$(_kconfig_symbol)),,$(_kconfig_symbol))))
+
 define KernelPackage
   NAME:=$(1)
   $(eval $(call Package/Default))
@@ -242,7 +246,7 @@ $(call KernelPackage/$(1)/config)
   $(call KernelPackage/depends)
   $(call KernelPackage/hooks)
 
-  ifneq ($(if $(filter-out %=y %=n %=m,$(KCONFIG)),$(filter m y,$(foreach c,$(call version_filter,$(filter-out %=y %=n %=m,$(KCONFIG))),$($(c)))),.),)
+  ifneq ($(if $(call kconfig_filter,$(KCONFIG)),$(filter m y,$(foreach c,$(call version_filter,$(call kconfig_filter,$(KCONFIG))),$($(c)))),.),)
     define Package/kmod-$(1)/install
 		  @for mod in $$(call version_filter,$$(FILES)); do \
 			if grep -q "$$$$$$$${mod##$(LINUX_DIR)/}" "$(LINUX_DIR)/modules.builtin"; then \

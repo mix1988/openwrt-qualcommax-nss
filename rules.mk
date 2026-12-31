@@ -392,8 +392,10 @@ else
     $(SCRIPT_DIR)/rstrip.sh
 endif
 
+# Ninja does not support GNU make's pipe-based jobserver protocol; do not pass
+# the make jobserver auth to it (it would only be ignored with a warning).
 NINJA = \
-	MAKEFLAGS="$(MAKE_JOBSERVER)" \
+	MAKEFLAGS= \
 	$(STAGING_DIR_HOST)/bin/ninja \
 		$(if $(findstring c,$(OPENWRT_VERBOSE)),-v) \
 		$(if $(MAKE_JOBSERVER),,-j1)

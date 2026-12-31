@@ -179,12 +179,14 @@ define Kernel/PrepareConfigPerRootfs
 endef
 
 ifneq ($(CONFIG_TARGET_ROOTFS_INITRAMFS),)
+# The initramfs build runs KERNEL_MAKE inside locked(), so mark the recipe as
+# recursive so it inherits the parent jobserver instead of falling back to -j1.
 # $1: Custom TARGET_DIR. If omitted TARGET_DIR is used.
 # $2: If defined Generate Per Rootfs Kernel Directory and use it
 # For Separate Initramf with $2 declared, skip kernel compile, it has
 # already been done previously on generic image build
 define Kernel/CompileImage/Initramfs
-	$(call locked,{ \
+	+$(call locked,{ \
 		$(if $(2),$(call Kernel/PrepareConfigPerRootfs,$(LINUX_DIR)$(2));) \
 		$(call Kernel/Configure/Initramfs,$(if $(1),$(1),$(TARGET_DIR)),$(LINUX_DIR)$(2)); \
 		$(CP) $(GENERIC_PLATFORM_DIR)/other-files/init $(if $(1),$(1),$(TARGET_DIR))/init; \

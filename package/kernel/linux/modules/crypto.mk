@@ -579,7 +579,8 @@ $(eval $(call KernelPackage,crypto-hw-eip93))
 
 define KernelPackage/crypto-kpp
   TITLE:=Key-agreement Protocol Primitives
-  KCONFIG:=CONFIG_CRYPTO_KPP
+  # kpp.ko is built when CONFIG_CRYPTO_KPP2 is enabled.
+  KCONFIG:=CONFIG_CRYPTO_KPP2
   FILES:=$(LINUX_DIR)/crypto/kpp.ko
   AUTOLOAD:=$(call AutoLoad,09,kpp)
   $(call AddDepends/crypto)

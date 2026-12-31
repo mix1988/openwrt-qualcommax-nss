@@ -30,6 +30,7 @@
 
 #include "swconfig_leds.c"
 
+MODULE_DESCRIPTION("Switch configuration API");
 MODULE_AUTHOR("Felix Fietkau <nbd@nbd.name>");
 MODULE_LICENSE("GPL");
 
