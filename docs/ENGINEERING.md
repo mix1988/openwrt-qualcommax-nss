@@ -747,7 +747,7 @@ grep -nE 'error:' /tmp/build-<机型>.log      # 真实错误（不要只看 tai
 | **coldboot 注释与代码不一致** | 见 [§6.4](#64-️-已知项注释与代码不一致待核实) |
 | **cr881x / cmcc_rax3000q** | ✅ `slab_max_order=1` 已同步到两台机型的 DTS bootargs（三机型一致） |
 | **IPQ807x / 红米 AX6 实机验证** | 全部 IPQ807x 机型（含 `Device/redmi_ax6`）均未编译、未实机测试 |
-| **802.11k/v 双频切换与多 AP 漫游** | ⏳ **待办（未实施）**：当前固件为 `wpad-basic-mbedtls`（仅带 802.11r/11w，未编译 `CONFIG_WNM`），LuCI 不显示 802.11k/v 选项；需改选 full `wpad-mbedtls`，并在 AP 的 `wifi-iface` 开启 `ieee80211k=1`、`bss_transition=1`（可选 `wnm_sleep_mode=1`）。若要主动双频/多 AP 引导，还需更新到含安全修复的 `usteer`（或评估 DAWN）。详见 HANDOFF §393.0、§405.0。 |
+| **802.11k/v 双频切换与多 AP 漫游** | ⏳ **待办（未实施）**：当前固件为 `wpad-basic-mbedtls`（仅带 802.11r/11w，未编译 `CONFIG_WNM`），LuCI 不显示 802.11k/v 选项；需改选 full `wpad-mbedtls`，并在 AP 的 `wifi-iface` 开启 `ieee80211k=1`、`bss_transition=1`（可选 `wnm_sleep_mode=1`）。若要主动双频/多 AP 引导，需更新到官方 `usteer` 2026-12-16 修复版（本树旧 feed 为 2025-10-04；不要求升级 backports，现有 hostapd 的 ubus 接口已满足，详见 HANDOFF §408.0–§411.0）；先完成 full wpad 检查。详见 HANDOFF §393.0、§405.0。 |
 | **有线 Mesh（多 AP 有线回程）** | ⏳ **待办（先定范围）**：若指同 SSID/同加密的普通有线多 AP + 漫游，不需要 kuncy7 Mesh，只需 AP/桥接配置、k/v/r 与引导策略；若指厂商式 EasyMesh（有线 controller/agent、自动发现/统一管理），需另评估 prplMesh/EasyMesh，当前固件未包含。详见 HANDOFF §380.0、§381.0、§405.0。 |
 | **无线 Mesh 回程（NSS 802.11s offload）** | ⏳ **待评估移植**：本树已有基础 `ath11k` mesh offload 补丁，但当前 `.config` 中 `CONFIG_ATH11K_NSS_MESH_SUPPORT` 未设置、`ath.mk` 仍绑 `NSS_FIRMWARE_VERSION_11_4`；kuncy7 当前 std（12.5）/256m（12.2）镜像均已启用 mesh offload，并已有崩溃恢复与多跳修复补丁。先评估/移植其 12.x 依赖修正、相关补丁及内存成本；full `wpad-mbedtls` 也是必要条件。详见 HANDOFF §375.0、§405.0。 |
 | **内核安全基线（6.18.68+7 → 6.18.71）** | ✅ **源码/补丁级完成，已重编验证（2026-12-31）**：已升级至 6.18.71；累计回移 50 条内核 CVE + 10 条无线 CVE（12 个补丁），3 条内核 CVE 经源码核实不适用；扩展复核覆盖 1,174 条公告且无缺证据漏网；内核/mac80211 的 917 条补丁告警与包层 22 个补丁的 40 条诊断已全部清零（内核 0 fuzz/0 offset/0 失败，包层 117 个补丁 0 告警；完整补丁栈 `.rej=0`、`.orig=0`）；2026-12-31 首次验证编译暴露包层诊断，修复后再次编译成功（产物校验通过；当时的 181 条非补丁类 warning 已在 §8.10 完成根因清零并重编验证）。mac80211 保持 6.18.67。分支 `kernel-6.18.71` 已推送，未提交给 main。详见 §8.5–§8.11。 |
@@ -759,6 +759,7 @@ grep -nE 'error:' /tmp/build-<机型>.log      # 真实错误（不要只看 tai
 · IPsec / TLS / CAPWAP 类 NSS 卸载：NSS FW 12.5 不提供（平台限制）
 · NSS 卸载下 mac80211 的 airtime 统计全为 0（数据面不经 host）
   ⇒ ATF 只能依赖固件侧；station dump 的速率 / 重试为假值
+· 无线 PPE / Direct Switch：新平台的 Wi-Fi↔PPE 直连需要对应 PPE 驱动与厂商 Wi-Fi 驱动；本树 IPQ5018 构建未启用 QCOM_PPE/QCOM_EDMA，Wi-Fi 数据面由 NSS Wi-Fi offload 承担，不需要另行实现
 · eDPD / DPD 双频（2.4 GHz、5 GHz）尚未解决：2.4G eDPD 未启用；
   5G DPD 的使能仅按 BDF 默认值推断、未实测确认；双频 coldboot 已开不等于 DPD 已解决
 · 启用 memcg 限制插件内存时须保持 panic_on_oom=0
