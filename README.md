@@ -47,6 +47,8 @@
 
 ## 已知限制（摘要）
 
+- 802.11k/v 双频切换与多 AP 漫游尚未启用：当前仅 `wpad-basic-mbedtls`（802.11r/11w），需换 full `wpad-mbedtls` 并按需启用 k/v 与 steering（待办）。
+- 有线 Mesh（多 AP 有线回程）与无线 Mesh 回程尚未形成可用方案：有线回程需先明确普通多 AP 还是 EasyMesh；无线 802.11s Mesh 回程的 NSS offload 需要额外移植与启用（待办）。
 - AP_VLAN / WDS / Mesh 的 NSS 支持尚不完整；Mesh offload 需要额外移植与启用。
 - eDPD / DPD 双频问题尚未解决。
 - 其他限制、风险与详细说明见[工程记录 §十、已知限制与待办](docs/ENGINEERING.md#十已知限制与待办)。
