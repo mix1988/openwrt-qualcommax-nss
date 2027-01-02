@@ -21,7 +21,7 @@ subject= openwisp-config: fetch release tarball instead of git clone
 > weechat / librespeed-common 内容取自该分支中的对应提交；librespeed 的
 > Kconfig 递归修复按本地 `librespeed-cli-rust` 0.1.1 上下文做了适配。
 
-### 本地改动（30 个文件，含原有 curl 3 个文件；另含 usteer 升级与修复补丁）
+### 本地改动（31 个文件，含原有 curl 3 个文件；另含 usteer 升级与修复补丁）
 
 ```
 M  net/curl/Config.in
@@ -45,10 +45,10 @@ M  net/curl/patches/200-no_docs_tests.patch
   组 ID 对齐、jool/openvswitch 去掉已废弃 `kmod-nf-conntrack6` 并把
   `kmod-lib-crc32c` 限定到 `LINUX_6_12`、openvswitch 旧 crc32c 依赖对齐。
 - 2027-01-02：`net/usteer/Makefile` 从 2025-10-04（`1d6524c6e6`）升级到官方 `openwrt-25.12` 的 2026-12-16 安全修复版（`e6549816573e`）；只改该包的版本/源校验，不整体更新 feed。
-- 2027-01-02：为 usteer 增加 7 个本地补丁：BTM 通知字段按 INT32 解析（与 hostapd 的 u32 序列化配对）、connected_time 64 位换算、SSID 从 hostapd get_status 读取、仅在 `seen_5ghz` 后做 band steering、UCI 配置接线（`probe_steering`/`band_steering_signal_threshold`/`reassociation_delay`）、`aggressiveness_mac_list` 越界修复、`update_config` 保留未提交的列表字段。配套 hostapd 改动直接落在主仓库受控文件 `package/network/services/hostapd/src/src/ap/ubus.c` 及 hostapd 补丁。
-- 完整 diff 已存：`feeds-state/packages-local-changes.diff`（131,760 B，
-  30 个文件，含上述原有 curl 改动、usteer 升级与 7 个补丁）。
-- 2027-01-02：含上述 7 个 usteer 补丁的镜像已重编（构建 rc=0，未刷机）；干净 feed checkout 用上述 diff 重建通过。
+- 2027-01-02：为 usteer 增加 8 个本地补丁：BTM 通知字段按 INT32 解析（与 hostapd 的 u32 序列化配对）、connected_time 64 位换算、SSID 从 hostapd get_status 读取、仅在 `seen_5ghz` 后做 band steering、UCI 配置接线（`probe_steering`/`band_steering_signal_threshold`/`reassociation_delay`）、`aggressiveness_mac_list` 越界修复、`update_config` 保留未提交的列表字段、netifd 启动请求环修复（usteer PR #37）。配套 hostapd 改动直接落在主仓库受控文件 `package/network/services/hostapd/src/src/ap/ubus.c` 及 hostapd 补丁。
+- 完整 diff 已存：`feeds-state/packages-local-changes.diff`（134,289 B，
+  31 个文件，含上述原有 curl 改动、usteer 升级与 8 个补丁）。
+- 2027-01-02：含上述 8 个 usteer 补丁的镜像已重编（构建 rc=0，未刷机）；干净 feed checkout 用上述 diff 重建通过。
 
 ## feeds/luci
 

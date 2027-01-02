@@ -642,6 +642,83 @@ index 0000000..cd1b26e
 +-- 
 +2.25.1
 +
+diff --git a/net/usteer/patches/107-netifd-fix-usteerd-hang-on-slow-routers.patch b/net/usteer/patches/107-netifd-fix-usteerd-hang-on-slow-routers.patch
+new file mode 100644
+index 0000000..47393a4
+--- /dev/null
++++ b/net/usteer/patches/107-netifd-fix-usteerd-hang-on-slow-routers.patch
+@@ -0,0 +1,71 @@
++From 3ce40ba0ff0a760bbd30978efccd4ae09d10c4e3 Mon Sep 17 00:00:00 2001
++From: Local Fix <local@example.invalid>
++Date: Sat, 2 Jan 2027 22:40:09 +0800
++Subject: [PATCH] netifd: fix usteerd hang at boot on slow routers
++
++usteerd can hang at boot, using 100% CPU and no longer answering ubus
++calls.
++
++The netifd status request is marked as finished when its data arrives, but
++libubus keeps it queued until the final status message. If the node is
++updated in between, the same request is queued twice, the list becomes a
++cycle and ubus_find_request() never returns. Keep the request marked pending
++until it completes.
++
++Backport of openwrt/usteer pull request 37.
++---
++ netifd.c | 19 ++++++++++++++++---
++ 1 file changed, 16 insertions(+), 3 deletions(-)
++
++diff --git a/netifd.c b/netifd.c
++index 5836097..038f630 100644
++--- a/netifd.c
+++++ b/netifd.c
++@@ -96,12 +96,20 @@ netifd_status_cb(struct ubus_request *req, int type, struct blob_attr *msg)
++ 	int rem;
++ 
++ 	ln = container_of(req, struct usteer_local_node, netifd.req);
++-	ln->netifd.req_pending = false;
++ 
++ 	blobmsg_for_each_attr(cur, msg, rem)
++ 		netifd_parse_radio(ln, cur);
++ }
++ 
+++static void
+++netifd_complete_cb(struct ubus_request *req, int ret)
+++{
+++	struct usteer_local_node *ln;
+++
+++	ln = container_of(req, struct usteer_local_node, netifd.req);
+++	ln->netifd.req_pending = false;
+++}
+++
++ static void netifd_update_node(struct usteer_node *node)
++ {
++ 	struct usteer_local_node *ln;
++@@ -111,15 +119,20 @@ static void netifd_update_node(struct usteer_node *node)
++ 	if (ln->netifd.status_complete)
++ 		return;
++ 
++-	if (ln->netifd.req_pending)
+++	if (ln->netifd.req_pending) {
++ 		ubus_abort_request(ubus_ctx, &ln->netifd.req);
+++		ln->netifd.req_pending = false;
+++	}
++ 
++ 	if (ubus_lookup_id(ubus_ctx, "network.wireless", &id))
++ 		return;
++ 
++ 	blob_buf_init(&b, 0);
++-	ubus_invoke_async(ubus_ctx, id, "status", b.head, &ln->netifd.req);
+++	if (ubus_invoke_async(ubus_ctx, id, "status", b.head, &ln->netifd.req))
+++		return;
+++
++ 	ln->netifd.req.data_cb = netifd_status_cb;
+++	ln->netifd.req.complete_cb = netifd_complete_cb;
++ 	ubus_complete_request_async(ubus_ctx, &ln->netifd.req);
++ 	ln->netifd.req_pending = true;
++ }
++-- 
++2.25.1
++
 diff --git a/net/weechat/Config.in b/net/weechat/Config.in
 new file mode 100644
 index 0000000..fff97ce
