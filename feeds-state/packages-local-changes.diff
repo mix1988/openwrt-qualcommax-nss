@@ -199,6 +199,395 @@ index 26e2f71..c61192c 100644
  	  +kmod-nf-nat \
  	  +IPV6:kmod-nf-nat6 \
  	  +kmod-nf-conntrack \
+diff --git a/net/usteer/Makefile b/net/usteer/Makefile
+index f64908b..f0349c6 100644
+--- a/net/usteer/Makefile
++++ b/net/usteer/Makefile
+@@ -3,13 +3,13 @@
+ include $(TOPDIR)/rules.mk
+ 
+ PKG_NAME:=usteer
+-PKG_SOURCE_DATE:=2025-10-04
+-PKG_SOURCE_VERSION:=1d6524c6e6b58853f053c7816249a8f68ad9b0e8
++PKG_SOURCE_DATE:=2026-12-16
++PKG_SOURCE_VERSION:=e6549816573ec55f77aa5228db1d59db7299eb24
+ PKG_RELEASE:=1
+ 
+ PKG_SOURCE_PROTO:=git
+ PKG_SOURCE_URL=https://git.openwrt.org/project/usteer.git
+-PKG_MIRROR_HASH:=5f0525c441a023c07e6cb1b9e895ee0fdd84cd67043a905c2954caaa934e4eb8
++PKG_MIRROR_HASH:=5f8078883e9325920a97d45f8840649d8f1eacc5788c5531fac97da36b458e06
+ 
+ PKG_MAINTAINER:=David Bauer <mail@david-bauer.net>
+ PKG_LICENSE:=GPL-2.0-only
+diff --git a/net/usteer/patches/100-local_node-btm-notify-int32.patch b/net/usteer/patches/100-local_node-btm-notify-int32.patch
+new file mode 100644
+index 0000000..6992aa2
+--- /dev/null
++++ b/net/usteer/patches/100-local_node-btm-notify-int32.patch
+@@ -0,0 +1,82 @@
++From 14c8d20740fa3050123c0b11be7d688fc7947dec Mon Sep 17 00:00:00 2001
++From: Local Fix <local@example.invalid>
++Date: Sat, 2 Jan 2027 21:54:22 +0800
++Subject: [PATCH 100/105] local_node: accept INT32 BSS transition notifications
++
++hostapd commit 5aea8e8916743249ce5950d2375f8d2f4e9a4bd4 serializes BSS transition notification fields as u32. Match the INT32 blob type in usteer and reject out-of-range values before storing them in the u8 on-wire fields, as proposed in openwrt/usteer issue 27. This must be applied together with the hostapd type fix.
++---
++ local_node.c | 18 ++++++++++++++----
++ 1 file changed, 14 insertions(+), 4 deletions(-)
++
++diff --git a/local_node.c b/local_node.c
++index d90e4a5..c21f78f 100644
++--- a/local_node.c
+++++ b/local_node.c
++@@ -113,11 +113,12 @@ usteer_handle_bss_tm_query(struct usteer_local_node *ln, struct blob_attr *msg)
++ 	};
++ 	struct blobmsg_policy policy[__BSS_TM_QUERY_MAX] = {
++ 		[BSS_TM_QUERY_ADDRESS] = { .name = "address", .type = BLOBMSG_TYPE_STRING },
++-		[BSS_TM_QUERY_DIALOG_TOKEN] = { .name = "dialog-token", .type = BLOBMSG_TYPE_INT8 },
+++		[BSS_TM_QUERY_DIALOG_TOKEN] = { .name = "dialog-token", .type = BLOBMSG_TYPE_INT32 },
++ 		[BSS_TM_QUERY_CANDIDATE_LIST] = { .name = "candidate-list", .type = BLOBMSG_TYPE_STRING },
++ 	};
++ 	struct blob_attr *tb[__BSS_TM_QUERY_MAX];
++ 	struct usteer_bss_tm_query *query;
+++	uint32_t dialog_token;
++ 	uint8_t *sta_addr;
++ 
++ 	blobmsg_parse(policy, __BSS_TM_QUERY_MAX, tb, blob_data(msg), blob_len(msg));
++@@ -125,11 +126,15 @@ usteer_handle_bss_tm_query(struct usteer_local_node *ln, struct blob_attr *msg)
++ 	if (!tb[BSS_TM_QUERY_ADDRESS] || !tb[BSS_TM_QUERY_DIALOG_TOKEN])
++ 		return 0;
++ 
+++	dialog_token = blobmsg_get_u32(tb[BSS_TM_QUERY_DIALOG_TOKEN]);
+++	if (dialog_token > UINT8_MAX)
+++		return 0;
+++
++ 	query = calloc(1, sizeof(*query));
++ 	if (!query)
++ 		return 0;
++ 
++-	query->dialog_token = blobmsg_get_u8(tb[BSS_TM_QUERY_DIALOG_TOKEN]);
+++	query->dialog_token = dialog_token;
++ 
++ 	sta_addr = (uint8_t *) ether_aton(blobmsg_get_string(tb[BSS_TM_QUERY_ADDRESS]));
++ 	if (!sta_addr) {
++@@ -155,11 +160,12 @@ usteer_handle_bss_tm_response(struct usteer_local_node *ln, struct blob_attr *ms
++ 	};
++ 	struct blobmsg_policy policy[__BSS_TM_RESPONSE_MAX] = {
++ 		[BSS_TM_RESPONSE_ADDRESS] = { .name = "address", .type = BLOBMSG_TYPE_STRING },
++-		[BSS_TM_RESPONSE_STATUS_CODE] = { .name = "status-code", .type = BLOBMSG_TYPE_INT8 },
+++		[BSS_TM_RESPONSE_STATUS_CODE] = { .name = "status-code", .type = BLOBMSG_TYPE_INT32 },
++ 	};
++ 	struct blob_attr *tb[__BSS_TM_RESPONSE_MAX];
++ 	struct sta_info *si;
++ 	struct sta *sta;
+++	uint32_t status_code;
++ 	uint8_t *sta_addr;
++ 
++ 	blobmsg_parse(policy, __BSS_TM_RESPONSE_MAX, tb, blob_data(msg), blob_len(msg));
++@@ -167,6 +173,10 @@ usteer_handle_bss_tm_response(struct usteer_local_node *ln, struct blob_attr *ms
++ 	if (!tb[BSS_TM_RESPONSE_ADDRESS] || !tb[BSS_TM_RESPONSE_STATUS_CODE])
++ 		return 0;
++ 
+++	status_code = blobmsg_get_u32(tb[BSS_TM_RESPONSE_STATUS_CODE]);
+++	if (status_code > UINT8_MAX)
+++		return 0;
+++
++ 	sta_addr = (uint8_t *) ether_aton(blobmsg_get_string(tb[BSS_TM_RESPONSE_ADDRESS]));
++ 	if (!sta_addr)
++ 		return 0;
++@@ -179,7 +189,7 @@ usteer_handle_bss_tm_response(struct usteer_local_node *ln, struct blob_attr *ms
++ 	if (!si)
++ 		return 0;
++ 
++-	si->bss_transition_response.status_code = blobmsg_get_u8(tb[BSS_TM_RESPONSE_STATUS_CODE]);
+++	si->bss_transition_response.status_code = status_code;
++ 	si->bss_transition_response.timestamp = current_time;
++ 
++ 	if (si->bss_transition_response.status_code && si->kick_time && si->sta->aggressiveness) {
++-- 
++2.25.1
++
+diff --git a/net/usteer/patches/101-nl80211-connected-time-u64.patch b/net/usteer/patches/101-nl80211-connected-time-u64.patch
+new file mode 100644
+index 0000000..4b5447a
+--- /dev/null
++++ b/net/usteer/patches/101-nl80211-connected-time-u64.patch
+@@ -0,0 +1,26 @@
++From a7a5bc565510811070f3b6c62223ca22fd14db2d Mon Sep 17 00:00:00 2001
++From: Local Fix <local@example.invalid>
++Date: Sat, 2 Jan 2027 21:54:27 +0800
++Subject: [PATCH 101/105] nl80211: fix connected time wraparound
++
++Convert the connected time to milliseconds as uint64_t. The 32-bit multiplication wraps after 49.7 days of association. Backport of the upstream submission by Patrick Hein.
++---
++ nl80211.c | 2 +-
++ 1 file changed, 1 insertion(+), 1 deletion(-)
++
++diff --git a/nl80211.c b/nl80211.c
++index a232505..54ff842 100644
++--- a/nl80211.c
+++++ b/nl80211.c
++@@ -271,7 +271,7 @@ static void nl80211_update_sta(struct usteer_node *node, struct sta_info *si)
++ 		signal = (int8_t) nla_get_u8(tb_sta[NL80211_STA_INFO_SIGNAL_AVG]);
++ 	
++ 	if (tb_sta[NL80211_STA_INFO_CONNECTED_TIME])
++-		si->connected_since = current_time - (nla_get_u32(tb_sta[NL80211_STA_INFO_CONNECTED_TIME]) * 1000);
+++		si->connected_since = current_time - (uint64_t)nla_get_u32(tb_sta[NL80211_STA_INFO_CONNECTED_TIME]) * 1000;
++ 
++ 	usteer_sta_info_update(si, signal, true);
++ 
++-- 
++2.25.1
++
+diff --git a/net/usteer/patches/102-local_node-ssid-from-hostapd.patch b/net/usteer/patches/102-local_node-ssid-from-hostapd.patch
+new file mode 100644
+index 0000000..4454e4c
+--- /dev/null
++++ b/net/usteer/patches/102-local_node-ssid-from-hostapd.patch
+@@ -0,0 +1,77 @@
++From f83c04e0f5f8ff641a438245e4db3f3b8b334f2f Mon Sep 17 00:00:00 2001
++From: Local Fix <local@example.invalid>
++Date: Sat, 2 Jan 2027 21:54:39 +0800
++Subject: [PATCH 102/105] local_node: read the SSID from hostapd
++
++Read the SSID synchronously from hostapd get_status before checking the local node against ssid_list, because nl80211 has no SSID for a BSS that has not been started yet. This is the upstream patch by Patrick Hein; remove the now-redundant nl80211 SSID read.
++---
++ local_node.c | 24 ++++++++++++++++++++++++
++ nl80211.c    | 10 ----------
++ 2 files changed, 24 insertions(+), 10 deletions(-)
++
++diff --git a/local_node.c b/local_node.c
++index c21f78f..d4833ec 100644
++--- a/local_node.c
+++++ b/local_node.c
++@@ -850,6 +850,22 @@ usteer_check_node_enabled(struct usteer_local_node *ln)
++ 	usteer_node_run_update_script(&ln->node);
++ }
++ 
+++static void
+++usteer_local_node_ssid_cb(struct ubus_request *req, int type, struct blob_attr *msg)
+++{
+++	static const struct blobmsg_policy policy = {
+++		"ssid", BLOBMSG_TYPE_STRING
+++	};
+++	struct usteer_local_node *ln = req->priv;
+++	struct blob_attr *tb;
+++
+++	blobmsg_parse(&policy, 1, &tb, blob_data(msg), blob_len(msg));
+++	if (!tb)
+++		return;
+++
+++	snprintf(ln->node.ssid, sizeof(ln->node.ssid), "%s", blobmsg_get_string(tb));
+++}
+++
++ static void
++ usteer_register_node(struct ubus_context *ctx, const char *name, uint32_t id)
++ {
++@@ -879,6 +895,14 @@ usteer_register_node(struct ubus_context *ctx, const char *name, uint32_t id)
++ 	blobmsg_add_u8(&b, "bss_transition", 1);
++ 	ubus_invoke(ctx, id, "bss_mgmt_enable", b.head, NULL, NULL, 1000);
++ 
+++	/*
+++	 * A BSS that starts disabled (e.g. on a radio shared with a STA) is
+++	 * registered before it is started, and nl80211 reports no SSID until
+++	 * then; hostapd has it from its configuration.
+++	 */
+++	blob_buf_init(&b, 0);
+++	ubus_invoke(ctx, id, "get_status", b.head, usteer_local_node_ssid_cb, ln, 1000);
+++
++ 	list_for_each_entry(h, &node_handlers, list) {
++ 		if (!h->init_node)
++ 			continue;
++diff --git a/nl80211.c b/nl80211.c
++index 54ff842..fe3dad4 100644
++--- a/nl80211.c
+++++ b/nl80211.c
++@@ -207,16 +207,6 @@ static void nl80211_init_node(struct usteer_node *node)
++ 
++ 	memcpy(node->bssid, nla_data(tb[NL80211_ATTR_MAC]), ETH_ALEN);
++ 
++-	if (tb[NL80211_ATTR_SSID]) {
++-		int len = nla_len(tb[NL80211_ATTR_SSID]);
++-
++-		if (len >= sizeof(node->ssid))
++-			len = sizeof(node->ssid) - 1;
++-
++-		memcpy(node->ssid, nla_data(tb[NL80211_ATTR_SSID]), len);
++-		node->ssid[len] = 0;
++-	}
++-
++ 	MSG(INFO, "Found nl80211 phy on wdev %s, ssid=%s\n", usteer_node_name(node), node->ssid);
++ 	ln->load_ewma = -1;
++ 	ln->nl80211.present = true;
++-- 
++2.25.1
++
+diff --git a/net/usteer/patches/103-band_steering-seen-5ghz.patch b/net/usteer/patches/103-band_steering-seen-5ghz.patch
+new file mode 100644
+index 0000000..097851b
+--- /dev/null
++++ b/net/usteer/patches/103-band_steering-seen-5ghz.patch
+@@ -0,0 +1,48 @@
++From 8d93309fd8392bcf99ebbe8fac4d7c85be3cfc89 Mon Sep 17 00:00:00 2001
++From: Local Fix <local@example.invalid>
++Date: Sat, 2 Jan 2027 21:54:44 +0800
++Subject: [PATCH 103/105] band_steering: only steer stations that have been
++ seen on 5 GHz
++
++Take the targeted seen_5ghz guards from openwrt/usteer pull request 18 so that 2.4-only clients which acknowledge BSS transition requests are not steered indefinitely. Do not pull in the unrelated changes from that pull request.
++---
++ band_steering.c | 11 ++++++++++-
++ 1 file changed, 10 insertions(+), 1 deletion(-)
++
++diff --git a/band_steering.c b/band_steering.c
++index 9f28603..0a2b142 100644
++--- a/band_steering.c
+++++ b/band_steering.c
++@@ -26,6 +26,11 @@ void usteer_band_steering_sta_update(struct sta_info *si)
++ 		}
++ 		return;
++ 	}
+++	if (si->node->freq >= 4000)
+++		return;
+++	if (!si->sta->seen_5ghz)
+++		return;
+++
++ 	if (config.band_steering_signal_threshold)
++ 	{
++ 		if (si->connected != STA_NOT_CONNECTED && si->band_steering.signal_threshold == NO_SIGNAL)
++@@ -106,6 +111,10 @@ void usteer_band_steering_perform_steer(struct usteer_local_node *ln)
++ 	ln->band_steering_interval = 0;
++ 
++ 	list_for_each_entry(si, &ln->node.sta_info, node_list) {
+++		/* Check if client supports 5Ghz */
+++		if (!si->sta->seen_5ghz)
+++			continue;
+++
++ 		/* Check if client is eligable to be steerd */
++ 		if (!usteer_policy_can_perform_roam(si))
++ 			continue;
++@@ -137,4 +146,4 @@ void usteer_band_steering_perform_steer(struct usteer_local_node *ln)
++ 
++ 		si->band_steering.below_snr = false;
++ 	}
++-}
++\ No newline at end of file
+++}
++-- 
++2.25.1
++
+diff --git a/net/usteer/patches/104-config-wire-probe-reassoc-threshold.patch b/net/usteer/patches/104-config-wire-probe-reassoc-threshold.patch
+new file mode 100644
+index 0000000..918d086
+--- /dev/null
++++ b/net/usteer/patches/104-config-wire-probe-reassoc-threshold.patch
+@@ -0,0 +1,60 @@
++From 7f4e07d8e2be54225a8496c079dd8374ab435e71 Mon Sep 17 00:00:00 2001
++From: Local Fix <local@example.invalid>
++Date: Sat, 2 Jan 2027 21:54:52 +0800
++Subject: [PATCH 104/105] config: wire probe steering and reassociation
++ settings
++
++Forward probe_steering and reassociation_delay from UCI in the init script, and accept probe_steering, reassociation_delay and band_steering_signal_threshold in the set_config whitelist. band_steering_signal_threshold was already forwarded by the init script but silently dropped by usteer.
++---
++ openwrt/usteer/files/etc/init.d/usteer | 3 ++-
++ ubus.c                                 | 3 +++
++ 2 files changed, 5 insertions(+), 1 deletion(-)
++
++diff --git a/openwrt/usteer/files/etc/init.d/usteer b/openwrt/usteer/files/etc/init.d/usteer
++index 5c99bec..166d38d 100644
++--- a/openwrt/usteer/files/etc/init.d/usteer
+++++ b/openwrt/usteer/files/etc/init.d/usteer
++@@ -69,6 +69,7 @@ uci_usteer() {
++ 	uci_option_to_json_bool "$cfg" local_mode
++ 	uci_option_to_json_bool "$cfg" load_kick_enabled
++ 	uci_option_to_json_bool "$cfg" assoc_steering
+++	uci_option_to_json_bool "$cfg" probe_steering
++ 	uci_option_to_json_string "$cfg" node_up_script
++ 	uci_option_to_json_string_array "$cfg" ssid_list
++ 	uci_option_to_json_string_array "$cfg" aggressiveness_mac_list
++@@ -78,7 +79,7 @@ uci_usteer() {
++ 		debug_level \
++ 		sta_block_timeout local_sta_timeout local_sta_update \
++ 		max_neighbor_reports max_retry_band seen_policy_timeout \
++-		aggressiveness measurement_report_timeout \
+++		aggressiveness measurement_report_timeout reassociation_delay \
++ 		load_balancing_threshold band_steering_threshold \
++ 		remote_update_interval remote_node_timeout\
++ 		min_connect_snr min_snr min_snr_kick_delay signal_diff_threshold \
++diff --git a/ubus.c b/ubus.c
++index dca6f9a..70b6088 100644
++--- a/ubus.c
+++++ b/ubus.c
++@@ -162,9 +162,11 @@ struct cfg_item {
++ 	_cfg(U32, remote_update_interval), \
++ 	_cfg(U32, remote_node_timeout), \
++ 	_cfg(BOOL, assoc_steering), \
+++	_cfg(BOOL, probe_steering), \
++ 	_cfg(U32, aggressiveness), \
++ 	_cfg(ARRAY_CB, aggressiveness_mac_list), \
++ 	_cfg(U32, aggressive_disassoc_timer), \
+++	_cfg(U32, reassociation_delay), \
++ 	_cfg(I32, min_connect_snr), \
++ 	_cfg(I32, min_snr), \
++ 	_cfg(U32, min_snr_kick_delay), \
++@@ -186,6 +188,7 @@ struct cfg_item {
++ 	_cfg(U32, load_kick_reason_code), \
++ 	_cfg(U32, band_steering_interval), \
++ 	_cfg(I32, band_steering_min_snr), \
+++	_cfg(U32, band_steering_signal_threshold), \
++ 	_cfg(U32, link_measurement_interval), \
++ 	_cfg(ARRAY_CB, interfaces), \
++ 	_cfg(STRING_CB, node_up_script), \
++-- 
++2.25.1
++
+diff --git a/net/usteer/patches/105-sta-aggressiveness-mac-list-bounds.patch b/net/usteer/patches/105-sta-aggressiveness-mac-list-bounds.patch
+new file mode 100644
+index 0000000..2ea3c1a
+--- /dev/null
++++ b/net/usteer/patches/105-sta-aggressiveness-mac-list-bounds.patch
+@@ -0,0 +1,39 @@
++From 0bcc37e0865a67be5a24e4d94bade2ce57200346 Mon Sep 17 00:00:00 2001
++From: Local Fix <local@example.invalid>
++Date: Sat, 2 Jan 2027 21:54:59 +0800
++Subject: [PATCH 105/105] sta: avoid overflowing the aggressiveness MAC list
++ entry
++
++Inspect the configured string before copying it and stop using a fixed-size entry buffer. A list item longer than 19 characters previously overflowed config_entry before the length check could reject it.
++---
++ sta.c | 8 ++++----
++ 1 file changed, 4 insertions(+), 4 deletions(-)
++
++diff --git a/sta.c b/sta.c
++index 059e987..970f123 100644
++--- a/sta.c
+++++ b/sta.c
++@@ -82,16 +82,16 @@ usteer_sta_update_aggressiveness(struct sta *sta)
++ 	struct blob_attr *cur;
++ 	int rem;
++ 	char sta_mac[18];
++-	char config_entry[20];
++ 	char config_mac[18];
+++	const char *config_entry;
++ 	
++ 	sprintf(sta_mac, MAC_ADDR_FMT, MAC_ADDR_DATA(sta->addr));
++ 	sta->aggressiveness = config.aggressiveness;
++ 	blobmsg_for_each_attr(cur, config.aggressiveness_mac_list, rem) {
++-		strcpy(config_entry, blobmsg_get_string(cur));
++-		if (strlen(config_entry) != 19)
+++		config_entry = blobmsg_get_string(cur);
+++		if (!config_entry || strlen(config_entry) != 19)
++ 			continue;
++-		strncpy(config_mac, config_entry, 18);
+++		strncpy(config_mac, config_entry, 17);
++ 		config_mac[17] = '\0';
++ 		if (strcmp(config_mac, sta_mac) != 0)
++ 			continue;
++-- 
++2.25.1
++
 diff --git a/net/weechat/Config.in b/net/weechat/Config.in
 new file mode 100644
 index 0000000..fff97ce
@@ -3282,24 +3671,3 @@ index e60a530..cabb652 100644
  endef
  
  define Package/sane-daemon/description
-diff --git a/net/usteer/Makefile b/net/usteer/Makefile
-index f64908b..f0349c6 100644
---- a/net/usteer/Makefile
-+++ b/net/usteer/Makefile
-@@ -3,13 +3,13 @@
- include $(TOPDIR)/rules.mk
- 
- PKG_NAME:=usteer
--PKG_SOURCE_DATE:=2025-10-04
--PKG_SOURCE_VERSION:=1d6524c6e6b58853f053c7816249a8f68ad9b0e8
-+PKG_SOURCE_DATE:=2026-12-16
-+PKG_SOURCE_VERSION:=e6549816573ec55f77aa5228db1d59db7299eb24
- PKG_RELEASE:=1
- 
- PKG_SOURCE_PROTO:=git
- PKG_SOURCE_URL=https://git.openwrt.org/project/usteer.git
--PKG_MIRROR_HASH:=5f0525c441a023c07e6cb1b9e895ee0fdd84cd67043a905c2954caaa934e4eb8
-+PKG_MIRROR_HASH:=5f8078883e9325920a97d45f8840649d8f1eacc5788c5531fac97da36b458e06
- 
- PKG_MAINTAINER:=David Bauer <mail@david-bauer.net>
- PKG_LICENSE:=GPL-2.0-only

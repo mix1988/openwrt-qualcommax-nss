@@ -79,6 +79,19 @@ index a7dca465..cb4d8b4e 100644
 +
 +msgid "All protocols"
 +msgstr "所有协议"
+diff --git a/applications/luci-app-usteer/htdocs/luci-static/resources/view/usteer/usteer.js b/applications/luci-app-usteer/htdocs/luci-static/resources/view/usteer/usteer.js
+index fc9943de..28694a4a 100644
+--- a/applications/luci-app-usteer/htdocs/luci-static/resources/view/usteer/usteer.js
++++ b/applications/luci-app-usteer/htdocs/luci-static/resources/view/usteer/usteer.js
+@@ -754,7 +754,7 @@ return view.extend({
+ 		}
+ 
+ 		if (Initscript.includes('band_steering_signal_threshold')) {
+-			o = s.taboption('settings', form.Value, 'band_steering_signal_threshold ', _('Band steering signal threshold'), 
++			o = s.taboption('settings', form.Value, 'band_steering_signal_threshold', _('Band steering signal threshold'),
+ 				_('SNR difference that the signal must be better compared to signal was on connection to node.')+' '+
+ 				_('Avoids conflicts between roaming and band-steering policies.')+' '+
+ 				_('A value of 0 disables threshold.')
 diff --git a/modules/luci-base/root/usr/share/rpcd/ucode/luci b/modules/luci-base/root/usr/share/rpcd/ucode/luci
 index 64caf75c..b54011a8 100644
 --- a/modules/luci-base/root/usr/share/rpcd/ucode/luci
