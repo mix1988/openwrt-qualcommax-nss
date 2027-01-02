@@ -47,7 +47,7 @@
 
 ## 已知限制（摘要）
 
-- 802.11k/v 双频切换与多 AP 漫游尚未启用：当前仅 `wpad-basic-mbedtls`（802.11r/11w），需换 full `wpad-mbedtls`、使用官方 `usteer` 2026-12-16 修复版并按需启用 k/v 与 steering；该路线不要求升级当前 mac80211 backports（待办）。
+- 802.11k/v 双频切换与多 AP 漫游：已编入 2027-01-02 的 `xiaomi_cr880x` 测试镜像（full `wpad-mbedtls` + 官方 `usteer` 2026-12-16 + AP 端 k/v 默认设置），**尚未刷机/实机验证**。上机前需统一 2.4G/5G 主 SSID、设置 usteer 的 `ssid_list`；多 AP 还需所有 AP 刷同版并在同一 L2 网段。802.11r 与 `wnm_sleep_mode` 未默认启用。
 - 有线 Mesh（多 AP 有线回程）与无线 Mesh 回程尚未形成可用方案：有线回程需先明确普通多 AP 还是 EasyMesh；无线 802.11s Mesh 回程的 NSS offload 需要额外移植与启用（待办）。
 - AP_VLAN / WDS / Mesh 的 NSS 支持尚不完整；Mesh offload 需要额外移植与启用。
 - eDPD / DPD 双频问题尚未解决。
