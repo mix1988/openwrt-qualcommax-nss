@@ -1,6 +1,6 @@
 # feeds 状态记录
 
-> 最后更新：2026-12-31 18:30 CST（初版 2026-12-23 09:56:40 CST；上次 2026-12-29 09:40 CST）
+> 最后更新：2027-01-02 CST（初版 2026-12-23 09:56:40 CST；上次 2026-12-29 09:40 CST）
 > 原因：feeds 是独立 git 仓库，被主仓库 .gitignore 排除，
 >       记录本地改动与固定 HEAD，便于在干净 feed 上还原。
 >       2026-12-31 增补：非补丁 warning 根因清理所需的 packages/routing/telephony 本地改动
@@ -21,7 +21,7 @@ subject= openwisp-config: fetch release tarball instead of git clone
 > weechat / librespeed-common 内容取自该分支中的对应提交；librespeed 的
 > Kconfig 递归修复按本地 `librespeed-cli-rust` 0.1.1 上下文做了适配。
 
-### 本地改动（22 个文件，含原有 curl 3 个文件）
+### 本地改动（23 个文件，含原有 curl 3 个文件；另含 usteer 升级）
 
 ```
 M  net/curl/Config.in
@@ -35,6 +35,7 @@ M  net/curl/patches/200-no_docs_tests.patch
 ?? net/miniupnpd/patches/
 ?? net/weechat/
 ?? utils/librespeed-common/
+ M net/usteer/Makefile
 ```
 
 - curl 3 个文件为**原有暂存改动**（安全升级 8.21.0 → 8.23.0），本轮未动。
@@ -42,8 +43,9 @@ M  net/curl/patches/200-no_docs_tests.patch
   （含公共包递归修复）、miniupnpd 告警补丁，以及 tvheadend/sane-backends
   组 ID 对齐、jool/openvswitch 去掉已废弃 `kmod-nf-conntrack6` 并把
   `kmod-lib-crc32c` 限定到 `LINUX_6_12`、openvswitch 旧 crc32c 依赖对齐。
-- 完整 diff 已存：`feeds-state/packages-local-changes.diff`（114,520 B，
-  22 个文件，含上述原有 curl 改动）。
+- 2027-01-02：`net/usteer/Makefile` 从 2025-10-04（`1d6524c6e6`）升级到官方 `openwrt-25.12` 的 2026-12-16 安全修复版（`e6549816573e`）；只改该包的版本/源校验，不整体更新 feed。
+- 完整 diff 已存：`feeds-state/packages-local-changes.diff`（115,252 B，
+  23 个文件，含上述原有 curl 改动和 usteer 升级）。
 
 ## feeds/luci
 

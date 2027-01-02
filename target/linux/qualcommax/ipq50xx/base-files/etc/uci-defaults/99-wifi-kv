@@ -1,0 +1,23 @@
+#!/bin/sh
+# Enable 802.11k/v on all AP-mode wireless interfaces by default.
+[ -f /etc/config/wireless ] || exit 0
+# Existing explicit UCI values are preserved; steering policy/SSIDs are configured in /etc/config/usteer.
+. /lib/functions.sh
+
+enable_kv() {
+	local section="$1"
+	local mode
+
+	config_get mode "$section" mode
+	[ "$mode" = "ap" ] || return 0
+
+	[ -n "$(uci -q get "wireless.${section}.ieee80211k")" ] || \
+		uci set "wireless.${section}.ieee80211k=1"
+	[ -n "$(uci -q get "wireless.${section}.bss_transition")" ] || \
+		uci set "wireless.${section}.bss_transition=1"
+}
+
+config_load wireless
+config_foreach enable_kv wifi-iface
+uci commit wireless
+exit 0
