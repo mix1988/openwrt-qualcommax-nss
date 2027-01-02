@@ -588,6 +588,60 @@ index 0000000..2ea3c1a
 +-- 
 +2.25.1
 +
+diff --git a/net/usteer/patches/106-ubus-preserve-omitted-lists-in-update-config.patch b/net/usteer/patches/106-ubus-preserve-omitted-lists-in-update-config.patch
+new file mode 100644
+index 0000000..cd1b26e
+--- /dev/null
++++ b/net/usteer/patches/106-ubus-preserve-omitted-lists-in-update-config.patch
+@@ -0,0 +1,48 @@
++From a09ae6130caddef2c7197984899a6f9d26b7a106 Mon Sep 17 00:00:00 2001
++From: Local Fix <local@example.invalid>
++Date: Sat, 2 Jan 2027 22:20:25 +0800
++Subject: [PATCH] ubus: preserve omitted lists in update_config
++
++Changing only debug_level via update_config can enable steering on SSIDs
++that were previously excluded. The same call clears
++aggressiveness_mac_list and resets a custom event_log_types selection.
++
++The handler skips missing scalar fields but calls the list setters with
++NULL. Skip callbacks for omitted fields on partial updates. Explicit
++empty arrays still clear lists, and set_config retains its existing
++reset behavior.
++
++Backport of openwrt/usteer pull request 36.
++---
++ ubus.c | 6 ++++--
++ 1 file changed, 4 insertions(+), 2 deletions(-)
++
++diff --git a/ubus.c b/ubus.c
++index 70b6088..bae488d 100644
++--- a/ubus.c
+++++ b/ubus.c
++@@ -260,9 +260,10 @@ usteer_ubus_set_config(struct ubus_context *ctx, struct ubus_object *obj,
++ 		      struct blob_attr *msg)
++ {
++ 	struct blob_attr *tb[__CFG_MAX];
+++	bool reset = !strcmp(method, "set_config");
++ 	int i;
++ 
++-	if (!strcmp(method, "set_config"))
+++	if (reset)
++ 		usteer_init_defaults();
++ 
++ 	blobmsg_parse(config_policy, __CFG_MAX, tb, blob_data(msg), blob_len(msg));
++@@ -283,7 +284,8 @@ usteer_ubus_set_config(struct ubus_context *ctx, struct ubus_object *obj,
++ 			break;
++ 		case CFG_ARRAY_CB:
++ 		case CFG_STRING_CB:
++-			config_data[i].ptr.CB.set(tb[i]);
+++			if (reset || tb[i])
+++				config_data[i].ptr.CB.set(tb[i]);
++ 			break;
++ 		}
++ 	}
++-- 
++2.25.1
++
 diff --git a/net/weechat/Config.in b/net/weechat/Config.in
 new file mode 100644
 index 0000000..fff97ce

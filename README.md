@@ -47,7 +47,7 @@
 
 ## 已知限制（摘要）
 
-- 802.11k/v 双频切换与多 AP 漫游：已编入 2027-01-02 的 `xiaomi_cr880x` 测试镜像（full `wpad-mbedtls` + 官方 `usteer` 2026-12-16 + AP 端 k/v 默认设置），并合入控制链修复（hostapd RRM 能力位集合判断、BTM 事件 u32 与 usteer INT32 成对修改、从 hostapd 读取 SSID、connected_time 64 位、`seen_5ghz` 后再 steering、配置接线、`aggressiveness_mac_list` 越界及 LuCI 选项名）；修复后已重编，**尚未刷机/实机验证**。上机前需统一 2.4G/5G 主 SSID、设置 usteer 的 `ssid_list`；多 AP 还需所有 AP 刷同版并在同一 L2 网段。802.11r 与 `wnm_sleep_mode` 未默认启用。
+- 802.11k/v 双频切换与多 AP 漫游：已编入 2027-01-02 的 `xiaomi_cr880x` 测试镜像（full `wpad-mbedtls` + 官方 `usteer` 2026-12-16 + AP 端 k/v 默认设置），并合入控制链修复（hostapd RRM 能力位集合判断、BTM 事件 u32 与 usteer INT32 成对修改、从 hostapd 读取 SSID、connected_time 64 位、`seen_5ghz` 后再 steering、配置接线、`aggressiveness_mac_list` 越界及 LuCI 选项名），并补齐 11r/BTM 的 PMKSA 保留、WNM/MBO 请求缓冲长度、RRM beacon-request 的 Dialog Token 回传与 usteer `update_config` 列表保留；修复后已重编，**尚未刷机/实机验证**。上机前需统一 2.4G/5G 主 SSID、设置 usteer 的 `ssid_list`；多 AP 还需所有 AP 刷同版并在同一 L2 网段。802.11r 与 `wnm_sleep_mode` 未默认启用。
 - 有线 Mesh（多 AP 有线回程）与无线 Mesh 回程尚未形成可用方案：有线回程需先明确普通多 AP 还是 EasyMesh；无线 802.11s Mesh 回程的 NSS offload 需要额外移植与启用（待办）。
 - AP_VLAN / WDS / Mesh 的 NSS 支持尚不完整；Mesh offload 需要额外移植与启用。
 - eDPD / DPD 双频问题尚未解决。
